@@ -4,7 +4,7 @@ Unofficial [ZenWave SDK](https://github.com/ZenWave360/zenwave-sdk) customizatio
 
 It does not ship its own plugins. It is a set of Maven jars of Handlebars templates and helpers. You keep the official ZenWave plugins and select these templates with the `templates` option, the same way the SDK's Kotlin customization is selected.
 
-> Status: `2.9.0-SNAPSHOT`, built against ZenWave SDK `2.9.0-SNAPSHOT`. Snapshots are published to the ZenWave snapshots repository on every push to `main`. Not on Maven Central yet.
+> Status: `2.10.0-SNAPSHOT`, built against ZenWave SDK `2.10.0-SNAPSHOT`. Snapshots are published to the ZenWave snapshots repository on every push to `main`. Not on Maven Central yet.
 
 Add the snapshots repository to your build. You need it as a plugin repository too, because `zenwave-sdk-maven-plugin` is a snapshot:
 

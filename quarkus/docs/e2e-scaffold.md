@@ -34,7 +34,7 @@ The create resolved platform `3.40.1.2`, which the pom pins as `quarkus.platform
 | `openapi-generator-maven-plugin` 7.18.0, `generate-sources` | OpenAPI DTOs only (`spring` generator, models, `DTO` suffix, `Nullable=jakarta.annotation.Nullable`). Controllers come from ZenWave. |
 | `zenwave-sdk-maven-plugin`, `generate-sources`, `AsyncAPIGenerator` + `SmallRyeTemplates` | SmallRye producer/consumer, every build, into `target/generated-sources/zenwave`. |
 | profile `zenwave`, phase `initialize` | `ZDLToOpenAPI`, `ZDLToAsyncAPI`, `BackendApplicationDefault`, `OpenAPIControllers`, `SpringWebTestClient` (Quarkus templates) into `src/`. Missing files only unless `-Dzenwave.forceOverwrite=true`. |
-| `maven-snapshots` repositories | SDK 2.9.0-SNAPSHOT. |
+| `maven-snapshots` repositories | SDK 2.10.0-SNAPSHOT. |
 | properties block | the only per-project part: `basePackage`, OpenAPI/AsyncAPI packages (must match the ZDL layout), `databaseType`. |
 
 ZDL options are passed as `configOptions/zdlFile`. The mojo's own `zdlFile`/`zdlFiles` parameters map to the deprecated `zdlFiles` and are not used. The mojo requires `inputSpec`. ZDL-only plugins get the placeholder `${zdl.inputSpec.workaround}`, because a `.zdl` `inputSpec` is turned into a `file:` URI twice by `GeneratorMojo`.

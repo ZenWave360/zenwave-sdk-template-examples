@@ -26,8 +26,8 @@
         <archunit.version>1.5.1</archunit.version>
 
         <!-- zenwave sdk + this repo's customizations (mvn install from repo root first) -->
-        <zenwave.version>2.9.0-SNAPSHOT</zenwave.version>
-        <zenwave-quarkus.version>2.9.0-SNAPSHOT</zenwave-quarkus.version>
+        <zenwave.version>2.10.0-SNAPSHOT</zenwave.version>
+        <zenwave-quarkus.version>2.10.0-SNAPSHOT</zenwave-quarkus.version>
         <!-- -Dzenwave.forceOverwrite=true to regenerate files that already exist in src/ -->
         <zenwave.forceOverwrite>false</zenwave.forceOverwrite>
 
