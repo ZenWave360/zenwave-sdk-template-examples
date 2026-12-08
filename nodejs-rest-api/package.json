@@ -11,7 +11,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "pretest": "prisma generate",
-    "test": "vitest run",
+    "test": "node scripts/vitest.mjs run",
     "start": "node dist/main.js",
     "db:migrate": "prisma migrate deploy"
   },

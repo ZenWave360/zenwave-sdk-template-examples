@@ -31,12 +31,14 @@ Covered:
 
 `npm run build` and `npm run lint` were run on this tree after the tests.
 
-## Open questions
+## Resolved questions (owner review)
 
-- Should a later phase publish to `customer.events.avro` as well, so a Java consumer from the original example can read the topic without configuration changes?
-- Should `deleteCustomer` of an unknown id stay silent on the broker? The generated Java service publishes anyway.
-- Should `state` be removed from search, or added to the address model? It is in the contract and on no field.
-- The OpenAPI security block lists bearer auth. Nothing in the Java example implements it.
+- Topic: keep the AsyncAPI channel `customers` as default; `KAFKA_CUSTOMERS_TOPIC` overrides it (e.g. `customer.events.avro` to interoperate with the Java app). No dual publication.
+- `deleteCustomer` of an unknown id: keep Java parity (204 and `CustomerDeletedEvent` published).
+- `state` in search: accepted and ignored. Fix belongs in the source ZDL/OpenAPI, not here.
+- Auth: basic auth only, as in Java. Bearer in the OpenAPI security block is not implemented.
+- Accepted as is: `ce-*` header names (AsyncAPI), TopicRecordNameStrategy, payment-method merge by id, search criteria applied, addresses as JSONB.
+- Windows: `npm test` runs `scripts/vitest.mjs`, which relaunches Vitest with an uppercase drive letter. A lowercase one (Git Bash `c:`) made every suite fail.
 
 ## Known gaps
 

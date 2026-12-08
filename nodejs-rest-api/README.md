@@ -39,7 +39,7 @@ curl -u user:password -H 'content-type: application/json' \
 
 `sort` is `field:direction`, for example `name:asc`. Fields: `id`, `name`, `email`, `createdDate`.
 
-Customer and deleted-customer events go to the Kafka topic `customers` as Confluent Avro values. The record key is the customer id as an 8-byte big-endian long. Headers are `ce-id`, `ce-source`, `ce-type`, `ce-specversion`, and `ce-time`.
+Customer and deleted-customer events go to the Kafka topic `customers` as Confluent Avro values. The record key is the customer id as an 8-byte big-endian long. Headers are `ce-id`, `ce-source`, `ce-type`, `ce-specversion`, and `ce-time`. Set `KAFKA_CUSTOMERS_TOPIC` to use another topic, for example `customer.events.avro` as the Java app does.
 
 ## Test
 

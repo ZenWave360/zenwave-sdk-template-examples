@@ -8,7 +8,7 @@ There is no transactional outbox, Spring Modulith publication registry, or inter
 
 ## Topic and headers
 
-The AsyncAPI channel address is `customers`, and that is the topic this service writes. The Java process publishes to `customer.events.avro` because `application.yml` overrides the Spring Cloud Stream binding. That override belongs to the outbox integration, which this sample does not implement.
+The AsyncAPI channel address is `customers`, and that is the topic this service writes. The Java process publishes to `customer.events.avro` because `application.yml` overrides the Spring Cloud Stream binding. That override belongs to the outbox integration, which this sample does not implement. Set `KAFKA_CUSTOMERS_TOPIC=customer.events.avro` to write where the Java app does.
 
 CloudEvents headers keep the hyphenated names from the AsyncAPI document (`ce-type`, `ce-id`, and the others). The Java Kafka binder rewrites those names to `ce_type` and `ce_id` on the wire.
 
