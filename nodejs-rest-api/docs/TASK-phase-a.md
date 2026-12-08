@@ -6,7 +6,7 @@ Read `docs/BRIEF.md` fully. It is the spec. Do **Phase A only**. Do not start Ph
 
 ## Source example (read-only)
 
-`C:\Users\ivangsa\workspace\zenwave\zenwave-playground\examples\transactional-outbox-modulith-jpa`
+`.reference/java-example/` (gitignored local copy of `zenwave-playground/examples/transactional-outbox-modulith-jpa`)
 
 Never modify anything there. Start by inspecting: `zenwave-model.zdl`, `zenwave-scripts.zw`, `README.md`, `docs/`, OpenAPI/AsyncAPI under `src/main/resources`, domain/service code under `src/main/java`, and tests under `src/test`. Copy the ZDL, OpenAPI and AsyncAPI specs verbatim into `specs/zdl`, `specs/openapi`, `specs/asyncapi`.
 
