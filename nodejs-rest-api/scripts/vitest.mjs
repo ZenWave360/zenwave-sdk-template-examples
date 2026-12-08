@@ -4,6 +4,7 @@
 // Relaunch Vitest with the cwd and the binary path normalized to an uppercase drive.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import process from 'node:process';
 
 const upperDrive = (path) => path.replace(/^[a-z]:/, (drive) => drive.toUpperCase());
 const cwd = upperDrive(process.cwd());
