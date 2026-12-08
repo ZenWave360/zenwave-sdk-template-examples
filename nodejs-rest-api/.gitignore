@@ -5,3 +5,4 @@ coverage/
 *.log
 .reference/
 tests/support/infra.json
+build/
