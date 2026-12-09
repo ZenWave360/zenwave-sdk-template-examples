@@ -6,3 +6,6 @@ coverage/
 .reference/
 tests/support/infra.json
 build/
+public/app.css
+test-results/
+playwright-report/

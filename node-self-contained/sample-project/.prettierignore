@@ -9,3 +9,6 @@ docs/BRIEF.md
 docs/TASK-phase-a.md
 .env.example
 build
+public
+test-results
+playwright-report

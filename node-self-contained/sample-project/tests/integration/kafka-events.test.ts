@@ -10,8 +10,7 @@ import {
   loadCustomerEventSchemas,
 } from '../../src/customer/adapters/messaging/customer-event-publisher.js';
 import { createTestPrisma, readInfra, truncate } from '../support/infra.js';
-
-const auth = `Basic ${Buffer.from('user:password').toString('base64')}`;
+import { submit, validCustomerForm } from '../support/web.js';
 const schemas = loadCustomerEventSchemas();
 
 describe('kafka customer events', () => {
@@ -100,25 +99,16 @@ describe('kafka customer events', () => {
     });
 
     const email = `kafka-${randomUUID()}@example.com`;
-    const created = await server.inject({
-      method: 'POST',
-      url: '/api/customers',
-      headers: { authorization: auth },
-      payload: {
-        name: 'John Doe',
-        email,
-        addresses: [{ street: 'Rue del Percebe 13', city: 'Aqui' }],
-        paymentMethods: [{ type: 'VISA', cardNumber: '4111111111111111' }],
-      },
-    });
-    expect(created.statusCode).toBe(201);
-    const body = created.json();
+    const created = await submit(server, 'POST', '/customers', { ...validCustomerForm, email });
+    expect(created.statusCode).toBe(200);
+    const location = String(created.headers['hx-redirect']);
+    const body = { id: Number(location.split('/').at(-1)) };
 
-    const invalid = await server.inject({
-      method: 'PUT',
-      url: `/api/customers/${body.id}`,
-      headers: { authorization: auth },
-      payload: { ...body, version: body.version + 9, name: 'nope' },
+    const invalid = await submit(server, 'PUT', location, {
+      ...validCustomerForm,
+      email,
+      version: '9',
+      name: 'nope',
     });
     expect(invalid.statusCode).toBe(409);
 
