@@ -249,6 +249,8 @@ Options: `packageName` (required), nothing else unless the sample demonstrates i
 
 ## Open questions for the owner
 
+Owner answer (2026-12-09): **yes to all recommendations.**
+
 1. **Model**: Customer from transactional-outbox-modulith-jpa with `@rest` replaced by `@ui`? *Recommend yes; order-fulfillment as a later example for command buttons.*
 2. **`@paginated` search on POST in the ZDL**: map to `GET` at the base path for the UI? *Recommend yes; reads in a browser are GET. Alternative: change the ZDL to `@get` with params, as in the Thymeleaf brief example.*
 3. **JSX library**: Preact + preact-render-to-string? *Recommend yes; Hono JSX if you prefer no React lineage.*
@@ -260,5 +262,5 @@ Options: `packageName` (required), nothing else unless the sample demonstrates i
 9. ~~Playwright~~: **decided**, part of the stack (E2E suite, `npm run test:e2e`).
 10. **Template reuse from nodejs-rest-api**: copy with a sync check (and record the set-to-set gap) vs relative template paths? *Recommend try relative paths first, fall back to copy + check.*
 11. ~~CSS~~: **decided**, Tailwind CSS + daisyUI in both UI examples.
-12. **Kafka client in nodejs-rest-api**: move it from `kafkajs` to `@confluentinc/kafka-javascript` (KafkaJS API) too, so messaging code and templates stay shared? *Recommend yes, after this example proves the client works; small change in publisher, runtime and templates.*
+12. **[decided: yes]** **Kafka client in nodejs-rest-api**: move it from `kafkajs` to `@confluentinc/kafka-javascript` (KafkaJS API) too, so messaging code and templates stay shared? *Recommend yes, after this example proves the client works; small change in publisher, runtime and templates.*
 13. **REST/OpenAPI + Ajv rows of the owner's stack table**: they do not apply here (no REST). Keep validation as domain checks only, no Ajv/JSON Schema for forms? *Recommend yes; a JSON Schema for urlencoded forms would duplicate the domain checks.*

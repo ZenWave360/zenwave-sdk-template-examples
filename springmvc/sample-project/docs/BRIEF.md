@@ -214,6 +214,8 @@ Slots: `service` with `when: "{{service.options.ui}}"` for controller, form, map
 
 ## Open questions for the owner
 
+Owner answer (2026-12-09): **yes to all recommendations** (incl. 5: `frontend-maven-plugin`; 11: separate UI `SecurityFilterChain`).
+
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | ~~Drop events?~~ | **Decided:** the set only generates controllers/UI; events stay as the source project has them. |
