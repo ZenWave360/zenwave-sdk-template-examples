@@ -43,7 +43,7 @@ Done when build, lint and all tests pass, and the owner has reviewed the open qu
 
 Extract templates that regenerate the reference app from the ZDL.
 
-- One manifest section, no `extends`. Options only for what the reference app demonstrates.
+- One manifest section. `extends` only to inherit a base generator of the same stack (e.g. `BackendApplicationProjectTemplates` for a Spring UI layer); never override or `remove` its templates. A different stack uses no `extends`. Options only for what the reference app demonstrates.
 - Classify every file as **generated** (overwritten), **runtime** (no entity names; emitted verbatim from copies of the reference files, with a script that checks the copies are in sync), or **extension point** (`overwrite: false`: command bodies, extra invariants, hand-written queries).
 - Make the reference app match the generated output where the change is a pure improvement; keep all Phase A tests green and record the change.
 - Snapshot tests in `template-set/tests/<case>/` with the model, options and the important expected files.
