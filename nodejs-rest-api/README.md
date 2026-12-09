@@ -16,7 +16,7 @@ ZenWave SDK `2.11.0-SNAPSHOT` with template-set support (alias `zw` in the repo 
 From a folder with your ZDL:
 
 ```bash
-jbang zw -p BackendApplicationDefaultPlugin \
+jbang zw -p ZdlProjectPlugin \
   zdlFile=model.zdl \
   'templates=<path-to>/nodejs-rest-api/template-set#backend-typescript' \
   packageName=my-service \

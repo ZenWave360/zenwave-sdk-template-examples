@@ -53,13 +53,13 @@ tests/unit, tests/integration, tests/support
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | domain types and events, enums, repository port and Prisma repository, transactional service definition, DTOs, routes, publisher, `schema.prisma`, initial migration, `app.ts`, `main.ts`, `config.ts`, project files | overwritten |
-| Runtime | `src/infrastructure/**`, `scripts/vitest.mjs`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; emitted verbatim from `sample-project` copies kept in sync by `sample-project/scripts/sync-runtime-templates.mjs` |
+| Runtime | `src/infrastructure/**`, `scripts/vitest.mjs`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; `raw: true` entries, byte copies of `sample-project` files kept in sync by `sample-project/scripts/sync-runtime-templates.mjs` |
 | Extension points | `src/<a>/application/<service>.ts` (command bodies), `src/<a>/domain/<a>-invariants.ts`, `src/<a>/persistence/<a>-search.ts` | written once (`overwrite: false`) |
 | Not generated | contract files (from `ZDLToOpenAPIPlugin` / `ZDLToAsyncAPIPlugin`), behavioural and integration tests | — |
 
 ## Template inventory
 
-Section `backend-typescript` in `template-set/zenwave-templates.yml`, no `extends` (nothing inherited from the Java templates). `<a>` is the kebab-case aggregate, `<s>` the kebab-case service.
+Section `backend-typescript` in `template-set/zenwave-templates.yml`, run by `ZdlProjectPlugin` (no base templates). `<a>` is the kebab-case aggregate, `<s>` the kebab-case service.
 
 | Template (`template-set/templates/`) | Slot | Target |
 |---|---|---|

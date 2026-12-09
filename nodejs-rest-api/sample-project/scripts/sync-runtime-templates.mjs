@@ -1,4 +1,4 @@
-// Runtime infrastructure is emitted verbatim by the template set (../template-set/templates/runtime).
+// Runtime infrastructure is copied verbatim (raw entries) by the template set (../template-set/templates/runtime).
 // The golden sample is the source of those files. Run this after changing one of them:
 //   node scripts/sync-runtime-templates.mjs           copy golden files into the template set
 //   node scripts/sync-runtime-templates.mjs --check   fail if a template differs from its golden file
@@ -21,22 +21,17 @@ const runtimeFiles = [
 
 /** Golden files emitted verbatim per aggregate: golden path -> template path. */
 const aggregateFiles = {
-  'src/customer/domain/errors.ts': '../template-set/templates/domain/errors.ts.hbs',
+  'src/customer/domain/errors.ts': '../template-set/templates/domain/errors.ts',
 };
 
 const check = process.argv.includes('--check');
 let stale = 0;
 const pairs = [
-  ...runtimeFiles.map((file) => [file, `../template-set/templates/runtime/${file}.hbs`]),
+  ...runtimeFiles.map((file) => [file, `../template-set/templates/runtime/${file}`]),
   ...Object.entries(aggregateFiles),
 ];
 for (const [file, templatePath] of pairs) {
   const golden = readFileSync(resolve(file), 'utf8');
-  if (golden.includes('{{')) {
-    throw new Error(
-      `${file} contains '{{' and cannot be emitted verbatim by a handlebars template`,
-    );
-  }
   const template = resolve(templatePath);
   if (check) {
     let current = '';

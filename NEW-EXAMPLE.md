@@ -17,7 +17,7 @@ You are building a ZenWave SDK template example for **<stack>**, named **<name>*
 Read:
 
 1. `../README.md` and `../nodejs-rest-api/ARCHITECTURE.md`: the finished example to imitate (structure, split between generated/runtime/extension code).
-2. The SDK template-set reference: `zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS.md` (manifest, slots, model keys, helpers, sources). A section **without `extends`** inherits no Java templates.
+2. The SDK template-set references: `zenwave-sdk/zenwave-sdk-cli/ZDL-PROJECT.md` (`ZdlProjectPlugin`, the plugin every set here uses) and `zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS.md` (manifest, slots, model keys, helpers, raw entries, sources).
 3. Known SDK gaps and their workarounds: `zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`.
 4. The SDK's own templates for the closest generator (e.g. `BackendApplicationDefaultGenerator` resources) to learn how templates navigate the ZDL model (`entity`, `service`, method annotations, events, relationships, validations). Do not copy their structure.
 5. [Customizing Generated Code](https://www.zenwave360.io/docs/zenwave-sdk/customizing-code/) for the other customization options (`.zenwave/templates` overrides, custom Maven artifacts, full substitution as in the Kotlin customization).
@@ -43,8 +43,8 @@ Done when build, lint and all tests pass, and the owner has reviewed the open qu
 
 Extract templates that regenerate the reference app from the ZDL.
 
-- One manifest section. `extends` only to inherit a base generator of the same stack (e.g. `BackendApplicationProjectTemplates` for a Spring UI layer); never override or `remove` its templates. A different stack uses no `extends`. Options only for what the reference app demonstrates.
-- Classify every file as **generated** (overwritten), **runtime** (no entity names; emitted verbatim from copies of the reference files, with a script that checks the copies are in sync), or **extension point** (`overwrite: false`: command bodies, extra invariants, hand-written queries).
+- One manifest section with `plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin`: no base templates, no `extends`. A UI layer on top of an existing backend generates only its own files. Options only for what the reference app demonstrates.
+- Classify every file as **generated** (overwritten), **runtime** (no entity names; `raw: true` entries over copies of the reference files, with a script that checks the copies are in sync), or **extension point** (`overwrite: false`: command bodies, extra invariants, hand-written queries).
 - Make the reference app match the generated output where the change is a pure improvement; keep all Phase A tests green and record the change.
 - Snapshot tests in `template-set/tests/<case>/` with the model, options and the important expected files.
 - Whitespace: the SDK does not strip lines holding only a block tag and has no formatter for most languages. Use `{{~` on block tags and write templates so the output already passes the stack's formatter.

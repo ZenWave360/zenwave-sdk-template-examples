@@ -22,7 +22,7 @@ Planned: possibly .NET.
   ARCHITECTURE.md    stack, architecture, template inventory, decisions, limits
 ```
 
-A **template set** is a folder with a `zenwave-templates.yml` manifest and Handlebars templates, consumed by `BackendApplicationDefaultPlugin` without compiling Java (`templates=<folder>#<section>`). See the SDK reference `plugins/backend-application-default/TEMPLATE-SETS.md` and [Customizing Generated Code](https://www.zenwave360.io/docs/zenwave-sdk/customizing-code/).
+A **template set** is a folder with a `zenwave-templates.yml` manifest and Handlebars templates, run by `ZdlProjectPlugin` (ZDL, OpenAPI and AsyncAPI slots, no base templates) without compiling Java (`templates=<folder>#<section>`). See the SDK references `zenwave-sdk-cli/ZDL-PROJECT.md` and `plugins/backend-application-default/TEMPLATE-SETS.md` and [Customizing Generated Code](https://www.zenwave360.io/docs/zenwave-sdk/customizing-code/).
 
 ## Requirements
 
