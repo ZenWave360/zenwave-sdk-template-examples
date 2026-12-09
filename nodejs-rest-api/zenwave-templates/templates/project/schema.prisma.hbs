@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+{{~#each zdl.entities as |entity|}}{{#unless entity.options.embedded}}
+
+{{#if entity.options.aggregate}}/// {{entity.className}} aggregate root.
+{{~#each entity.fields as |field|}}{{#if field.options.json}} {{capitalize field.name}} are a JSON column.{{/if}}{{/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}} {{capitalize rel.fieldName}} are owned rows.{{/if}}{{/each}}
+{{else}}/// Owned by its aggregate root.
+{{/if~}}
+model {{entity.className}} {
+  id BigInt @id @default(autoincrement())
+  version Int @default(0)
+{{~#each entity.fields as |field|}}
+{{~#if field.options.json}}
+  {{field.name}} Json?
+{{~else if field.isEnum}}{{#with (jsonPath zdl "$.enums." field.type) as |enumType|}}
+  /// {{#each enumType.values as |member|}}{{#unless @first}}, {{/unless}}{{member.name}} = {{member.value}}{{/each}}. The ZDL enum values.
+  {{field.name}} Int{{#unless field.validations.required}}?{{/unless}}
+{{~/with}}
+{{~else}}
+  {{field.name}} {{#if (eq field.type "String")}}String{{else if (eq field.type "Integer")}}Int{{else if (eq field.type "Long")}}BigInt{{else if (eq field.type "Boolean")}}Boolean{{else}}Unsupported("{{field.type}}"){{/if}}{{#unless field.validations.required}}?{{/unless}}
+{{~#unless (eq (snakeCase field.name) field.name)}} @map("{{snakeCase field.name}}"){{/unless}}
+{{~#if field.validations.maxlength}} @db.VarChar({{field.validations.maxlength.value}}){{/if}}
+{{~/if}}
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
+  {{rel.fieldName}}Id BigInt @map("{{snakeCase rel.fieldName}}_id")
+  {{rel.fieldName}} {{rel.otherEntityName}} @relation(fields: [{{rel.fieldName}}Id], references: [id], onDelete: Cascade)
+{{~/unless}}{{/each}}
+{{~#if entity.options.auditing}}
+  createdBy String @map("created_by")
+  createdDate DateTime @map("created_date") @db.Timestamp(3)
+  lastModifiedBy String @map("last_modified_by")
+  lastModifiedDate DateTime @map("last_modified_date") @db.Timestamp(3)
+{{~/if}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+  {{rel.fieldName}} {{rel.otherEntityName}}[]
+{{~/if}}{{/each}}
+{{#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
+  @@index([{{rel.fieldName}}Id])
+{{~/unless}}{{/each}}
+  @@map("{{entity.tableName}}")
+}
+{{~/unless}}{{/each}}
+{{!-- Prisma schema: one model per ZDL entity that is not embedded. Not aligned: run `npx prisma format`. --}}

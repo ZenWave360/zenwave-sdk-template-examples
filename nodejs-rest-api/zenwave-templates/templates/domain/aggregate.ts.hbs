@@ -1,0 +1,318 @@
+{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}{{/if}}{{/each~}}
+import { ConflictError, DomainError, type FieldIssue } from './errors.js';
+import { enforce{{entity.className}}Invariants } from './{{entity.kebabCase}}-invariants.js';
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
+import { is{{field.type}}, type {{field.type}} } from './{{kebabCase field.type}}.js';
+{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+{{~#each entity.fields as |field|}}{{#if field.validations.pattern}}
+
+/** ZDL `pattern` validation of `{{field.name}}`. */
+const {{field.name}}Pattern = new RegExp('{{{field.validations.pattern.value}}}');
+{{~/if}}{{/each}}
+{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+
+export type {{embedded.className}} = {
+{{~#each embedded.fields as |nested|}}
+  {{nested.name}}: {{> templates/partials/ts-type field=nested}};
+{{~/each}}
+};
+{{~/with}}{{/if}}{{/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
+/** {{owned.className}} as supplied by a command. Id is absent when it is new. */
+export type {{owned.className}}Draft = {
+  id?: number;
+  version?: number | null;
+{{~#each owned.fields as |nested|}}
+  {{nested.name}}: {{> templates/partials/ts-type field=nested}};
+{{~/each}}
+};
+
+export type {{owned.className}} = {
+  id: number;
+  version: number;
+{{~#each owned.fields as |nested|}}
+  {{nested.name}}: {{> templates/partials/ts-type field=nested}};
+{{~/each}}
+{{~#if owned.options.auditing}}
+  createdBy: string;
+  createdDate: Date;
+  lastModifiedBy: string;
+  lastModifiedDate: Date;
+{{~/if}}
+};
+{{~/with}}{{/if}}{{/each}}
+
+/**
+ * {{entity.className}} write model.
+ * A JSON array that is null was omitted by the caller (allowed). An empty array is still validated.
+ * Owned collections omitted by HTTP are normalized to an empty array before validation.
+ */
+export type {{entity.className}}Write = {
+  version?: number | null;
+{{~#each entity.fields as |field|}}
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}};
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+  {{rel.fieldName}}: {{rel.otherEntityName}}Draft[];
+{{~/if}}{{/each}}
+};
+
+export type {{entity.className}} = {
+  id: number;
+  version: number;
+{{~#each entity.fields as |field|}}
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}};
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+  {{rel.fieldName}}: {{rel.otherEntityName}}[];
+{{~/if}}{{/each}}
+{{~#if entity.options.auditing}}
+  createdBy: string;
+  createdDate: Date;
+  lastModifiedBy: string;
+  lastModifiedDate: Date;
+{{~/if}}
+};
+{{~#if paginated}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+
+export type {{criteria.className}} = {
+{{~#each criteria.fields as |field|}}
+  {{field.name}}?: {{> templates/partials/ts-type field=field}} | null;
+{{~/each}}
+};
+{{~/with}}
+
+export type SortField = 'id'
+{{~#each entity.fields as |field|}}{{#if (eq field.type "String")}} | '{{field.name}}'{{/if}}{{/each}}
+{{~#if entity.options.auditing}} | 'createdDate'{{/if}};
+export type SortDirection = 'asc' | 'desc';
+
+export type Sort = {
+  field: SortField;
+  direction: SortDirection;
+};
+
+export type PageRequest = {
+  page: number;
+  limit: number;
+  sort: Sort[];
+};
+
+export type Page<T> = {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+  numberOfElements: number;
+};
+{{~/if}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
+export type {{owned.className}}Change =
+  | { op: 'create';{{#each owned.fields as |nested|}} {{nested.name}}: {{> templates/partials/ts-type field=nested}}{{#unless @last}};{{/unless}}{{/each}} }
+  | { op: 'update'; id: number; version: number;{{#each owned.fields as |nested|}} {{nested.name}}: {{> templates/partials/ts-type field=nested}}{{#unless @last}};{{/unless}}{{/each}} }
+  | { op: 'delete'; id: number };
+{{~/with}}{{/if}}{{/each}}
+{{~#if paginated}}
+
+const SORT_FIELDS = new Set<SortField>(['id'
+{{~#each entity.fields as |field|}}{{#if (eq field.type "String")}}, '{{field.name}}'{{/if}}{{/each}}
+{{~#if entity.options.auditing}}, 'createdDate'{{/if}}]);
+{{~/if}}
+
+export function assert{{entity.className}}Write(input: {{entity.className}}Write): void {
+  const issues: FieldIssue[] = [];
+{{~#each entity.fields as |field|}}
+{{~#if (eq field.type "String")}}
+  checkText(issues, '{{field.name}}', input.{{field.name}}, {{#if field.validations.required}}true{{else}}false{{/if}}{{#if field.validations.maxlength}}, {{field.validations.maxlength.value}}{{/if}});
+{{~/if}}
+{{~#if field.validations.pattern}}
+  checkPattern(issues, '{{field.name}}', input.{{field.name}}, {{field.name}}Pattern);
+{{~/if}}
+{{~#if field.options.json}}
+  check{{capitalize field.name}}(issues, input.{{field.name}});
+{{~/if}}
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+  check{{capitalize rel.fieldName}}(issues, input.{{rel.fieldName}});
+{{~/if}}{{/each}}
+  enforce{{entity.className}}Invariants(input, issues);
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+}
+{{~#if paginated}}
+
+export function assertPageRequest(input: PageRequest): void {
+  const issues: FieldIssue[] = [];
+  if (!Number.isInteger(input.page) || input.page < 0) {
+    issues.push({ path: 'page', message: 'must be an integer greater than or equal to 0' });
+  }
+  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200) {
+    issues.push({ path: 'limit', message: 'must be an integer between 1 and 200' });
+  }
+  input.sort.forEach((sort, index) => {
+    if (!SORT_FIELDS.has(sort.field)) {
+      issues.push({ path: `sort.${index}`, message: 'unknown sort field' });
+    }
+    if (sort.direction !== 'asc' && sort.direction !== 'desc') {
+      issues.push({ path: `sort.${index}`, message: 'direction must be asc or desc' });
+    }
+  });
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+}
+{{~/if}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
+/**
+ * Reconcile the aggregate's {{rel.fieldName}}.
+ * Existing ids are updated, missing ids are removed, drafts without an id are created.
+ */
+export function plan{{owned.className}}Changes(
+  existing: readonly {{owned.className}}[],
+  desired: readonly {{owned.className}}Draft[],
+): {{owned.className}}Change[] {
+  const issues: FieldIssue[] = [];
+  const existingById = new Map(existing.map(({{owned.instanceName}}) => [{{owned.instanceName}}.id, {{owned.instanceName}}]));
+  const seen = new Set<number>();
+  const changes: {{owned.className}}Change[] = [];
+
+  desired.forEach((draft, index) => {
+    if (draft.id == null) {
+      changes.push({ op: 'create',{{#each owned.fields as |nested|}} {{nested.name}}: draft.{{nested.name}}{{#unless @last}},{{/unless}}{{/each}} });
+      return;
+    }
+    if (seen.has(draft.id)) {
+      issues.push({ path: `{{rel.fieldName}}.${index}.id`, message: 'duplicated' });
+      return;
+    }
+    seen.add(draft.id);
+    const current = existingById.get(draft.id);
+    if (!current) {
+      issues.push({
+        path: `{{rel.fieldName}}.${index}.id`,
+        message: 'does not belong to this {{entity.instanceName}}',
+      });
+      return;
+    }
+    if (draft.version != null && draft.version !== current.version) {
+      throw new ConflictError(`{{owned.instanceName}} ${draft.id} version conflict`);
+    }
+    changes.push({
+      op: 'update',
+      id: draft.id,
+      version: current.version,
+{{~#each owned.fields as |nested|}}
+      {{nested.name}}: draft.{{nested.name}},
+{{~/each}}
+    });
+  });
+
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+
+  for (const {{owned.instanceName}} of existing) {
+    if (!seen.has({{owned.instanceName}}.id)) {
+      changes.push({ op: 'delete', id: {{owned.instanceName}}.id });
+    }
+  }
+  return changes;
+}
+{{~/with}}{{/if}}{{/each}}
+
+export function assert{{entity.className}}Version(
+  existing: {{entity.className}},
+  requested: number | null | undefined,
+): void {
+  if (requested != null && requested !== existing.version) {
+    throw new ConflictError(`{{entity.instanceName}} ${existing.id} version conflict`);
+  }
+}
+{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+
+function check{{capitalize field.name}}(issues: FieldIssue[], {{field.name}}: {{embedded.className}}[] | null): void {
+  if ({{field.name}} == null) {
+    return;
+  }
+{{~#if (and field.validations.minlength field.validations.maxlength)}}
+  if ({{field.name}}.length < {{field.validations.minlength.value}} || {{field.name}}.length > {{field.validations.maxlength.value}}) {
+    issues.push({ path: '{{field.name}}', message: 'must contain between {{field.validations.minlength.value}} and {{field.validations.maxlength.value}} items' });
+    return;
+  }
+{{~else if field.validations.maxlength}}
+  if ({{field.name}}.length > {{field.validations.maxlength.value}}) {
+    issues.push({ path: '{{field.name}}', message: 'must contain at most {{field.validations.maxlength.value}} items' });
+    return;
+  }
+{{~else if field.validations.minlength}}
+  if ({{field.name}}.length < {{field.validations.minlength.value}}) {
+    issues.push({ path: '{{field.name}}', message: 'must contain at least {{field.validations.minlength.value}} items' });
+    return;
+  }
+{{~/if}}
+  {{field.name}}.forEach(({{embedded.instanceName}}, index) => {
+{{~#each embedded.fields as |nested|}}{{#if (eq nested.type "String")}}
+    checkText(issues, `{{field.name}}.${index}.{{nested.name}}`, {{embedded.instanceName}}?.{{nested.name}}, {{#if nested.validations.required}}true{{else}}false{{/if}}{{#if nested.validations.maxlength}}, {{nested.validations.maxlength.value}}{{/if}});
+{{~/if}}{{/each}}
+  });
+}
+{{~/with}}{{/if}}{{/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
+function check{{capitalize rel.fieldName}}(issues: FieldIssue[], {{rel.fieldName}}: {{owned.className}}Draft[]): void {
+{{~#if rel.validations.maxlength}}
+  if ({{rel.fieldName}}.length > {{rel.validations.maxlength.value}}) {
+    issues.push({ path: '{{rel.fieldName}}', message: 'must contain at most {{rel.validations.maxlength.value}} items' });
+    return;
+  }
+{{~/if}}
+  {{rel.fieldName}}.forEach(({{owned.instanceName}}, index) => {
+{{~#each owned.fields as |nested|}}
+{{~#if nested.isEnum}}{{#with (jsonPath zdl "$.enums." nested.type) as |enumType|}}
+    if (!is{{nested.type}}({{owned.instanceName}}?.{{nested.name}})) {
+      issues.push({ path: `{{rel.fieldName}}.${index}.{{nested.name}}`, message: 'must be {{#each enumType.values as |member|}}{{#unless @first}}{{#if @last}} or {{else}}, {{/if}}{{/unless}}{{member.name}}{{/each}}' });
+    }
+{{~/with}}{{/if}}
+{{~#if (eq nested.type "String")}}
+    checkText(issues, `{{rel.fieldName}}.${index}.{{nested.name}}`, {{owned.instanceName}}?.{{nested.name}}, {{#if nested.validations.required}}true{{else}}false{{/if}}{{#if nested.validations.maxlength}}, {{nested.validations.maxlength.value}}{{/if}});
+{{~/if}}
+{{~/each}}
+  });
+}
+{{~/with}}{{/if}}{{/each}}
+
+function checkText(
+  issues: FieldIssue[],
+  path: string,
+  value: unknown,
+  required: boolean,
+  maxLength?: number,
+): void {
+  if (typeof value !== 'string' || value.length === 0) {
+    if (required) {
+      issues.push({ path, message: 'is required' });
+    }
+    return;
+  }
+  if (maxLength !== undefined && value.length > maxLength) {
+    issues.push({ path, message: `must be at most ${maxLength} characters` });
+  }
+}
+{{~#each entity.fields as |field|}}{{#if field.validations.pattern}}{{assign "hasPattern" true}}{{/if}}{{/each}}
+{{~#if hasPattern}}
+
+function checkPattern(issues: FieldIssue[], path: string, value: unknown, pattern: RegExp): void {
+  if (typeof value === 'string' && value.length > 0 && !pattern.test(value)) {
+    issues.push({ path, message: `must match ${pattern.source}` });
+  }
+}
+{{~/if}}
+{{!--
+  Aggregate root write/read models, owned-entity drafts and change plans, and the validations
+  declared in ZDL. Slot: entity (aggregate roots only).
+--}}

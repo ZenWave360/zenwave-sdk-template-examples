@@ -1,0 +1,157 @@
+name: backend-typescript
+description: >-
+  TypeScript backend (Fastify, Prisma, Kafka/Avro) extracted from the customer golden sample.
+  No Java templates are inherited.
+requires:
+  zenwave-sdk: '>=2.11'
+generators:
+  backend-typescript:
+    # no `extends`: starts from plain ProjectTemplates, nothing inherited from the Java backend
+    options:
+      packageName:
+        type: string
+        required: true
+        description: npm package name; also the Kafka client id
+      basePath:
+        type: string
+        default: /api
+        description: HTTP base path of the REST routes (the OpenAPI server path)
+    templates:
+      # --- runtime: reusable infrastructure, emitted verbatim (source: golden sample, scripts/sync-runtime-templates.mjs)
+      - slot: single
+        template: templates/runtime/src/infrastructure/database/prisma.ts.hbs
+        target: src/infrastructure/database/prisma.ts
+      - slot: single
+        template: templates/runtime/src/infrastructure/http/actor.ts.hbs
+        target: src/infrastructure/http/actor.ts
+      - slot: single
+        template: templates/runtime/src/infrastructure/http/openapi.ts.hbs
+        target: src/infrastructure/http/openapi.ts
+      - slot: single
+        template: templates/runtime/src/infrastructure/messaging/avro.ts.hbs
+        target: src/infrastructure/messaging/avro.ts
+      - slot: single
+        template: templates/runtime/src/infrastructure/transactions/define-service.ts.hbs
+        target: src/infrastructure/transactions/define-service.ts
+      - slot: single
+        template: templates/runtime/src/infrastructure/transactions/transaction-manager.ts.hbs
+        target: src/infrastructure/transactions/transaction-manager.ts
+      - slot: single
+        template: templates/runtime/scripts/vitest.mjs.hbs
+        target: scripts/vitest.mjs
+      - slot: single
+        template: templates/runtime/tests/support/global-setup.ts.hbs
+        target: tests/support/global-setup.ts
+      - slot: single
+        template: templates/runtime/tests/unit/define-service.test.ts.hbs
+        target: tests/unit/define-service.test.ts
+
+      # --- project: build, lint, test and container config, composition
+      - slot: single
+        template: templates/project/package.json.hbs
+        target: package.json
+      - slot: single
+        template: templates/project/tsconfig.json.hbs
+        target: tsconfig.json
+      - slot: single
+        template: templates/project/eslint.config.js.hbs
+        target: eslint.config.js
+      - slot: single
+        template: templates/project/prettierrc.json.hbs
+        target: .prettierrc.json
+      - slot: single
+        template: templates/project/prettierignore.hbs
+        target: .prettierignore
+      - slot: single
+        template: templates/project/gitignore.hbs
+        target: .gitignore
+      - slot: single
+        template: templates/project/vitest.config.ts.hbs
+        target: vitest.config.ts
+      - slot: single
+        template: templates/project/prisma.config.ts.hbs
+        target: prisma.config.ts
+      - slot: single
+        template: templates/project/docker-compose.yml.hbs
+        target: docker-compose.yml
+      - slot: single
+        template: templates/project/README.md.hbs
+        target: README.md
+      - slot: single
+        template: templates/project/schema.prisma.hbs
+        target: prisma/schema.prisma
+      - slot: single
+        template: templates/project/migration.sql.hbs
+        target: prisma/migrations/20241208000000_init/migration.sql
+      - slot: single
+        template: templates/project/migration_lock.toml.hbs
+        target: prisma/migrations/migration_lock.toml
+      - slot: single
+        template: templates/project/config.ts.hbs
+        target: src/config.ts
+      - slot: single
+        template: templates/project/app.ts.hbs
+        target: src/app.ts
+      - slot: single
+        template: templates/project/main.ts.hbs
+        target: src/main.ts
+      - slot: single
+        template: templates/tests/infra.ts.hbs
+        target: tests/support/infra.ts
+
+      # --- per aggregate root (entity slot, @aggregate entities)
+      - slot: entity
+        template: templates/domain/aggregate.ts.hbs
+        target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}.ts'
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/domain/errors.ts.hbs
+        target: 'src/{{entity.kebabCase}}/domain/errors.ts'
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/domain/events.ts.hbs
+        target: 'src/{{entity.kebabCase}}/domain/events.ts'
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/domain/invariants.ts.hbs
+        target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}-invariants.ts'
+        when: '{{entity.options.aggregate}}'
+        overwrite: false
+      - slot: entity
+        template: templates/application/repository.ts.hbs
+        target: 'src/{{entity.kebabCase}}/application/{{entity.kebabCase}}-repository.ts'
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/persistence/repository.ts.hbs
+        target: 'src/{{entity.kebabCase}}/persistence/{{entity.kebabCase}}-repository.ts'
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/persistence/search.ts.hbs
+        target: 'src/{{entity.kebabCase}}/persistence/{{entity.kebabCase}}-search.ts'
+        when: '{{entity.options.aggregate}}'
+        overwrite: false
+      - slot: entity
+        template: templates/adapters/dto.ts.hbs
+        target: 'src/{{entity.kebabCase}}/adapters/rest/dto.ts'
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/adapters/publisher.ts.hbs
+        target: 'src/{{entity.kebabCase}}/adapters/messaging/{{entity.kebabCase}}-event-publisher.ts'
+        when: '{{entity.options.aggregate}}'
+
+      # --- per enum: ZDL values (stored as integers)
+      - slot: enum
+        template: templates/domain/enum.ts.hbs
+        target: 'src/{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate}}{{aggregate.kebabCase}}{{/if}}{{/each}}/domain/{{kebabCase enum.name}}.ts'
+
+      # --- per service (`service X for (Aggregate)`)
+      - slot: service
+        template: templates/application/service.ts.hbs
+        target: 'src/{{kebabCase service.aggregates.[0]}}/application/{{kebabCase service.name}}.ts'
+        overwrite: false
+      - slot: service
+        template: templates/application/define-service.ts.hbs
+        target: 'src/{{kebabCase service.aggregates.[0]}}/application/define-{{kebabCase service.name}}.ts'
+      - slot: service
+        template: templates/adapters/routes.ts.hbs
+        target: 'src/{{kebabCase service.aggregates.[0]}}/adapters/rest/{{kebabCase service.aggregates.[0]}}-routes.ts'

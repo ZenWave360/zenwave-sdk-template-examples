@@ -1,0 +1,58 @@
+import { PrismaClient } from '@prisma/client';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { AppConfig } from './config.js';
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+import { create{{service.name}} } from './{{aggregate.kebabCase}}/application/define-{{kebabCase service.name}}.js';
+import { register{{aggregate.className}}Routes } from './{{aggregate.kebabCase}}/adapters/rest/{{aggregate.kebabCase}}-routes.js';
+import type { IntegrationEvent } from './{{aggregate.kebabCase}}/domain/events.js';
+import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
+{{~/with}}{{/each}}
+import { currentActor } from './infrastructure/http/actor.js';
+import {
+  createTransactionManager,
+  type PublishEvents,
+} from './infrastructure/transactions/transaction-manager.js';
+
+export type BuildAppOptions = {
+  config: AppConfig;
+  prisma: PrismaClient;
+  publish?: PublishEvents<IntegrationEvent>;
+  logger?: boolean;
+};
+
+export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
+  const transactions = createTransactionManager(options.prisma, options.publish);
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+  const {{aggregate.instanceNamePlural}} = create{{aggregate.className}}Repository(transactions);
+  const {{uncapFirst service.name}} = create{{service.name}}({
+    {{aggregate.instanceNamePlural}},
+    transactions,
+{{~#if aggregate.options.auditing}}
+    actor: currentActor,
+{{~/if}}
+  });
+{{~/with}}{{/each}}
+
+  const app = Fastify({
+    logger: options.logger ?? { level: options.config.logLevel },
+    ajv: {
+      customOptions: {
+        strict: false,
+        allErrors: true,
+        removeAdditional: false,
+      },
+      plugins: [
+        (ajv) => {
+          ajv.addFormat('int32', true);
+          ajv.addFormat('int64', true);
+          return ajv;
+        },
+      ],
+    },
+  });
+{{#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+  register{{aggregate.className}}Routes(app, { service: {{uncapFirst service.name}}, config: options.config });
+{{~/with}}{{/each}}
+  return app;
+}
+{{!-- Fastify app composition: transaction manager, repositories, services and routes. Slot: single. --}}

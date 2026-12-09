@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+.reference
+specs
+prisma/migrations
+package-lock.json
+docs/BRIEF.md
+docs/TASK-phase-a.md
+.env.example
+build
+zenwave-templates/templates
+zenwave-templates/tests

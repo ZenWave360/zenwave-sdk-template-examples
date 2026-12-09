@@ -1,0 +1,31 @@
+/** Stored as the ZDL values:{{#each enum.values as |member|}} {{member.name}}({{member.value}}){{#unless @last}},{{/unless}}{{/each}}. */
+export const {{enum.name}} = {
+{{~#each enum.values as |member|}}
+  {{member.name}}: {{member.value}},
+{{~/each}}
+} as const;
+
+export type {{enum.name}} = (typeof {{enum.name}})[keyof typeof {{enum.name}}];
+
+export type {{enum.name}}Name = keyof typeof {{enum.name}};
+
+const namesByValue: Record<{{enum.name}}, {{enum.name}}Name> = {
+{{~#each enum.values as |member|}}
+  [{{enum.name}}.{{member.name}}]: '{{member.name}}',
+{{~/each}}
+};
+
+export function is{{enum.name}}(value: unknown): value is {{enum.name}} {
+  return Object.values({{enum.name}}).includes(value as {{enum.name}});
+}
+
+export function {{uncapFirst enum.name}}FromName(name: string): {{enum.name}} | undefined {
+  if (Object.hasOwn({{enum.name}}, name)) {
+    return {{enum.name}}[name as {{enum.name}}Name];
+  }
+  return undefined;
+}
+
+export function {{uncapFirst enum.name}}Name(value: {{enum.name}}): {{enum.name}}Name {
+  return namesByValue[value];
+}
