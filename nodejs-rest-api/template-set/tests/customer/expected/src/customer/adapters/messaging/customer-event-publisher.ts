@@ -1,4 +1,4 @@
-import { Kafka, logLevel, type Producer } from 'kafkajs';
+import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type { Logger } from 'pino';
 import {
   encodeConfluentAvro,
@@ -38,12 +38,14 @@ export function loadCustomerEventSchemas(
  * TopicRecordNameStrategy, because each event is a different record.
  */
 export function createCustomerEventPublisher(options: CustomerEventPublisherOptions) {
-  const kafka = new Kafka({
-    clientId: options.clientId,
-    brokers: options.brokers,
-    logLevel: logLevel.NOTHING,
+  const kafka = new KafkaJS.Kafka({
+    kafkaJS: {
+      clientId: options.clientId,
+      brokers: options.brokers,
+      logLevel: KafkaJS.logLevel.NOTHING,
+    },
   });
-  const producer: Producer = kafka.producer();
+  const producer: KafkaJS.Producer = kafka.producer();
   const schemas = loadCustomerEventSchemas();
   const schemaIds = new Map<IntegrationEvent['kind'], number>();
   let connected = false;

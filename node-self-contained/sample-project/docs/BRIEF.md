@@ -49,7 +49,7 @@ Behavioural scenarios: reuse the `nodejs-rest-api` unit and integration suites f
 | Transactions | Prisma interactive transactions + `AsyncLocalStorage`, `defineService` | yes |
 | Validation | ZDL validations as domain checks (`assertCustomerWrite` -> `DomainError` with field paths) + HTML attributes | domain checks yes; HTTP schema layer dropped |
 | DTO mapping | Generated TypeScript functions (`customer-form.ts`) | yes (same style as REST mappers) |
-| Messaging | **`@confluentinc/kafka-javascript` through its KafkaJS-compatible API** (owner decision), Confluent Avro wire format (`avsc`), Schema Registry via the existing small runtime client; `@confluentinc/schemaregistry` only if needed | no: nodejs-rest-api uses `kafkajs` (alignment pending, see open questions) |
+| Messaging | **`@confluentinc/kafka-javascript` through its KafkaJS-compatible API** (owner decision), Confluent Avro wire format (`avsc`), Schema Registry via the existing small runtime client; `@confluentinc/schemaregistry` only if needed | yes (nodejs-rest-api migrated after Phase A validation) |
 | Contracts | AsyncAPI + Avro | yes |
 | Logging | Pino through Fastify | yes |
 | Tests | Vitest (unit), Testcontainers (integration), **Playwright (end-to-end)**; HTML assertions with jsdom + `@testing-library/dom` | Vitest/Testcontainers yes |

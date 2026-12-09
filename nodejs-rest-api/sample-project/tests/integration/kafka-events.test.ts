@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
-import { Kafka, logLevel, type Consumer } from 'kafkajs';
+import { KafkaJS } from '@confluentinc/kafka-javascript';
 import { buildApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { decodeConfluentAvro, decodeLongKey } from '../../src/infrastructure/messaging/avro.js';
@@ -16,7 +16,7 @@ const schemas = loadCustomerEventSchemas();
 
 describe('kafka customer events', () => {
   let prisma: PrismaClient;
-  let consumer: Consumer;
+  let consumer: KafkaJS.Consumer;
   const seen: Array<{
     key: number;
     type: string;
@@ -27,21 +27,24 @@ describe('kafka customer events', () => {
   beforeAll(async () => {
     prisma = createTestPrisma();
     const infra = readInfra();
-    const kafka = new Kafka({
-      clientId: 'customer-events-test',
-      brokers: [infra.brokers],
-      logLevel: logLevel.NOTHING,
+    const kafka = new KafkaJS.Kafka({
+      kafkaJS: {
+        clientId: 'customer-events-test',
+        brokers: [infra.brokers],
+        logLevel: KafkaJS.logLevel.NOTHING,
+      },
     });
     const admin = kafka.admin();
     await admin.connect();
     await admin.createTopics({
-      waitForLeaders: true,
       topics: [{ topic: 'customers', numPartitions: 1, replicationFactor: 1 }],
     });
     await admin.disconnect();
-    consumer = kafka.consumer({ groupId: `customer-events-${randomUUID()}` });
+    consumer = kafka.consumer({
+      kafkaJS: { groupId: `customer-events-${randomUUID()}`, fromBeginning: true },
+    });
     await consumer.connect();
-    await consumer.subscribe({ topic: 'customers', fromBeginning: true });
+    await consumer.subscribe({ topic: 'customers' });
     await consumer.run({
       eachMessage: async ({ message }) => {
         const headers = Object.fromEntries(

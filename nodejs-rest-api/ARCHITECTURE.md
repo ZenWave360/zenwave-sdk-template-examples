@@ -12,7 +12,7 @@ A TypeScript backend generated from a ZDL model: one aggregate with owned entiti
 | Persistence | PostgreSQL, Prisma ORM 7 with the `@prisma/adapter-pg` driver adapter |
 | Migrations | Prisma Migrate (initial migration is generated) |
 | Transactions | Prisma interactive transactions + Node.js `AsyncLocalStorage` |
-| Messaging | KafkaJS, Confluent Avro wire format (`avsc`), Confluent Schema Registry |
+| Messaging | `@confluentinc/kafka-javascript` (KafkaJS-compatible API, librdkafka), Confluent Avro wire format (`avsc`), Confluent Schema Registry |
 | Logging | Pino (through Fastify) |
 | Tests | Vitest, Testcontainers (PostgreSQL, Kafka, Schema Registry) |
 | Tooling | npm, `tsc`, ESLint, Prettier |
