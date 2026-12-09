@@ -10,3 +10,4 @@ docs/TASK-phase-a.md
 .env.example
 build
 zenwave-templates/templates
+zenwave-templates/tests

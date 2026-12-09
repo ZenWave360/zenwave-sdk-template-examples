@@ -87,4 +87,4 @@ All Phase A tests still pass. Changes, each made so the golden `src/` is what th
 - Names follow the ZDL: `paymentMethod` instead of `method`, `CustomerSearchCriteriaBody`, `toCustomerSearchCriteria`, `addressesToJson`, `customerService` in `app.ts`. The Kafka client id is the package name.
 - `loadCustomerEventSchemas()` in the publisher replaces `loadEventSchemas()`. Tests import the wire helpers from `src/infrastructure/messaging/avro.ts`.
 - `tests/support/infra.ts` truncates `customer, payment_method` (ZDL order; `CASCADE` makes order irrelevant).
-- ESLint and Prettier ignore `build/` and the `.hbs` templates.
+- ESLint and Prettier ignore `build/` and `zenwave-templates/` (templates and snapshot files).
