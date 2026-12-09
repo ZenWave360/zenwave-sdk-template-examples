@@ -1,0 +1,119 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~assign "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+import type { ComponentChildren } from 'preact';
+import { Layout } from '../../../../infrastructure/web/layout.js';
+import {
+  ErrorSummary,
+  SelectField,
+  TextField,
+  type FieldErrors,
+} from '../../../../infrastructure/web/fields.js';
+import { {{aggregate.instanceName}}Fields, type {{aggregate.className}}Form as {{aggregate.className}}FormState } from '../{{aggregate.kebabCase}}-form.js';
+
+export type {{aggregate.className}}FormProps = {
+  /** Absent when creating. */
+  id?: number;
+  form: {{aggregate.className}}FormState;
+  errors: FieldErrors;
+  /** Form-level message, e.g. a version conflict. */
+  message?: string;
+};
+
+export function {{aggregate.className}}FormPage(props: {{aggregate.className}}FormProps) {
+  const title = props.id == null ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}';
+  return (
+    <Layout title={title}>
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">{title}</h1>
+        {props.id != null && (
+          <button
+            type="button"
+            class="btn btn-error btn-outline"
+            hx-delete={`{{service.options.ui}}/${props.id}`}
+            hx-confirm="Delete this {{entityLabel}}?"
+          >
+            Delete
+          </button>
+        )}
+      </div>
+      <{{aggregate.className}}Form {...props} />
+    </Layout>
+  );
+}
+
+/** The `#{{aggregate.kebabCase}}-form` fragment: re-rendered with errors on 422 and 409. */
+export function {{aggregate.className}}Form(props: {{aggregate.className}}FormProps) {
+  const { form, errors } = props;
+  const action = props.id == null ? '{{service.options.ui}}' : `{{service.options.ui}}/${props.id}`;
+  const verb =
+    props.id == null ? { method: 'post', action, 'hx-post': action } : { 'hx-put': action };
+  return (
+    <form
+      id="{{aggregate.kebabCase}}-form"
+      {...verb}
+      hx-target="this"
+      hx-swap="outerHTML"
+      class="card bg-base-100 p-6 shadow-sm"
+    >
+      <ErrorSummary errors={errors} message={props.message} />
+      <input type="hidden" name="version" value={form.version} />
+{{~#each aggregate.fields as |field|}}
+{{~#if field.options.json}}
+      <{{capitalize field.name}}Fieldset form={form} errors={errors} />
+{{~else}}
+      <TextField {...{{aggregate.instanceName}}Fields.{{field.name~}} } name="{{field.name}}" value={form.{{field.name~}} } errors={errors} />
+{{~/if}}
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+      <{{capitalize rel.fieldName}}Fieldset form={form} errors={errors} />
+{{~/if}}{{/each}}
+      <div class="mt-4 flex gap-2">
+        <button type="submit" class="btn btn-primary">
+          Save
+        </button>
+        <a class="btn btn-ghost" href="{{service.options.ui}}">
+          Cancel
+        </a>
+      </div>
+    </form>
+  );
+}
+
+type FieldsetProps = { form: {{aggregate.className}}FormState; errors: FieldErrors };
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+{{~> templates/partials/fieldset collection=field.name row=(uncapFirst field.type) rowType=field.type owned=false fields=embedded.fields aggregate=aggregate}}
+{{~/with}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+{{~> templates/partials/fieldset collection=rel.fieldName row=owned.instanceName rowType=rel.otherEntityName owned=true fields=owned.fields aggregate=aggregate}}
+{{~/with}}{{/if}}{{/each}}
+
+function CollectionError(props: { name: string; errors: FieldErrors }) {
+  const error = props.errors[props.name];
+  return error ? <p class="text-sm text-error">{error}</p> : null;
+}
+
+/** Posts the current form to re-render one collection with a row added or removed. */
+function RowButton(props: {
+  collection: string;
+  op: 'add' | 'remove';
+  index?: number;
+  target: string;
+  children: ComponentChildren;
+}) {
+  return (
+    <button
+      type="button"
+      class={props.op === 'add' ? 'btn btn-sm btn-outline' : 'btn btn-sm btn-ghost'}
+      hx-post={`{{service.options.ui}}/form/${props.collection}`}
+      hx-include="closest form"
+      hx-vals={JSON.stringify({ op: props.op, index: props.index ?? -1 })}
+      hx-target={props.target}
+      hx-swap="outerHTML"
+    >
+      {props.children}
+    </button>
+  );
+}
+{{~/with}}
+{{!-- Create/edit page and form fragment of a @ui service, one fieldset per collection. Slot: service. Written once. --}}

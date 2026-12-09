@@ -1,0 +1,82 @@
+{{~#each zdl.services as |service|}}{{#if service.options.ui}}{{#unless homePath}}{{assign "homePath" service.options.ui}}{{/unless}}{{/if}}{{/each~}}
+import formbody from '@fastify/formbody';
+import { PrismaClient } from '@prisma/client';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { AppConfig } from './config.js';
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+import { create{{service.name}} } from './{{aggregate.kebabCase}}/application/define-{{kebabCase service.name}}.js';
+{{~#if service.options.ui}}
+import { {{aggregate.instanceName}}Routes } from './{{aggregate.kebabCase}}/adapters/web/{{aggregate.kebabCase}}-routes.js';
+{{~/if}}
+import type { IntegrationEvent } from './{{aggregate.kebabCase}}/domain/events.js';
+import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
+{{~/with}}{{/each}}
+import {
+  createTransactionManager,
+  type PublishEvents,
+} from './infrastructure/transactions/transaction-manager.js';
+import { currentActor } from './infrastructure/web/actor.js';
+import { registerAssets } from './infrastructure/web/assets.js';
+import { registerBasicAuth } from './infrastructure/web/auth.js';
+import { registerCrossOriginProtection } from './infrastructure/web/csrf.js';
+import { sendError } from './infrastructure/web/error-page.js';
+import { registerSecurityHeaders } from './infrastructure/web/security-headers.js';
+
+export type BuildAppOptions = {
+  config: AppConfig;
+  prisma: PrismaClient;
+  publish?: PublishEvents<IntegrationEvent>;
+  logger?: boolean;
+};
+
+export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
+  const transactions = createTransactionManager(options.prisma, options.publish);
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+  const {{aggregate.instanceNamePlural}} = create{{aggregate.className}}Repository(transactions);
+  const {{uncapFirst service.name}} = create{{service.name}}({
+    {{aggregate.instanceNamePlural}},
+    transactions,
+{{~#if aggregate.options.auditing}}
+    actor: currentActor,
+{{~/if}}
+  });
+{{~/with}}{{/each}}
+
+  const app = Fastify({ logger: options.logger ?? { level: options.config.logLevel } });
+
+  await app.register(formbody);
+  registerSecurityHeaders(app);
+  registerCrossOriginProtection(app);
+  registerBasicAuth(app, {
+    user: options.config.basicUser,
+    password: options.config.basicPassword,
+    publicPaths: ['/health', '/assets'],
+  });
+  await registerAssets(app);
+
+  app.get('/health', async () => ({ status: 'ok' }));
+{{~#if homePath}}
+  app.get('/', async (_request, reply) => reply.redirect('{{homePath}}', 303));
+{{~/if}}
+{{~#each zdl.services as |service|}}{{#if service.options.ui}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+  await app.register({{aggregate.instanceName}}Routes, { service: {{uncapFirst service.name}} });
+{{~/with}}{{/if}}{{/each}}
+
+  app.setNotFoundHandler((request, reply) =>
+    sendError(request, reply, {
+      status: 404,
+      title: 'Not found',
+      message: 'The page does not exist.',
+    }),
+  );
+  app.setErrorHandler((error, request, reply) => {
+    request.log.error(error);
+    return sendError(request, reply, {
+      status: 500,
+      title: 'Something went wrong',
+      message: 'The request could not be completed.',
+    });
+  });
+  return app;
+}
+{{!-- Fastify app composition: security, assets, services and @ui routes. Slot: single. --}}

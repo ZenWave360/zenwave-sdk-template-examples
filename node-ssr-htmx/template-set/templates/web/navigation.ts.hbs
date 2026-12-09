@@ -1,0 +1,7 @@
+/** Main navigation: one entry per `@ui` service. */
+export const navigation: ReadonlyArray<{ href: string; label: string }> = [
+{{~#each zdl.services as |service|}}{{#if service.options.ui}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+  { href: '{{service.options.ui}}', label: '{{aggregate.classNamePlural}}' },
+{{~/with}}{{/if}}{{/each}}
+];
+{{!-- Navigation entries, one per @ui service. Slot: single. --}}

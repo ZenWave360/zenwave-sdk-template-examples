@@ -17,9 +17,9 @@ import {
 } from './customer-form.js';
 import {
   AddressesFieldset,
+  PaymentMethodsFieldset,
   CustomerForm,
   CustomerFormPage,
-  PaymentMethodsFieldset,
   type CustomerFormProps,
 } from './views/customer-form.js';
 import { CustomerListPage, CustomerResults } from './views/customer-list.js';
@@ -162,7 +162,10 @@ function sendForm(
   return sendHtml(reply, <CustomerFormPage {...props} />, status);
 }
 
-function changeRows(request: FastifyRequest, collection: 'addresses' | 'paymentMethods') {
+function changeRows(
+  request: FastifyRequest,
+  collection: Parameters<typeof changeCustomerFormRows>[1],
+) {
   const body = (request.body ?? {}) as Record<string, unknown>;
   return changeCustomerFormRows(
     readCustomerForm(body),

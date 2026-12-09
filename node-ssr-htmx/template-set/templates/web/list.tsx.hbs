@@ -1,0 +1,124 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}{{#unless linkField}}{{assign "linkField" field.name}}{{/unless}}{{/if}}{{/each~}}
+import type { {{aggregate.className}}, Page } from '../../../domain/{{aggregate.kebabCase}}.js';
+import { Layout } from '../../../../infrastructure/web/layout.js';
+import { Pager, SortableHeader, type SortState } from '../../../../infrastructure/web/fields.js';
+import { {{aggregate.instanceName}}SearchHref, parseSort, type {{aggregate.className}}SearchForm } from '../{{aggregate.kebabCase}}-form.js';
+
+type {{aggregate.className}}ListProps = { search: {{aggregate.className}}SearchForm; page: Page<{{aggregate.className}}> };
+
+export function {{aggregate.className}}ListPage(props: {{aggregate.className}}ListProps) {
+  return (
+    <Layout title="{{> templates/partials/label name=aggregate.classNamePlural}}">
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">{{> templates/partials/label name=aggregate.classNamePlural}}</h1>
+        <a class="btn btn-primary" href="{{service.options.ui}}/new">
+          New {{lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2")}}
+        </a>
+      </div>
+      <SearchForm search={props.search} />
+      <section id="{{aggregate.kebabCase}}-results" aria-live="polite">
+        <{{aggregate.className}}Results {...props} />
+      </section>
+    </Layout>
+  );
+}
+
+function SearchForm(props: { search: {{aggregate.className}}SearchForm }) {
+  const { search } = props;
+  return (
+    <form
+      role="search"
+      method="get"
+      action="{{service.options.ui}}"
+      hx-get="{{service.options.ui}}"
+      hx-target="#{{aggregate.kebabCase}}-results"
+      hx-push-url="true"
+      hx-trigger="submit, input changed delay:300ms"
+      hx-indicator="#{{aggregate.kebabCase}}-search-indicator"
+      class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr"
+    >
+{{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}{{#each criteria.fields as |field|}}
+      <SearchInput name="{{field.name}}" label="{{> templates/partials/label name=field.name}}" value={search.{{field.name~}} } />
+{{~/each}}{{/with}}
+      <input type="hidden" name="sort" value={search.sort} />
+      <input type="hidden" name="limit" value={search.limit} />
+      <div class="flex items-center gap-2">
+        <button type="submit" class="btn">
+          Search
+        </button>
+        <span
+          id="{{aggregate.kebabCase}}-search-indicator"
+          class="htmx-indicator loading loading-spinner"
+          aria-hidden="true"
+        ></span>
+      </div>
+    </form>
+  );
+}
+
+function SearchInput(props: { name: string; label: string; value: string }) {
+  const id = `search-${props.name}`;
+  return (
+    <div>
+      <label class="label mb-1" for={id}>
+        {props.label}
+      </label>
+      <input id={id} name={props.name} type="search" value={props.value} class="input w-full" />
+    </div>
+  );
+}
+
+/** Results table and pager: the `#{{aggregate.kebabCase}}-results` fragment. */
+export function {{aggregate.className}}Results(props: {{aggregate.className}}ListProps) {
+  const { search, page } = props;
+  const sort: SortState = search.sort === '' ? undefined : parseSort(search.sort);
+  const sortHref = (value: string) => {{aggregate.instanceName}}SearchHref(search, { sort: value, page: '' });
+  const pageHref = (number: number) => {{aggregate.instanceName}}SearchHref(search, { page: String(number) });
+  return (
+    <>
+      <table class="table bg-base-100">
+        <caption class="caption-top p-2 text-left">{page.totalElements} {{lower (regexReplace aggregate.classNamePlural "([a-z0-9])([A-Z])" "$1 $2")}} found</caption>
+        <thead>
+          <tr>
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+            <SortableHeader
+              label="{{> templates/partials/label name=field.name}}"
+              field="{{field.name}}"
+              sort={sort}
+              href={sortHref}
+              target="#{{aggregate.kebabCase}}-results"
+            />
+{{~/if}}{{/each}}
+          </tr>
+        </thead>
+        <tbody>
+          {page.content.map(({{aggregate.instanceName}}) => (
+            <tr>
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+{{~#if (eq field.name linkField)}}
+              <td>
+                <a class="link" href={`{{service.options.ui}}/${ {{~aggregate.instanceName}}.id}`}>
+                  { {{~aggregate.instanceName}}.{{field.name~}} }
+                </a>
+              </td>
+{{~else}}
+              <td>{ {{~aggregate.instanceName}}.{{field.name~}} }</td>
+{{~/if}}{{/if}}{{/each}}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Pager
+        number={page.number}
+        totalPages={page.totalPages}
+        href={pageHref}
+        target="#{{aggregate.kebabCase}}-results"
+      />
+    </>
+  );
+}
+{{~/with}}
+{{!-- List page, search form and results fragment of a @ui service with a @paginated method. Slot: service. Written once. --}}

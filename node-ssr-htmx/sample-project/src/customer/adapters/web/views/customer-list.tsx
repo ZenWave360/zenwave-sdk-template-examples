@@ -34,7 +34,7 @@ function SearchForm(props: { search: CustomerSearchForm }) {
       hx-push-url="true"
       hx-trigger="submit, input changed delay:300ms"
       hx-indicator="#customer-search-indicator"
-      class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-5"
+      class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr"
     >
       <SearchInput name="name" label="Name" value={search.name} />
       <SearchInput name="email" label="Email" value={search.email} />

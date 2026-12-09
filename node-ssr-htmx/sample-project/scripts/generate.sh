@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target="${1:-build/generated}"
-jbang zw -p BackendApplicationDefaultPlugin \
+jbang zw -p ZdlProjectPlugin \
   zdlFile=specs/zdl/zenwave-model.zdl \
-  'templates=../template-set#backend-typescript' \
-  packageName=zenwave-typescript-showcase \
+  'templates=../template-set#backend-node-ssr-htmx' \
+  packageName=zenwave-node-ssr-htmx \
   targetFolder="$target"

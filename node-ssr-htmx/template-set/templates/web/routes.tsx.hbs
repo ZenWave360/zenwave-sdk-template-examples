@@ -1,0 +1,221 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}
+{{~#if method.options.paginated}}{{assign "searchMethod" method.name}}
+{{~else if (eq method.parameter aggregateName)}}{{#if method.paramId}}{{assign "updateMethod" method.name}}{{else}}{{assign "createMethod" method.name}}{{/if}}
+{{~else if method.paramId}}{{#if method.returnType}}{{assign "getMethod" method.name}}{{else}}{{assign "deleteMethod" method.name}}{{/if}}
+{{~/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~assign "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))}}
+{{~assign "ui" service.options.ui~}}
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { {{aggregate.className}}Operations } from '../../application/{{kebabCase service.name}}.js';
+import { ConflictError, DomainError, EventPublishError } from '../../domain/errors.js';
+import { withActor } from '../../../infrastructure/web/actor.js';
+import { sendError } from '../../../infrastructure/web/error-page.js';
+import { fieldErrors, noErrors } from '../../../infrastructure/web/fields.js';
+import { isHtmx, redirect, sendHtml } from '../../../infrastructure/web/html.js';
+import {
+  change{{aggregate.className}}FormRows,
+  empty{{aggregate.className}}Form,
+  read{{aggregate.className}}Form,
+{{~#if searchMethod}}
+  read{{aggregate.className}}Search,
+{{~/if}}
+  to{{aggregate.className}}Form,
+{{~#if searchMethod}}
+  to{{aggregate.className}}SearchCriteria,
+{{~/if}}
+  to{{aggregate.className}}Write,
+{{~#if searchMethod}}
+  toPageRequest,
+{{~/if}}
+} from './{{aggregate.kebabCase}}-form.js';
+import {
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
+  {{capitalize field.name}}Fieldset,
+{{~/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+  {{capitalize rel.fieldName}}Fieldset,
+{{~/if}}{{/each}}
+  {{aggregate.className}}Form,
+  {{aggregate.className}}FormPage,
+  type {{aggregate.className}}FormProps,
+} from './views/{{aggregate.kebabCase}}-form.js';
+{{~#if searchMethod}}
+import { {{aggregate.className}}ListPage, {{aggregate.className}}Results } from './views/{{aggregate.kebabCase}}-list.js';
+{{~/if}}
+
+export type {{aggregate.className}}RoutesOptions = { service: {{aggregate.className}}Operations };
+
+/** Server-rendered UI of {{service.name}} (`@ui("{{ui}}")`). Register with `app.register`. */
+export async function {{aggregate.instanceName}}Routes(
+  app: FastifyInstance,
+  { service }: {{aggregate.className}}RoutesOptions,
+): Promise<void> {
+{{~#if searchMethod}}
+  // @paginated {{searchMethod}}: GET at the base path, so searches are bookmarkable
+  app.get('{{ui}}', async (request, reply) => {
+    const search = read{{aggregate.className}}Search(request.query);
+    const page = await service.{{searchMethod}}(
+      to{{aggregate.className}}SearchCriteria(search),
+      toPageRequest(search),
+    );
+    reply.header('vary', 'HX-Request');
+    if (isHtmx(request)) {
+      return sendHtml(reply, <{{aggregate.className}}Results search={search} page={page} />);
+    }
+    return sendHtml(reply, <{{aggregate.className}}ListPage search={search} page={page} />);
+  });
+{{~/if}}
+
+  app.get('{{ui}}/new', async (_request, reply) =>
+    sendHtml(reply, <{{aggregate.className}}FormPage form={empty{{aggregate.className}}Form()} errors={noErrors} />),
+  );
+{{~#if createMethod}}
+
+  // {{createMethod}}
+  app.post('{{ui}}', async (request, reply) => {
+    const form = read{{aggregate.className}}Form(request.body);
+    try {
+      const created = await withActor(request.actor, () =>
+        service.{{createMethod}}(to{{aggregate.className}}Write(form)),
+      );
+      return redirect(request, reply, `{{ui}}/${created.id}`);
+    } catch (error) {
+      if (error instanceof DomainError) {
+        return sendForm(request, reply, 422, { form, errors: fieldErrors(error.issues) });
+      }
+      throw error;
+    }
+  });
+{{~/if}}
+{{~#if getMethod}}
+
+  // {{getMethod}}
+  app.get('{{ui}}/:id', async (request, reply) => {
+    const id = parseId(request);
+    const {{aggregate.instanceName}} = id == null ? null : await service.{{getMethod}}(id);
+    if (!{{aggregate.instanceName}}) {
+      return notFound(request, reply);
+    }
+    return sendHtml(
+      reply,
+      <{{aggregate.className}}FormPage id={ {{~aggregate.instanceName}}.id} form={to{{aggregate.className}}Form({{aggregate.instanceName}})} errors={noErrors} />,
+    );
+  });
+{{~/if}}
+{{~#if updateMethod}}
+
+  // {{updateMethod}}
+  app.put('{{ui}}/:id', async (request, reply) => {
+    const id = parseId(request);
+    if (id == null) {
+      return notFound(request, reply);
+    }
+    const form = read{{aggregate.className}}Form(request.body);
+    try {
+      const updated = await withActor(request.actor, () =>
+        service.{{updateMethod}}(id, to{{aggregate.className}}Write(form)),
+      );
+      if (!updated) {
+        return notFound(request, reply);
+      }
+      return redirect(request, reply, `{{ui}}/${id}`);
+    } catch (error) {
+      if (error instanceof DomainError) {
+        return sendForm(request, reply, 422, { id, form, errors: fieldErrors(error.issues) });
+      }
+      if (error instanceof ConflictError) {
+        return sendForm(request, reply, 409, {
+          id,
+          form,
+          errors: noErrors,
+          message: 'This {{entityLabel}} was changed by someone else. Reload the page to see the changes.',
+        });
+      }
+      throw error;
+    }
+  });
+{{~/if}}
+{{~#if deleteMethod}}
+
+  // {{deleteMethod}}
+  app.delete('{{ui}}/:id', async (request, reply) => {
+    const id = parseId(request);
+    if (id == null) {
+      return notFound(request, reply);
+    }
+    await withActor(request.actor, () => service.{{deleteMethod}}(id));
+    return redirect(request, reply, '{{ui}}');
+  });
+{{~/if}}
+
+  // Add or remove rows of a collection; renders the fieldset from the posted form, no service call
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
+  app.post('{{ui}}/form/{{kebabCase field.name}}', async (request, reply) => {
+    const form = changeRows(request, '{{field.name}}');
+    return sendHtml(reply, <{{capitalize field.name}}Fieldset form={form} errors={noErrors} />);
+  });
+{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+  app.post('{{ui}}/form/{{kebabCase rel.fieldName}}', async (request, reply) => {
+    const form = changeRows(request, '{{rel.fieldName}}');
+    return sendHtml(reply, <{{capitalize rel.fieldName}}Fieldset form={form} errors={noErrors} />);
+  });
+{{/if}}{{/each}}
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof EventPublishError) {
+      request.log.error({ err: error.cause }, error.message);
+      return sendError(request, reply, {
+        status: 500,
+        title: 'Event not published',
+        message: 'The change was saved, but its integration event was not published.',
+      });
+    }
+    if (error instanceof DomainError) {
+      return sendError(request, reply, {
+        status: 400,
+        title: 'Bad request',
+        message: error.message,
+      });
+    }
+    throw error;
+  });
+}
+
+function sendForm(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  status: number,
+  props: {{aggregate.className}}FormProps,
+): FastifyReply {
+  if (isHtmx(request)) {
+    return sendHtml(reply, <{{aggregate.className}}Form {...props} />, status);
+  }
+  return sendHtml(reply, <{{aggregate.className}}FormPage {...props} />, status);
+}
+
+function changeRows(request: FastifyRequest, collection: Parameters<typeof change{{aggregate.className}}FormRows>[1]) {
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  return change{{aggregate.className}}FormRows(
+    read{{aggregate.className}}Form(body),
+    collection,
+    String(body.op ?? ''),
+    Number(body.index ?? -1),
+  );
+}
+
+function parseId(request: FastifyRequest): number | null {
+  const { id } = request.params as { id: string };
+  return /^[1-9]\d{0,15}$/.test(id) ? Number(id) : null;
+}
+
+function notFound(request: FastifyRequest, reply: FastifyReply): FastifyReply {
+  return sendError(request, reply, {
+    status: 404,
+    title: '{{> templates/partials/label name=aggregate.className}} not found',
+    message: 'The {{entityLabel}} does not exist or was deleted.',
+  });
+}
+{{~/with}}
+{{!-- Fastify routes of a @ui service, one per CRUD/search method. Slot: service. Written once. --}}

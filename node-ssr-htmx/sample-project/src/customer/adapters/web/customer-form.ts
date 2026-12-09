@@ -77,7 +77,7 @@ export function emptyPaymentMethodForm(): PaymentMethodForm {
   return { id: '', version: '', type: '', cardNumber: '' };
 }
 
-/** Read an urlencoded body (`addresses.0.street=...`) into form state. */
+/** Read an urlencoded body with dotted names (`rows.0.field=...`) into form state. */
 export function readCustomerForm(body: unknown): CustomerForm {
   const form = unflatten(body);
   return {

@@ -40,6 +40,20 @@ Working notes. Brief: [BRIEF.md](BRIEF.md).
 - Each test fails on browser console errors (CSP violations, failed assets) except the expected 409/422 responses.
 - Edit "Save" answers `HX-Redirect` to the same URL; tests wait for the reload before the next action.
 
+## Phase B: template set
+
+- Section `backend-node-ssr-htmx`, `ZdlProjectPlugin`. Only option: `packageName`.
+- Shared with `nodejs-rest-api` (domain, application, persistence, publisher, prisma, config, main, infra): copies, checked by `scripts/check-shared-templates.mjs --check`. No reuse mechanism between sets yet (SDK gap 17).
+- Runtime (`raw: true`, copies checked by `scripts/sync-runtime-templates.mjs --check`): `src/infrastructure/**`, `src/styles/app.css`, scripts, Playwright config and setup, and project files with nothing model-specific (`tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `docker-compose.yml`, prisma config, dotfiles).
+- Generated: `package.json`, `README.md`, prisma schema and migration, `src/config.ts`, `src/app.ts`, `src/main.ts`, `src/navigation.ts`, per aggregate the domain/persistence/publisher files, per `@ui` service `<a>-form.ts` (form state, mapping, metadata from ZDL validations).
+- Extension points (`overwrite: false`): per `@ui` service `<a>-routes.tsx`, `views/<a>-list.tsx`, `views/<a>-form.tsx`; plus the `nodejs-rest-api` ones (service, invariants, search).
+- Routes map service methods by shape: `@paginated` -> list/search at the base path; parameter = aggregate without id -> create; with id -> update; id only with a return -> get; id only without a return -> delete. Other methods get no route.
+- Form controls: aggregate `String` fields -> text inputs; `@json` arrays and owned one-to-many -> fieldsets with add/remove rows; enum fields of owned entities -> select. Other aggregate field types are not mapped (not in the reference).
+- Labels: field names split on camel case (`paymentMethods` -> `Payment methods`) in `partials/label.hbs`; a JS helper candidate.
+- The SDK does not format output. Templates follow Prettier style; `scripts/compare-generated.sh` formats the generated copy and diffs it with this app. Differences left: `pattern` loses `$` (SDK gap 6), `prisma/schema.prisma` (not formatted, comments differ; same as `nodejs-rest-api`), `README.md` (this one documents the reference app).
+- Reference app changes made for the templates: search grid `md:grid-cols-5` -> `md:grid-flow-col md:auto-cols-fr` (no column count), `changeRows` collection type from `changeCustomerFormRows`, fieldset imports before form imports, generic `readCustomerForm` comment, Kafka `clientId` = package name.
+- Snapshot case `default`: the reference ZDL, 54 files.
+
 ## Open questions
 
 None blocking. Items to review: shape errors before domain errors (Web adapter), `img-src data:` in CSP, `src/navigation.ts` as a generated file imported by runtime `layout.tsx`.

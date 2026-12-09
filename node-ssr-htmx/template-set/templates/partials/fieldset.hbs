@@ -1,0 +1,36 @@
+
+
+export function {{capitalize collection}}Fieldset({ form, errors }: FieldsetProps) {
+  const fields = {{aggregate.instanceName}}Fields.{{collection}};
+  return (
+    <fieldset id="{{collection}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+      <legend class="fieldset-legend">{fields.label}</legend>
+      <CollectionError name="{{collection}}" errors={errors} />
+      {form.{{collection}}.map(({{row}}, index) => (
+        <fieldset class="fieldset mb-2 border-b border-base-300 pb-2">
+          <legend class="fieldset-legend">{{> templates/partials/label name=rowType}} {index + 1}</legend>
+{{~#if owned}}
+          <input type="hidden" name={`{{collection}}.${index}.id`} value={ {{~row}}.id} />
+          <input type="hidden" name={`{{collection}}.${index}.version`} value={ {{~row}}.version} />
+{{~/if}}
+{{~#each fields as |field|}}
+          <{{#if field.isEnum}}SelectField{{else}}TextField{{/if}}
+            {...fields.{{field.name~}} }
+            name={`{{collection}}.${index}.{{field.name}}`}
+            value={ {{~row}}.{{field.name~}} }
+            errors={errors}
+          />
+{{~/each}}
+          <RowButton collection="{{kebabCase collection}}" op="remove" index={index} target="#{{collection}}">
+            Remove {{lower (regexReplace rowType "([a-z0-9])([A-Z])" "$1 $2")}} {index + 1}
+          </RowButton>
+        </fieldset>
+      ))}
+      {form.{{collection}}.length < fields.maxItems && (
+        <RowButton collection="{{kebabCase collection}}" op="add" target="#{{collection}}">
+          Add {{lower (regexReplace rowType "([a-z0-9])([A-Z])" "$1 $2")}}
+        </RowButton>
+      )}
+    </fieldset>
+  );
+}

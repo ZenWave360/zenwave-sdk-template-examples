@@ -1,1 +1,2 @@
-plugin: backend-application-default
+plugin: backend-node-ssr-htmx
+packageName: zenwave-node-ssr-htmx
