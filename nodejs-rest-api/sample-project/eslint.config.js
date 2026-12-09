@@ -4,15 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      'coverage/**',
-      '.reference/**',
-      'build/**',
-      'specs/**',
-      'zenwave-templates/**',
-    ],
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', '.reference/**', 'build/**', 'specs/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,

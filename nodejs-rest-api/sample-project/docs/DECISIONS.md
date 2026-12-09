@@ -42,7 +42,7 @@ Unit tests cover invariants, the in-memory service, Avro round-trips, and `defin
 
 `zenwave-templates/` is one section, `backend-typescript`, with no `extends`: nothing is inherited from the Java backend templates. Generation selects it with `templates=./zenwave-templates#backend-typescript`. Options: `packageName` (required; npm name and Kafka client id) and `basePath` (default `/api`, the OpenAPI server path). Nothing else is configurable, because the golden sample demonstrates nothing else.
 
-Slots: `entity` with `when: entity.options.aggregate` for per-aggregate files, `service` for the service, its transaction wrapper and its routes, `enum` for enums, `single` for project files and runtime code. The `aggregate` and `domainEvents` slots are empty for this ZDL (`docs/SDK-GAPS.md`, item 10).
+Slots: `entity` with `when: entity.options.aggregate` for per-aggregate files, `service` for the service, its transaction wrapper and its routes, `enum` for enums, `single` for project files and runtime code. The `aggregate` and `domainEvents` slots are empty for this ZDL (SDK `plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`, item 10).
 
 ## What comes from the ZDL and what is read from the contracts
 

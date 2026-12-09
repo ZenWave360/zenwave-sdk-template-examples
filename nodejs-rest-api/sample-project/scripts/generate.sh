@@ -6,6 +6,6 @@ cd "$(dirname "$0")/.."
 target="${1:-build/generated}"
 jbang zw -p BackendApplicationDefaultPlugin \
   zdlFile=specs/zdl/zenwave-model.zdl \
-  'templates=./zenwave-templates#backend-typescript' \
+  'templates=../template-set#backend-typescript' \
   packageName=zenwave-typescript-showcase \
   targetFolder="$target"

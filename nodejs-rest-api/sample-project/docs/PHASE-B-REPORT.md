@@ -9,7 +9,7 @@ The work started from a partial set by another agent (commit `9ffcc35`). That se
 Prerequisites: Java 25, jbang, the local SDK `2.11.0-SNAPSHOT` in `~/.m2` (alias `zw` in `jbang-catalog.json`), Node 24, Docker for tests.
 
 ```bash
-# static check of the set (packageName is required, see SDK-GAPS 11)
+# static check of the set (packageName is required, see SDK TEMPLATE-SETS-GAPS 11)
 jbang zw -p TemplateSetCheck 'templates=./zenwave-templates#backend-typescript' packageName=x
 # snapshot test: tests/customer/{model.zdl,options.yml,expected/}
 jbang zw -p TemplateSetCheck 'templates=./zenwave-templates#backend-typescript' packageName=x test=true
@@ -78,8 +78,8 @@ BRIEF categories: domain models (`aggregate`, `enum`), command and event types (
 
 Generated with `packageName=zenwave-typescript-showcase`, compared with `diff -r`:
 
-- `src/customer/domain/customer.ts`: the email regex has no trailing `$`. The ZDL parser drops the last character of every `pattern` (SDK-GAPS 6). The golden sample keeps the anchored regex. HTTP requests are still checked against the full OpenAPI pattern, so only direct calls to the domain function accept values with trailing text, such as `a@b.c x`.
-- `prisma/schema.prisma`: same models, attributes, and relations (the migration SQL is identical), but columns are not aligned and the model comments are shorter (SDK-GAPS 1).
+- `src/customer/domain/customer.ts`: the email regex has no trailing `$`. The ZDL parser drops the last character of every `pattern` (SDK TEMPLATE-SETS-GAPS 6). The golden sample keeps the anchored regex. HTTP requests are still checked against the full OpenAPI pattern, so only direct calls to the domain function accept values with trailing text, such as `a@b.c x`.
+- `prisma/schema.prisma`: same models, attributes, and relations (the migration SQL is identical), but columns are not aligned and the model comments are shorter (SDK TEMPLATE-SETS-GAPS 1).
 - `README.md`, `.gitignore`, `.prettierignore`, `eslint.config.js`: written for a generated app. They do not mention `docs/`, `.reference/`, `build/`, or the template set.
 - `tests/`: only the scaffolding listed above. The customer tests stay in the golden sample.
 - Not generated: `specs/` (contracts), `docs/`, `.env.example`, `jbang-catalog.json`, `scripts/generate.sh`, `scripts/sync-runtime-templates.mjs`, `zenwave-templates/`.
@@ -105,7 +105,7 @@ Every other generated file is byte-identical to the golden file. To get there th
 
 ## SDK gaps
 
-Details and suggested SDK changes in `docs/SDK-GAPS.md`. Short list:
+Details and suggested SDK changes in the SDK, `plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`. Short list:
 
 1. No formatter for `.ts`/`.prisma`; output is Prettier-clean only by construction.
 2. Standalone block lines are not stripped; templates use `{{~`.
