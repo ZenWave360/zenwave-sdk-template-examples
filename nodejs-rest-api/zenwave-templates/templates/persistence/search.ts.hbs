@@ -1,0 +1,78 @@
+{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+import { Prisma } from '@prisma/client';
+import type { {{#each zdl.inputs as |input|}}{{input.className}}, {{/each}}PageRequest, Sort, SortField } from '../domain/{{aggregate.kebabCase}}.js';
+import type { DbClient } from '../../infrastructure/transactions/transaction-manager.js';
+
+const sortColumns: Record<SortField, string> = {
+  id: 'c.id',
+{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}  {{field.name}}: 'c.{{field.name}}',
+{{/if}}{{/each}}{{#if aggregate.options.auditing}}  createdDate: 'c.created_date',
+{{/if~}}
+};
+
+/**
+ * Extension point. The first generation searches string columns and JSON array
+ * fields that match the criteria. Fields with no stored counterpart are ignored.
+ * Regenerating does not overwrite this file.
+ */
+export async function search{{aggregate.classNamePlural}}(
+  db: DbClient,
+  criteria: {{#each zdl.inputs as |input|}}{{input.className}}{{/each}},
+  page: PageRequest,
+): Promise<{ ids: bigint[]; total: number }> {
+{{#each zdl.inputs as |input|}}{{#each input.fields as |criterion|}}{{#each aggregate.fields as |field|}}{{#if (and (eq field.name criterion.name) (eq field.type "String"))}}  const {{criterion.name}} = likePattern(criteria.{{criterion.name}});
+{{/if}}{{#if (and field.isEntity field.options.json)}}{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}{{#each nested.fields as |nf|}}{{#if (and (eq nf.name criterion.name) (eq nf.type "String"))}}  const {{criterion.name}} = likePattern(criteria.{{criterion.name}});
+{{/if}}{{/each}}{{/if}}{{/each}}{{/if}}{{/each}}{{/each}}{{/each}}  const where = Prisma.sql`
+    TRUE
+{{#each zdl.inputs as |input|}}{{#each input.fields as |criterion|}}{{#each aggregate.fields as |field|}}{{#if (and (eq field.name criterion.name) (eq field.type "String"))}}
+    AND (${{criterion.name}}::text IS NULL OR c.{{field.name}} ILIKE ${{criterion.name}} ESCAPE '\\')
+{{/if}}{{#if (and field.isEntity field.options.json)}}{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}{{#each nested.fields as |nf|}}{{#if (and (eq nf.name criterion.name) (eq nf.type "String"))}}
+    AND (
+      ${{criterion.name}}::text IS NULL
+      OR EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(COALESCE(c.{{snakeCase field.name}}::jsonb, '[]'::jsonb)) AS elem
+        WHERE elem->>'{{nf.name}}' ILIKE ${{criterion.name}} ESCAPE '\\'
+      )
+    )
+{{/if}}{{/each}}{{/if}}{{/each}}{{/if}}{{/each}}{{/each}}{{/each}}
+  `;
+  const order = orderBy(page.sort);
+  const offset = page.page * page.limit;
+  const totalRows = await db.$queryRaw<{ count: bigint }[]>`
+    SELECT COUNT(*)::bigint AS count
+    FROM {{aggregate.tableName}} c
+    WHERE ${where}
+  `;
+  const idRows = await db.$queryRaw<{ id: bigint }[]>`
+    SELECT c.id
+    FROM {{aggregate.tableName}} c
+    WHERE ${where}
+    ORDER BY ${order}
+    LIMIT ${page.limit}
+    OFFSET ${offset}
+  `;
+  return {
+    total: Number(totalRows[0]?.count ?? 0n),
+    ids: idRows.map((row) => row.id),
+  };
+}
+
+function orderBy(sorts: readonly Sort[]): Prisma.Sql {
+  const effective =
+    sorts.length > 0 ? sorts : [{ field: 'id' as const, direction: 'asc' as const }];
+  return Prisma.join(
+    effective.map((sort) =>
+      Prisma.raw(`${sortColumns[sort.field]} ${sort.direction === 'desc' ? 'DESC' : 'ASC'}`),
+    ),
+    ', ',
+  );
+}
+
+function likePattern(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  return `%${trimmed.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+{{/if}}{{/each~}}

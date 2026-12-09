@@ -1,0 +1,29 @@
+{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+import { defineService } from '../../infrastructure/transactions/define-service.js';
+import type { TransactionManager } from '../../infrastructure/transactions/transaction-manager.js';
+import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
+import { create{{aggregate.className}}Operations, type {{aggregate.className}}Operations } from './{{aggregate.kebabCase}}-service.js';
+import type { IntegrationEvent } from '../domain/events.js';
+
+const transactional = [
+{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#unless method.options.get}}  '{{method.name}}',
+{{/unless}}{{/each}}{{/each~}}] as const;
+
+export function create{{aggregate.className}}Service(deps: {
+  {{aggregate.instanceNamePlural}}: {{aggregate.className}}Repository;
+  transactions: TransactionManager<IntegrationEvent>;
+  actor?: () => string;
+  clock?: () => Date;
+}): {{aggregate.className}}Operations {
+  const operations = create{{aggregate.className}}Operations({
+    {{aggregate.instanceNamePlural}}: deps.{{aggregate.instanceNamePlural}},
+    events: { enqueue: (event) => deps.transactions.enqueue(event) },
+    actor: deps.actor,
+    clock: deps.clock,
+  });
+  return defineService(operations, {
+    transactional,
+    transactions: deps.transactions,
+  });
+}
+{{/if}}{{/each~}}

@@ -1,0 +1,49 @@
+{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{/each}}{{/each~}}
+{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+import type {
+{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.type}},
+{{/if}}{{/each}}  {{aggregate.className}},
+{{#each zdl.inputs as |input|}}  {{input.className}},
+{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.otherEntityName}}Change,
+{{/if}}{{/each}}{{#if paginated}}  Page,
+  PageRequest,
+{{/if~}}
+} from '../domain/{{aggregate.kebabCase}}.js';
+{{#each zdl.enums as |en|}}
+import type { {{en.name}} } from '../domain/{{kebabCase en.name}}.js';
+{{/each~}}
+{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}
+export type New{{owned.className}} = {
+{{#each owned.fields as |nf|}}  {{nf.name}}: {{#if nf.isEnum}}{{nf.type}}{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else}}unknown{{/if}};
+{{/each~}}
+};
+{{/if}}{{/each}}{{/if}}{{/each}}
+export type New{{aggregate.className}} = {
+{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.name}}: {{field.type}}[] | null;
+{{else if (eq field.type "String")}}  {{field.name}}: string;
+{{else if field.isEnum}}  {{field.name}}: {{field.type}};
+{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.fieldName}}: New{{rel.otherEntityName}}[];
+{{/if}}{{/each}}  actor: string;
+  at: Date;
+};
+
+export type {{aggregate.className}}Update = {
+  id: number;
+  expectedVersion: number;
+{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.name}}: {{field.type}}[] | null;
+{{else if (eq field.type "String")}}  {{field.name}}: string;
+{{else if field.isEnum}}  {{field.name}}: {{field.type}};
+{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.fieldName}}: {{rel.otherEntityName}}Change[];
+{{/if}}{{/each}}  actor: string;
+  at: Date;
+};
+
+export interface {{aggregate.className}}Repository {
+  insert(input: New{{aggregate.className}}): Promise<{{aggregate.className}}>;
+  findById(id: number): Promise<{{aggregate.className}} | null>;
+  update(input: {{aggregate.className}}Update): Promise<{{aggregate.className}}>;
+  deleteById(id: number): Promise<void>;
+{{#if paginated}}{{#each zdl.inputs as |input|}}  search(criteria: {{input.className}}, page: PageRequest): Promise<Page<{{aggregate.className}}>>;
+{{/each}}{{/if~}}
+}
+{{/if}}{{/each~}}

@@ -1,0 +1,252 @@
+{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+import { Prisma } from '@prisma/client';
+import type {
+  {{aggregate.className}}Repository,
+  {{aggregate.className}}Update,
+  New{{aggregate.className}},
+} from '../application/{{aggregate.kebabCase}}-repository.js';
+import type {
+{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.type}},
+{{/if}}{{/each}}  {{aggregate.className}},
+{{#each zdl.inputs as |input|}}  {{input.className}},
+{{/each}}{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{/each}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.otherEntityName}},
+{{/if}}{{/each}}{{#if paginated}}  Page,
+  PageRequest,
+{{/if~}}
+} from '../domain/{{aggregate.kebabCase}}.js';
+import { ConflictError } from '../domain/errors.js';
+{{#each zdl.enums as |en|}}import { is{{en.name}} } from '../domain/{{kebabCase en.name}}.js';
+{{/each}}import type {
+  DbClient,
+  TransactionManager,
+} from '../../infrastructure/transactions/transaction-manager.js';
+import type { IntegrationEvent } from '../domain/events.js';
+{{#if paginated}}import { search{{aggregate.classNamePlural}} } from './{{aggregate.kebabCase}}-search.js';
+{{/if}}
+const {{aggregate.instanceName}}Include = {
+{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.fieldName}}: { orderBy: { id: 'asc' as const } },
+{{/if}}{{/each~}}
+};
+
+type {{aggregate.className}}Row = Prisma.{{aggregate.className}}GetPayload<{ include: typeof {{aggregate.instanceName}}Include }>;
+
+export function create{{aggregate.className}}Repository(
+  transactions: TransactionManager<IntegrationEvent>,
+): {{aggregate.className}}Repository {
+  return {
+    insert(input) {
+      return insert{{aggregate.className}}(transactions.client(), input);
+    },
+    findById(id) {
+      return find{{aggregate.className}}(transactions.client(), id);
+    },
+    update(input) {
+      return update{{aggregate.className}}(transactions.client(), input);
+    },
+    deleteById(id) {
+      return delete{{aggregate.className}}(transactions.client(), id);
+    },
+{{#if paginated}}    search(criteria, page) {
+      return search{{aggregate.className}}(transactions.client(), criteria, page);
+    },
+{{/if}}  };
+}
+
+async function insert{{aggregate.className}}(db: DbClient, input: New{{aggregate.className}}): Promise<{{aggregate.className}}> {
+  const created = await db.{{aggregate.instanceName}}.create({
+    data: {
+{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}      {{field.name}}: input.{{field.name}},
+{{else if (and field.isEntity field.options.json)}}      {{field.name}}: toJson(input.{{field.name}}),
+{{/if}}{{/each}}      version: 0,
+{{#if aggregate.options.auditing}}      createdBy: input.actor,
+      createdDate: input.at,
+      lastModifiedBy: input.actor,
+      lastModifiedDate: input.at,
+{{/if}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}      {{rel.fieldName}}: {
+        create: input.{{rel.fieldName}}.map((item) => ({
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}          {{nf.name}}: item.{{nf.name}},
+{{/each}}{{/if}}{{/each}}          version: 0,
+{{#each zdl.entities as |owned|}}{{#if (and (eq owned.name rel.otherEntityName) owned.options.auditing)}}          createdBy: input.actor,
+          createdDate: input.at,
+          lastModifiedBy: input.actor,
+          lastModifiedDate: input.at,
+{{/if}}{{/each}}        })),
+      },
+{{/if}}{{/each}}    },
+    include: {{aggregate.instanceName}}Include,
+  });
+  return to{{aggregate.className}}(created);
+}
+
+async function find{{aggregate.className}}(db: DbClient, id: number): Promise<{{aggregate.className}} | null> {
+  const row = await db.{{aggregate.instanceName}}.findUnique({
+    where: { id: BigInt(id) },
+    include: {{aggregate.instanceName}}Include,
+  });
+  return row ? to{{aggregate.className}}(row) : null;
+}
+
+async function update{{aggregate.className}}(db: DbClient, input: {{aggregate.className}}Update): Promise<{{aggregate.className}}> {
+  const updated = await db.{{aggregate.instanceName}}.updateMany({
+    where: { id: BigInt(input.id), version: input.expectedVersion },
+    data: {
+{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}      {{field.name}}: input.{{field.name}},
+{{else if (and field.isEntity field.options.json)}}      {{field.name}}: toJson(input.{{field.name}}),
+{{/if}}{{/each}}      version: { increment: 1 },
+{{#if aggregate.options.auditing}}      lastModifiedBy: input.actor,
+      lastModifiedDate: input.at,
+{{/if}}    },
+  });
+  if (updated.count !== 1) {
+    throw new ConflictError(`{{aggregate.instanceName}} ${input.id} version conflict`);
+  }
+{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+  for (const change of input.{{rel.fieldName}}) {
+    if (change.op === 'delete') {
+      await db.{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}}.delete({
+        where: { id: BigInt(change.id) },
+      });
+      continue;
+    }
+    if (change.op === 'create') {
+      await db.{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}}.create({
+        data: {
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}          {{nf.name}}: change.{{nf.name}},
+{{/each}}{{/if}}{{/each}}          version: 0,
+          {{aggregate.instanceName}}Id: BigInt(input.id),
+{{#each zdl.entities as |owned|}}{{#if (and (eq owned.name rel.otherEntityName) owned.options.auditing)}}          createdBy: input.actor,
+          createdDate: input.at,
+          lastModifiedBy: input.actor,
+          lastModifiedDate: input.at,
+{{/if}}{{/each}}        },
+      });
+      continue;
+    }
+    const result = await db.{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}}.updateMany({
+      where: {
+        id: BigInt(change.id),
+        {{aggregate.instanceName}}Id: BigInt(input.id),
+        version: change.version,
+      },
+      data: {
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}        {{nf.name}}: change.{{nf.name}},
+{{/each}}{{/if}}{{/each}}        version: { increment: 1 },
+{{#each zdl.entities as |owned|}}{{#if (and (eq owned.name rel.otherEntityName) owned.options.auditing)}}        lastModifiedBy: input.actor,
+        lastModifiedDate: input.at,
+{{/if}}{{/each}}      },
+    });
+    if (result.count !== 1) {
+      throw new ConflictError(`{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}} ${change.id} version conflict`);
+    }
+  }
+{{/if}}{{/each}}
+  const row = await db.{{aggregate.instanceName}}.findUniqueOrThrow({
+    where: { id: BigInt(input.id) },
+    include: {{aggregate.instanceName}}Include,
+  });
+  return to{{aggregate.className}}(row);
+}
+
+async function delete{{aggregate.className}}(db: DbClient, id: number): Promise<void> {
+  await db.{{aggregate.instanceName}}.deleteMany({ where: { id: BigInt(id) } });
+}
+{{#if paginated}}
+async function search{{aggregate.className}}(
+  db: DbClient,
+  criteria: {{#each zdl.inputs as |input|}}{{input.className}}{{/each}},
+  page: PageRequest,
+): Promise<Page<{{aggregate.className}}>> {
+  const found = await search{{aggregate.classNamePlural}}(db, criteria, page);
+  if (found.ids.length === 0) {
+    return emptyPage(page, found.total);
+  }
+  const rows = await db.{{aggregate.instanceName}}.findMany({
+    where: { id: { in: found.ids } },
+    include: {{aggregate.instanceName}}Include,
+  });
+  const byId = new Map(rows.map((row) => [row.id.toString(), row]));
+  const content = found.ids.flatMap((id) => {
+    const row = byId.get(id.toString());
+    return row ? [to{{aggregate.className}}(row)] : [];
+  });
+  return {
+    content,
+    totalElements: found.total,
+    totalPages: Math.ceil(found.total / page.limit),
+    size: page.limit,
+    number: page.page,
+    numberOfElements: content.length,
+  };
+}
+
+function emptyPage(page: PageRequest, total: number): Page<{{aggregate.className}}> {
+  return {
+    content: [],
+    totalElements: total,
+    totalPages: Math.ceil(total / page.limit),
+    size: page.limit,
+    number: page.page,
+    numberOfElements: 0,
+  };
+}
+{{/if}}{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}
+function toJson(value: {{field.type}}[] | null): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  if (value == null) return Prisma.DbNull;
+  return value;
+}
+{{/if}}{{/each}}
+function to{{aggregate.className}}(row: {{aggregate.className}}Row): {{aggregate.className}} {
+  return {
+    id: asId(row.id),
+    version: row.version,
+{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}    {{field.name}}: row.{{field.name}},
+{{else if (and field.isEntity field.options.json)}}    {{field.name}}: read{{capitalize field.name}}(row.{{field.name}}),
+{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}    {{rel.fieldName}}: row.{{rel.fieldName}}.map(to{{rel.otherEntityName}}),
+{{/if}}{{/each}}{{#if aggregate.options.auditing}}    createdBy: row.createdBy,
+    createdDate: row.createdDate,
+    lastModifiedBy: row.lastModifiedBy,
+    lastModifiedDate: row.lastModifiedDate,
+{{/if}}  };
+}
+{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+function to{{rel.otherEntityName}}(row: {{aggregate.className}}Row['{{rel.fieldName}}'][number]): {{rel.otherEntityName}} {
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}{{#if nf.isEnum}}  if (!is{{nf.type}}(row.{{nf.name}})) {
+    throw new Error(`unknown {{owned.instanceName}} {{nf.name}} ${row['{{nf.name}}']}`);
+  }
+{{/if}}{{/each}}{{/if}}{{/each}}
+  return {
+    id: asId(row.id),
+    version: row.version,
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}    {{nf.name}}: row.{{nf.name}},
+{{/each}}{{#if owned.options.auditing}}    createdBy: row.createdBy,
+    createdDate: row.createdDate,
+    lastModifiedBy: row.lastModifiedBy,
+    lastModifiedDate: row.lastModifiedDate,
+{{/if}}{{/if}}{{/each}}  };
+}
+{{/if}}{{/each}}{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}
+function read{{capitalize field.name}}(value: Prisma.JsonValue): {{field.type}}[] | null {
+  if (value == null) return null;
+  if (!Array.isArray(value)) {
+    throw new Error('{{aggregate.instanceName}}.{{field.name}} is not a JSON array');
+  }
+  return value.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(`{{aggregate.instanceName}}.{{field.name}}[${index}] is not an object`);
+    }
+{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}{{#each nested.fields as |nf|}}    const {{nf.name}} = item.{{nf.name}};
+{{/each}}    if ({{#each nested.fields as |nf|}}typeof {{nf.name}} !== 'string'{{#unless @last}} || {{/unless}}{{/each}}) {
+      throw new Error(`{{aggregate.instanceName}}.{{field.name}}[${index}] is missing {{#each nested.fields as |nf|}}{{nf.name}}{{#unless @last}} or {{/unless}}{{/each}}`);
+    }
+    return { {{#each nested.fields as |nf|}}{{nf.name}}{{#unless @last}}, {{/unless}}{{/each}} };
+{{/if}}{{/each}}  });
+}
+{{/if}}{{/each}}
+function asId(value: bigint): number {
+  const id = Number(value);
+  if (!Number.isSafeInteger(id)) {
+    throw new Error(`id ${value.toString()} exceeds Number.MAX_SAFE_INTEGER`);
+  }
+  return id;
+}
+{{/if}}{{/each~}}

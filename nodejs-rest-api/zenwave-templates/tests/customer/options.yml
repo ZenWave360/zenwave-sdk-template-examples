@@ -1,0 +1,5 @@
+plugin: backend-application-default
+basePackage: io.zenwave360.example
+persistence: jpa
+style: imperative
+haltOnFailFormatting: false

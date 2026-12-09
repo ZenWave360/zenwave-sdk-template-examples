@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import avro from 'avsc';
+
+export type NamedAvroSchema = {
+  type: string;
+  name: string;
+  namespace?: string;
+  fields?: unknown[];
+  [key: string]: unknown;
+};
+
+export const EVENT_NAMESPACE = '{{zdl.config.basePackage}}.core.outbound.events.dtos';
+
+export function loadEventSchemas(dir = resolve('specs/asyncapi/avro')): {
+{{#each zdl.events as |event|}}  {{event.name}}: NamedAvroSchema;
+{{/each~}}
+} {
+  const named = {
+{{#each zdl.entities as |ent|}}{{#unless ent.options.aggregate}}    {{ent.className}}: readSchema(dir, '{{ent.className}}.avsc'),
+{{/unless}}{{/each~}}
+{{#each zdl.enums as |en|}}    {{en.name}}: readSchema(dir, '{{en.name}}.avsc'),
+{{/each~}}
+{{#each zdl.events as |event|}}    {{event.name}}: readSchema(dir, '{{event.name}}.avsc'),
+{{/each}}  };
+  return {
+{{#each zdl.events as |event|}}    {{event.name}}: inline(named.{{event.name}}, named),
+{{/each}}  };
+}
+
+export function eventSubject(topic: string, schema: NamedAvroSchema): string {
+  const name = schema.namespace ? `${schema.namespace}.${schema.name}` : schema.name;
+  return `${topic}-${name}`;
+}
+
+export function encodeConfluentAvro(
+  schemaId: number,
+  schema: NamedAvroSchema,
+  value: unknown,
+): Buffer {
+  const body = avro.Type.forSchema(schema as avro.schema.AvroSchema).toBuffer(value);
+  const message = Buffer.alloc(5 + body.length);
+  message[0] = 0;
+  message.writeInt32BE(schemaId, 1);
+  body.copy(message, 5);
+  return message;
+}
+
+export function decodeConfluentAvro(schema: NamedAvroSchema, message: Buffer): unknown {
+  if (message[0] !== 0) {
+    throw new Error('unsupported kafka avro magic byte');
+  }
+  return avro.Type.forSchema(schema as avro.schema.AvroSchema).fromBuffer(message.subarray(5));
+}
+
+export function encodeLongKey(id: number): Buffer {
+  const buffer = Buffer.alloc(8);
+  buffer.writeBigInt64BE(BigInt(id));
+  return buffer;
+}
+
+export function decodeLongKey(buffer: Buffer): number {
+  return Number(buffer.readBigInt64BE(0));
+}
+
+function readSchema(dir: string, fileName: string): NamedAvroSchema {
+  return JSON.parse(readFileSync(resolve(dir, fileName), 'utf8')) as NamedAvroSchema;
+}
+
+function inline(schema: NamedAvroSchema, named: Record<string, NamedAvroSchema>): NamedAvroSchema {
+  return inlineNode(structuredClone(schema), named) as NamedAvroSchema;
+}
+
+function inlineNode(node: unknown, named: Record<string, NamedAvroSchema>): unknown {
+  if (Array.isArray(node)) {
+    return node.map((item) =>
+      typeof item === 'string' && named[item]
+        ? inlineNode(structuredClone(named[item]), named)
+        : inlineNode(item, named),
+    );
+  }
+  if (!node || typeof node !== 'object') {
+    return node;
+  }
+  const next: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    if ((key === 'type' || key === 'items') && typeof value === 'string' && named[value]) {
+      next[key] = inlineNode(structuredClone(named[value]), named);
+      continue;
+    }
+    next[key] = inlineNode(value, named);
+  }
+  return next;
+}

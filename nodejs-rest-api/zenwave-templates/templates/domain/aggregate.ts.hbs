@@ -1,0 +1,254 @@
+import { ConflictError, DomainError, type FieldIssue } from './errors.js';
+import { enforce{{entity.className}}Invariants } from './{{entity.kebabCase}}-invariants.js';
+{{#each zdl.enums as |en|}}import { is{{en.name}}, type {{en.name}} } from './{{kebabCase en.name}}.js';
+{{/each}}{{#each entity.fields as |field|}}{{#if (and (eq field.type "String") field.validations.maxlength)}}{{assign "maxText" field.validations.maxlength.value}}{{/if}}{{/each~}}
+const TEXT_MAX = {{#if maxText}}{{maxText}}{{else}}254{{/if}};
+{{#each entity.fields as |field|}}{{#if (and field.isEntity field.options.json)}}{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}
+export type {{nested.className}} = {
+{{#each nested.fields as |nf|}}  {{nf.name}}: {{#if nf.isEnum}}{{nf.type}}{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else if (eq nf.type "Boolean")}}boolean{{else}}unknown{{/if}}{{#if nf.isArray}}[]{{/if}};
+{{/each~}}
+};
+{{/if}}{{/each}}{{/if}}{{/each}}{{#each entity.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}
+/** {{owned.className}} as supplied by a command. Id is absent when the row is new. */
+export type {{owned.className}}Draft = {
+  id?: number;
+  version?: number | null;
+{{#each owned.fields as |nf|}}  {{nf.name}}: {{#if nf.isEnum}}{{nf.type}}{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else if (eq nf.type "Boolean")}}boolean{{else}}unknown{{/if}};
+{{/each~}}
+};
+
+export type {{owned.className}} = {
+  id: number;
+  version: number;
+{{#each owned.fields as |nf|}}  {{nf.name}}: {{#if nf.isEnum}}{{nf.type}}{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else if (eq nf.type "Boolean")}}boolean{{else}}unknown{{/if}};
+{{/each~}}
+{{#if owned.options.auditing}}  createdBy: string;
+  createdDate: Date;
+  lastModifiedBy: string;
+  lastModifiedDate: Date;
+{{/if~}}
+};
+
+export type {{owned.className}}Change =
+{{#each owned.fields as |nf|}}{{#if @first}}  | { op: 'create'; {{/if}}{{nf.name}}: {{#if nf.isEnum}}{{nf.type}}{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else if (eq nf.type "Boolean")}}boolean{{else}}unknown{{/if}}{{#unless @last}}; {{/unless}}{{#if @last}} }
+{{/if}}{{/each}}  | { op: 'update'; id: number; version: number; {{#each owned.fields as |nf|}}{{nf.name}}: {{#if nf.isEnum}}{{nf.type}}{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else if (eq nf.type "Boolean")}}boolean{{else}}unknown{{/if}}{{#unless @last}}; {{/unless}}{{/each}} }
+  | { op: 'delete'; id: number };
+{{/if}}{{/each}}{{/if}}{{/each}}
+/**
+ * {{entity.className}} write model.
+ * A JSON array left null means the caller omitted it. An empty array is still validated.
+ */
+export type {{entity.className}}Write = {
+  version?: number | null;
+{{#each entity.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.name}}: {{field.type}}[] | null;
+{{else if (eq field.type "String")}}  {{field.name}}: string;
+{{else if field.isEnum}}  {{field.name}}: {{field.type}};
+{{else if (eq field.type "Integer")}}  {{field.name}}: number;
+{{else if (eq field.type "Long")}}  {{field.name}}: number;
+{{else if (eq field.type "Boolean")}}  {{field.name}}: boolean;
+{{/if}}{{/each}}
+{{#each entity.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.fieldName}}: {{rel.otherEntityName}}Draft[];
+{{/if}}{{/each~}}
+};
+
+export type {{entity.className}} = {
+  id: number;
+  version: number;
+{{#each entity.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.name}}: {{field.type}}[] | null;
+{{else if (eq field.type "String")}}  {{field.name}}: string;
+{{else if field.isEnum}}  {{field.name}}: {{field.type}};
+{{else if (eq field.type "Integer")}}  {{field.name}}: number;
+{{else if (eq field.type "Long")}}  {{field.name}}: number;
+{{else if (eq field.type "Boolean")}}  {{field.name}}: boolean;
+{{/if}}{{/each}}
+{{#each entity.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.fieldName}}: {{rel.otherEntityName}}[];
+{{/if}}{{/each}}
+{{#if entity.options.auditing}}  createdBy: string;
+  createdDate: Date;
+  lastModifiedBy: string;
+  lastModifiedDate: Date;
+{{/if~}}
+};
+{{#each zdl.inputs as |input|}}
+export type {{input.className}} = {
+{{#each input.fields as |nf|}}  {{nf.name}}{{#unless nf.validations.required}}?{{/unless}}: {{#if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else if (eq nf.type "Boolean")}}boolean{{else}}unknown{{/if}}{{#unless nf.validations.required}} | null{{/unless}};
+{{/each~}}
+};
+{{/each}}{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{/each}}{{/each~}}
+{{#if paginated}}
+export type SortField = 'id'{{#each entity.fields as |field|}}{{#if (eq field.type "String")}} | '{{field.name}}'{{/if}}{{/each}}{{#if entity.options.auditing}} | 'createdDate'{{/if}};
+export type SortDirection = 'asc' | 'desc';
+
+export type Sort = {
+  field: SortField;
+  direction: SortDirection;
+};
+
+export type PageRequest = {
+  page: number;
+  limit: number;
+  sort: Sort[];
+};
+
+export type Page<T> = {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+  numberOfElements: number;
+};
+
+const SORT_FIELDS = new Set<SortField>(['id'{{#each entity.fields as |field|}}{{#if (eq field.type "String")}}, '{{field.name}}'{{/if}}{{/each}}{{#if entity.options.auditing}}, 'createdDate'{{/if}}]);
+{{/if}}
+export function assert{{entity.className}}Write(input: {{entity.className}}Write): void {
+  const issues: FieldIssue[] = [];
+{{#each entity.fields as |field|}}{{#if (eq field.type "String")}}  checkText(issues, '{{field.name}}', input.{{field.name}}, {{#if field.validations.required}}true{{else}}false{{/if}});
+{{#if field.validations.pattern}}  if (
+    typeof input.{{field.name}} === 'string' &&
+    {{#if field.validations.maxlength}}input.{{field.name}}.length <= {{field.validations.maxlength.value}} &&{{/if}}
+    !new RegExp('{{{field.validations.pattern.value}}}$').test(input.{{field.name}})
+  ) {
+    issues.push({ path: '{{field.name}}', message: 'must match the required pattern' });
+  }
+{{/if}}{{/if}}{{#if (and field.isEntity field.options.json)}}  check{{capitalize field.name}}(issues, input.{{field.name}});
+{{/if}}{{/each}}
+{{#each entity.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  check{{capitalize rel.fieldName}}(issues, input.{{rel.fieldName}});
+{{/if}}{{/each}}  enforce{{entity.className}}Invariants(input, issues);
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+}
+{{#if paginated}}
+export function assertPageRequest(input: PageRequest): void {
+  const issues: FieldIssue[] = [];
+  if (!Number.isInteger(input.page) || input.page < 0) {
+    issues.push({ path: 'page', message: 'must be an integer greater than or equal to 0' });
+  }
+  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200) {
+    issues.push({ path: 'limit', message: 'must be an integer between 1 and 200' });
+  }
+  input.sort.forEach((sort, index) => {
+    if (!SORT_FIELDS.has(sort.field)) {
+      issues.push({ path: `sort.${index}`, message: 'unknown sort field' });
+    }
+    if (sort.direction !== 'asc' && sort.direction !== 'desc') {
+      issues.push({ path: `sort.${index}`, message: 'direction must be asc or desc' });
+    }
+  });
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+}
+{{/if}}{{#each entity.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}
+/**
+ * Reconcile owned {{rel.fieldName}}.
+ * Existing ids are updated, missing ids are removed, drafts without an id are created.
+ */
+export function plan{{owned.className}}Changes(
+  existing: readonly {{owned.className}}[],
+  desired: readonly {{owned.className}}Draft[],
+): {{owned.className}}Change[] {
+  const issues: FieldIssue[] = [];
+  const existingById = new Map(existing.map((item) => [item.id, item]));
+  const seen = new Set<number>();
+  const changes: {{owned.className}}Change[] = [];
+
+  desired.forEach((draft, index) => {
+    if (draft.id == null) {
+      changes.push({ op: 'create'{{#each owned.fields as |nf|}}, {{nf.name}}: draft.{{nf.name}}{{/each}} });
+      return;
+    }
+    if (seen.has(draft.id)) {
+      issues.push({ path: `{{rel.fieldName}}.${index}.id`, message: 'duplicated' });
+      return;
+    }
+    seen.add(draft.id);
+    const current = existingById.get(draft.id);
+    if (!current) {
+      issues.push({
+        path: `{{rel.fieldName}}.${index}.id`,
+        message: 'does not belong to this {{../../entity.instanceName}}',
+      });
+      return;
+    }
+    if (draft.version != null && draft.version !== current.version) {
+      throw new ConflictError(`{{owned.instanceName}} ${draft.id} version conflict`);
+    }
+    changes.push({
+      op: 'update',
+      id: draft.id,
+      version: current.version,
+{{#each owned.fields as |nf|}}      {{nf.name}}: draft.{{nf.name}},
+{{/each}}    });
+  });
+
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+
+  for (const item of existing) {
+    if (!seen.has(item.id)) {
+      changes.push({ op: 'delete', id: item.id });
+    }
+  }
+  return changes;
+}
+{{/if}}{{/each}}{{/if}}{{/each}}
+export function assert{{entity.className}}Version(
+  existing: {{entity.className}},
+  requested: number | null | undefined,
+): void {
+  if (requested != null && requested !== existing.version) {
+    throw new ConflictError(`{{entity.instanceName}} ${existing.id} version conflict`);
+  }
+}
+{{#each entity.fields as |field|}}{{#if (and field.isEntity field.options.json)}}
+function check{{capitalize field.name}}(issues: FieldIssue[], value: {{field.type}}[] | null): void {
+  if (value == null) {
+    return;
+  }
+{{#if (and field.validations.minlength field.validations.maxlength)}}  if (value.length < {{field.validations.minlength.value}} || value.length > {{field.validations.maxlength.value}}) {
+    issues.push({ path: '{{field.name}}', message: 'must contain between {{field.validations.minlength.value}} and {{field.validations.maxlength.value}} items' });
+    return;
+  }
+{{else if field.validations.maxlength}}  if (value.length > {{field.validations.maxlength.value}}) {
+    issues.push({ path: '{{field.name}}', message: 'must contain at most {{field.validations.maxlength.value}} items' });
+    return;
+  }
+{{else if field.validations.minlength}}  if (value.length < {{field.validations.minlength.value}}) {
+    issues.push({ path: '{{field.name}}', message: 'must contain at least {{field.validations.minlength.value}} items' });
+    return;
+  }
+{{/if}}  value.forEach((item, index) => {
+{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}{{#each nested.fields as |nf|}}{{#if (eq nf.type "String")}}    checkText(issues, `{{field.name}}.${index}.{{nf.name}}`, item?.{{nf.name}}, {{#if nf.validations.required}}true{{else}}false{{/if}});
+{{/if}}{{/each}}{{/if}}{{/each}}  });
+}
+{{/if}}{{/each}}{{#each entity.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+function check{{capitalize rel.fieldName}}(issues: FieldIssue[], items: {{rel.otherEntityName}}Draft[]): void {
+{{#if rel.validations.maxlength}}  if (items.length > {{rel.validations.maxlength.value}}) {
+    issues.push({ path: '{{rel.fieldName}}', message: 'must contain at most {{rel.validations.maxlength.value}} items' });
+    return;
+  }
+{{/if}}  items.forEach((item, index) => {
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}{{#if nf.isEnum}}    if (!is{{nf.type}}(item?.{{nf.name}})) {
+      issues.push({
+        path: `{{rel.fieldName}}.${index}.{{nf.name}}`,
+        message: 'must be {{#each zdl.enums as |en|}}{{#if (eq en.name nf.type)}}{{#each en.values as |member|}}{{#unless @first}} or {{/unless}}{{member.name}}{{/each}}{{/if}}{{/each}}',
+      });
+    }
+{{else if (eq nf.type "String")}}    checkText(issues, `{{rel.fieldName}}.${index}.{{nf.name}}`, item?.{{nf.name}}, {{#if nf.validations.required}}true{{else}}false{{/if}});
+{{/if}}{{/each}}{{/if}}{{/each}}  });
+}
+{{/if}}{{/each}}
+function checkText(issues: FieldIssue[], path: string, value: unknown, required: boolean): void {
+  if (typeof value !== 'string' || value.length === 0) {
+    if (required) {
+      issues.push({ path, message: 'is required' });
+    }
+    return;
+  }
+  if (value.length > TEXT_MAX) {
+    issues.push({ path, message: `must be at most ${TEXT_MAX} characters` });
+  }
+}

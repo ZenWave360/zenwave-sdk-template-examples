@@ -1,0 +1,10 @@
+import type { FieldIssue } from './errors.js';
+import type { {{entity.className}}Write } from './{{entity.kebabCase}}.js';
+
+/**
+ * Extension point for invariants the ZDL validations do not express.
+ * Regenerating the template set does not overwrite this file.
+ */
+export function enforce{{entity.className}}Invariants(_input: {{entity.className}}Write, _issues: FieldIssue[]): void {
+  // The golden sample has no invariants beyond the ZDL validations.
+}

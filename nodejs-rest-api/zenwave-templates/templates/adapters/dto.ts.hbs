@@ -1,0 +1,122 @@
+{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{/each}}{{/each~}}
+import {
+{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  type {{field.type}},
+{{/if}}{{/each}}  type {{aggregate.className}},
+{{#each zdl.inputs as |input|}}  type {{input.className}},
+{{/each}}  type {{aggregate.className}}Write,
+{{#if paginated}}  type Page,
+  type Sort,
+  type SortDirection,
+  type SortField,
+{{/if~}}
+} from '../../domain/{{aggregate.kebabCase}}.js';
+import { DomainError } from '../../domain/errors.js';
+{{#each zdl.enums as |en|}}
+import {
+  {{uncapFirst en.name}}FromName,
+  {{uncapFirst en.name}}Name,
+} from '../../domain/{{kebabCase en.name}}.js';
+{{/each}}{{#each zdl.inputs as |input|}}
+export type { {{input.className}} } from '../../domain/{{aggregate.kebabCase}}.js';
+{{/each}}
+export type {{aggregate.className}}Body = {
+  id?: number;
+  version?: number | null;
+{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+  {{field.name}}: string;
+{{else if (and field.isEntity field.options.json)}}
+  {{field.name}}?: {{field.type}}[] | null;
+{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+  {{rel.fieldName}}?: {{rel.otherEntityName}}Body[] | null;
+{{/if}}{{/each~}}
+};
+{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+export type {{rel.otherEntityName}}Body = {
+  id?: number;
+  version?: number | null;
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}
+  {{nf.name}}: {{#if nf.isEnum}}string{{else if (eq nf.type "String")}}string{{else}}unknown{{/if}};
+{{/each}}{{/if}}{{/each~}}
+};
+{{/if}}{{/each}}
+export function to{{aggregate.className}}Write(body: {{aggregate.className}}Body): {{aggregate.className}}Write {
+  return {
+    version: body.version ?? null,
+{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+    {{field.name}}: body.{{field.name}},
+{{else if (and field.isEntity field.options.json)}}
+    {{field.name}}: body.{{field.name}} == null ? null : body.{{field.name}}.map((item) => ({ ...item })),
+{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+    {{rel.fieldName}}: (body.{{rel.fieldName}} ?? []).map((item, index) => {
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}{{#if nf.isEnum}}      const {{nf.name}} = {{uncapFirst nf.type}}FromName(item.{{nf.name}});
+      if (!{{nf.name}}) {
+        throw new DomainError([
+          {
+            path: `{{rel.fieldName}}.${index}.{{nf.name}}`,
+            message: 'must be {{#each zdl.enums as |en|}}{{#if (eq en.name nf.type)}}{{#each en.values as |member|}}{{#unless @first}} or {{/unless}}{{member.name}}{{/each}}{{/if}}{{/each}}',
+          },
+        ]);
+      }
+{{/if}}{{/each}}{{/if}}{{/each}}
+      return {
+        id: item.id,
+        version: item.version ?? null,
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}
+        {{nf.name}}: {{#if nf.isEnum}}{{nf.name}}{{else}}item.{{nf.name}}{{/if}},
+{{/each}}{{/if}}{{/each}}      };
+    }),
+{{/if}}{{/each}}  };
+}
+{{#each zdl.inputs as |input|}}
+export function to{{input.className}}(body: {{input.className}}): {{input.className}} {
+  return {
+{{#each input.fields as |nf|}}{{#unless @first}}
+{{/unless}}    {{nf.name}}: body.{{nf.name}} ?? null,
+{{/each}}  };
+}
+{{/each}}
+export function to{{aggregate.className}}Dto({{aggregate.instanceName}}: {{aggregate.className}}) {
+  return {
+    id: {{aggregate.instanceName}}.id,
+    version: {{aggregate.instanceName}}.version,
+{{#each aggregate.fields as |field|}}{{#if (or (eq field.type "String") (and field.isEntity field.options.json))}}
+    {{field.name}}: {{aggregate.instanceName}}.{{field.name}},
+{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+    {{rel.fieldName}}: {{aggregate.instanceName}}.{{rel.fieldName}}.map((item) => ({
+      id: item.id,
+      version: item.version,
+{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}
+      {{nf.name}}: {{#if nf.isEnum}}{{uncapFirst nf.type}}Name(item.{{nf.name}}){{else}}item.{{nf.name}}{{/if}},
+{{/each}}{{/if}}{{/each}}    })),
+{{/if}}{{/each}}  };
+}
+{{#if paginated}}
+export function to{{aggregate.className}}PageDto(page: Page<{{aggregate.className}}>) {
+  return {
+    content: page.content.map(to{{aggregate.className}}Dto),
+    totalElements: page.totalElements,
+    totalPages: page.totalPages,
+    size: page.size,
+    number: page.number,
+    numberOfElements: page.numberOfElements,
+  };
+}
+
+export function parseSort(value: unknown): Sort[] {
+  const items = value == null ? [] : Array.isArray(value) ? value : [value];
+  return items.map((item, index) => {
+    if (typeof item !== 'string' || item.length === 0) {
+      throw new DomainError([{ path: `sort.${index}`, message: 'must be field:direction' }]);
+    }
+    const [field, rawDirection] = item.split(':');
+    if (!field) {
+      throw new DomainError([{ path: `sort.${index}`, message: 'must be field:direction' }]);
+    }
+    return {
+      field: field as SortField,
+      direction: (rawDirection ?? 'asc') as SortDirection,
+    };
+  });
+}
+{{/if}}{{/if}}{{/each~}}

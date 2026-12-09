@@ -1,0 +1,27 @@
+/** Stored as the ZDL ordinal values. */
+export const {{enum.name}} = {
+{{#each enum.values}}  {{name}}: {{value}},
+{{/each~}}} as const;
+
+export type {{enum.name}} = (typeof {{enum.name}})[keyof typeof {{enum.name}}];
+
+export type {{enum.name}}Name = keyof typeof {{enum.name}};
+
+const namesByValue: Record<{{enum.name}}, {{enum.name}}Name> = {
+{{#each enum.values}}  [{{../enum.name}}.{{name}}]: '{{name}}',
+{{/each~}}};
+
+export function is{{enum.name}}(value: unknown): value is {{enum.name}} {
+  return {{#each enum.values}}value === {{../enum.name}}.{{name}}{{#unless @last}} || {{/unless}}{{/each}};
+}
+
+export function {{uncapFirst enum.name}}FromName(name: string): {{enum.name}} | undefined {
+  if ({{#each enum.values}}name === '{{name}}'{{#unless @last}} || {{/unless}}{{/each}}) {
+    return {{enum.name}}[name as {{enum.name}}Name];
+  }
+  return undefined;
+}
+
+export function {{uncapFirst enum.name}}Name(value: {{enum.name}}): {{enum.name}}Name {
+  return namesByValue[value];
+}

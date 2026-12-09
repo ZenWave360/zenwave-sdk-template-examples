@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+{{#each zdl.entities as |ent|}}
+{{#unless (or ent.options.json ent.options.embedded)}}
+{{#if ent.options.aggregate}}
+/// {{ent.className}} aggregate root.
+{{else}}
+/// Owned by the aggregate. Enum fields store the ZDL ordinal values.
+{{/if}}
+model {{ent.className}} {
+  id      BigInt @id @default(autoincrement())
+  version Int    @default(0)
+{{#each ent.fields as |field|}}
+{{#if (and field.isEntity field.options.json)}}
+  {{field.name}} Json?
+{{else if field.isEnum}}
+  /// {{#each zdl.enums as |en|}}{{#if (eq en.name field.type)}}{{#each en.values as |member|}}{{#unless @first}}, {{/unless}}{{member.name}} = {{member.value}}{{/each}}{{/if}}{{/each}}.
+  {{field.name}} Int
+{{else if (eq field.type "String")}}
+  {{field.name}} String{{#if field.validations.required}}{{else}}?{{/if}}{{#if field.validations.maxlength}} @db.VarChar({{field.validations.maxlength.value}}){{/if}}{{#unless (eq (snakeCase field.name) field.name)}} @map("{{snakeCase field.name}}"){{/unless}}
+{{else if (eq field.type "Integer")}}
+  {{field.name}} Int{{#unless field.validations.required}}?{{/unless}}
+{{else if (eq field.type "Long")}}
+  {{field.name}} BigInt{{#unless field.validations.required}}?{{/unless}}
+{{else if (eq field.type "Boolean")}}
+  {{field.name}} Boolean{{#unless field.validations.required}}?{{/unless}}
+{{/if}}
+{{/each}}
+{{#each ent.relationships as |rel|}}
+{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+  {{rel.fieldName}} {{rel.otherEntityName}}[]
+{{/if}}
+{{#unless rel.ownerSide}}
+  {{rel.fieldName}}Id BigInt @map("{{snakeCase rel.fieldName}}_id")
+  {{rel.fieldName}}   {{rel.otherEntityName}} @relation(fields: [{{rel.fieldName}}Id], references: [id], onDelete: Cascade)
+{{/unless}}
+{{/each}}
+{{#if ent.options.auditing}}
+  createdBy        String   @map("created_by")
+  createdDate      DateTime @map("created_date") @db.Timestamp(3)
+  lastModifiedBy   String   @map("last_modified_by")
+  lastModifiedDate DateTime @map("last_modified_date") @db.Timestamp(3)
+{{/if}}
+{{#each ent.relationships as |rel|}}
+{{#unless rel.ownerSide}}
+  @@index([{{rel.fieldName}}Id])
+{{/unless}}
+{{/each}}
+  @@map("{{ent.tableName}}")
+}
+
+{{/unless}}
+{{/each}}
