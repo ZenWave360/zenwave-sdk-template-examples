@@ -7,7 +7,7 @@ const config = loadConfig();
 const prisma = createPrismaClient(config.databaseUrl);
 const publisher = createCustomerEventPublisher({
   brokers: config.kafkaBrokers,
-  clientId: 'zenwave-customer-showcase',
+  clientId: 'zenwave-typescript-showcase',
   schemaRegistryUrl: config.schemaRegistryUrl,
   topic: config.topic,
 });

@@ -1,12 +1,12 @@
-import {
-  type Address,
-  type Customer,
-  type CustomerSearchCriteria,
-  type CustomerWrite,
-  type Page,
-  type Sort,
-  type SortDirection,
-  type SortField,
+import type {
+  Address,
+  Customer,
+  CustomerSearchCriteria,
+  CustomerWrite,
+  Page,
+  Sort,
+  SortDirection,
+  SortField,
 } from '../../domain/customer.js';
 import { DomainError } from '../../domain/errors.js';
 import {
@@ -14,6 +14,7 @@ import {
   paymentMethodTypeName,
 } from '../../domain/payment-method-type.js';
 
+/** Request and response document of the `Customer` OpenAPI schema. */
 export type CustomerBody = {
   id?: number;
   version?: number | null;
@@ -30,7 +31,7 @@ export type PaymentMethodBody = {
   cardNumber: string;
 };
 
-export type SearchBody = {
+export type CustomerSearchCriteriaBody = {
   name?: string | null;
   email?: string | null;
   city?: string | null;
@@ -43,24 +44,24 @@ export function toCustomerWrite(body: CustomerBody): CustomerWrite {
     name: body.name,
     email: body.email,
     addresses: body.addresses == null ? null : body.addresses.map((address) => ({ ...address })),
-    paymentMethods: (body.paymentMethods ?? []).map((method, index) => {
-      const type = paymentMethodTypeFromName(method.type);
+    paymentMethods: (body.paymentMethods ?? []).map((paymentMethod, index) => {
+      const type = paymentMethodTypeFromName(paymentMethod.type);
       if (!type) {
         throw new DomainError([
           { path: `paymentMethods.${index}.type`, message: 'must be VISA or MASTERCARD' },
         ]);
       }
       return {
-        id: method.id,
-        version: method.version ?? null,
+        id: paymentMethod.id,
+        version: paymentMethod.version ?? null,
         type,
-        cardNumber: method.cardNumber,
+        cardNumber: paymentMethod.cardNumber,
       };
     }),
   };
 }
 
-export function toSearchCriteria(body: SearchBody): CustomerSearchCriteria {
+export function toCustomerSearchCriteria(body: CustomerSearchCriteriaBody): CustomerSearchCriteria {
   return {
     name: body.name ?? null,
     email: body.email ?? null,
@@ -76,11 +77,11 @@ export function toCustomerDto(customer: Customer) {
     name: customer.name,
     email: customer.email,
     addresses: customer.addresses,
-    paymentMethods: customer.paymentMethods.map((method) => ({
-      id: method.id,
-      version: method.version,
-      type: paymentMethodTypeName(method.type),
-      cardNumber: method.cardNumber,
+    paymentMethods: customer.paymentMethods.map((paymentMethod) => ({
+      id: paymentMethod.id,
+      version: paymentMethod.version,
+      type: paymentMethodTypeName(paymentMethod.type),
+      cardNumber: paymentMethod.cardNumber,
     })),
   };
 }

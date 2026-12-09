@@ -5,55 +5,46 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+{{~#each zdl.entities as |entity|}}{{#unless entity.options.embedded}}
 
-{{#each zdl.entities as |ent|}}
-{{#unless (or ent.options.json ent.options.embedded)}}
-{{#if ent.options.aggregate}}
-/// {{ent.className}} aggregate root.
-{{else}}
-/// Owned by the aggregate. Enum fields store the ZDL ordinal values.
-{{/if}}
-model {{ent.className}} {
-  id      BigInt @id @default(autoincrement())
-  version Int    @default(0)
-{{#each ent.fields as |field|}}
-{{#if (and field.isEntity field.options.json)}}
+{{#if entity.options.aggregate}}/// {{entity.className}} aggregate root.
+{{~#each entity.fields as |field|}}{{#if field.options.json}} {{capitalize field.name}} are a JSON column.{{/if}}{{/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}} {{capitalize rel.fieldName}} are owned rows.{{/if}}{{/each}}
+{{else}}/// Owned by its aggregate root.
+{{/if~}}
+model {{entity.className}} {
+  id BigInt @id @default(autoincrement())
+  version Int @default(0)
+{{~#each entity.fields as |field|}}
+{{~#if field.options.json}}
   {{field.name}} Json?
-{{else if field.isEnum}}
-  /// {{#each zdl.enums as |en|}}{{#if (eq en.name field.type)}}{{#each en.values as |member|}}{{#unless @first}}, {{/unless}}{{member.name}} = {{member.value}}{{/each}}{{/if}}{{/each}}.
-  {{field.name}} Int
-{{else if (eq field.type "String")}}
-  {{field.name}} String{{#if field.validations.required}}{{else}}?{{/if}}{{#if field.validations.maxlength}} @db.VarChar({{field.validations.maxlength.value}}){{/if}}{{#unless (eq (snakeCase field.name) field.name)}} @map("{{snakeCase field.name}}"){{/unless}}
-{{else if (eq field.type "Integer")}}
+{{~else if field.isEnum}}{{#with (jsonPath zdl "$.enums." field.type) as |enumType|}}
+  /// {{#each enumType.values as |member|}}{{#unless @first}}, {{/unless}}{{member.name}} = {{member.value}}{{/each}}. The ZDL enum values.
   {{field.name}} Int{{#unless field.validations.required}}?{{/unless}}
-{{else if (eq field.type "Long")}}
-  {{field.name}} BigInt{{#unless field.validations.required}}?{{/unless}}
-{{else if (eq field.type "Boolean")}}
-  {{field.name}} Boolean{{#unless field.validations.required}}?{{/unless}}
-{{/if}}
-{{/each}}
-{{#each ent.relationships as |rel|}}
-{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
-  {{rel.fieldName}} {{rel.otherEntityName}}[]
-{{/if}}
-{{#unless rel.ownerSide}}
+{{~/with}}
+{{~else}}
+  {{field.name}} {{#if (eq field.type "String")}}String{{else if (eq field.type "Integer")}}Int{{else if (eq field.type "Long")}}BigInt{{else if (eq field.type "Boolean")}}Boolean{{else}}Unsupported("{{field.type}}"){{/if}}{{#unless field.validations.required}}?{{/unless}}
+{{~#unless (eq (snakeCase field.name) field.name)}} @map("{{snakeCase field.name}}"){{/unless}}
+{{~#if field.validations.maxlength}} @db.VarChar({{field.validations.maxlength.value}}){{/if}}
+{{~/if}}
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
   {{rel.fieldName}}Id BigInt @map("{{snakeCase rel.fieldName}}_id")
-  {{rel.fieldName}}   {{rel.otherEntityName}} @relation(fields: [{{rel.fieldName}}Id], references: [id], onDelete: Cascade)
-{{/unless}}
-{{/each}}
-{{#if ent.options.auditing}}
-  createdBy        String   @map("created_by")
-  createdDate      DateTime @map("created_date") @db.Timestamp(3)
-  lastModifiedBy   String   @map("last_modified_by")
+  {{rel.fieldName}} {{rel.otherEntityName}} @relation(fields: [{{rel.fieldName}}Id], references: [id], onDelete: Cascade)
+{{~/unless}}{{/each}}
+{{~#if entity.options.auditing}}
+  createdBy String @map("created_by")
+  createdDate DateTime @map("created_date") @db.Timestamp(3)
+  lastModifiedBy String @map("last_modified_by")
   lastModifiedDate DateTime @map("last_modified_date") @db.Timestamp(3)
-{{/if}}
-{{#each ent.relationships as |rel|}}
-{{#unless rel.ownerSide}}
+{{~/if}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+  {{rel.fieldName}} {{rel.otherEntityName}}[]
+{{~/if}}{{/each}}
+{{#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
   @@index([{{rel.fieldName}}Id])
-{{/unless}}
-{{/each}}
-  @@map("{{ent.tableName}}")
+{{~/unless}}{{/each}}
+  @@map("{{entity.tableName}}")
 }
-
-{{/unless}}
-{{/each}}
+{{~/unless}}{{/each}}
+{{!-- Prisma schema: one model per ZDL entity that is not embedded. Not aligned: run `npx prisma format`. --}}

@@ -1,22 +1,28 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { IntegrationEvent } from '../../customer/domain/events.js';
 
 export type TransactionClient = Prisma.TransactionClient;
 export type DbClient = PrismaClient | TransactionClient;
-export type PublishEvents = (events: readonly IntegrationEvent[]) => Promise<void>;
+export type PublishEvents<Event> = (events: readonly Event[]) => Promise<void>;
+
+export type TransactionManager<Event = unknown> = {
+  client(): DbClient;
+  current(): TransactionClient | undefined;
+  enqueue(event: Event): void;
+  run<T>(work: () => Promise<T>): Promise<T>;
+};
 
 /**
  * Prisma interactive transactions plus AsyncLocalStorage.
  * Nested calls join the current transaction (REQUIRED).
- * Integration events queued during the transaction are published only after commit.
+ * Events queued during the transaction are published only after commit.
  */
-export function createTransactionManager(
+export function createTransactionManager<Event>(
   prisma: PrismaClient,
-  publish: PublishEvents = async () => {},
-) {
+  publish: PublishEvents<Event> = async () => {},
+): TransactionManager<Event> {
   const clients = new AsyncLocalStorage<TransactionClient>();
-  const events = new AsyncLocalStorage<IntegrationEvent[]>();
+  const events = new AsyncLocalStorage<Event[]>();
 
   function client(): DbClient {
     return clients.getStore() ?? prisma;
@@ -26,7 +32,7 @@ export function createTransactionManager(
     return clients.getStore();
   }
 
-  function enqueue(event: IntegrationEvent): void {
+  function enqueue(event: Event): void {
     const bucket = events.getStore();
     if (!bucket) {
       throw new Error('integration events can only be enqueued inside a transaction');
@@ -38,7 +44,7 @@ export function createTransactionManager(
     if (clients.getStore()) {
       return work();
     }
-    const bucket: IntegrationEvent[] = [];
+    const bucket: Event[] = [];
     const result = await prisma.$transaction((tx) =>
       clients.run(tx, () => events.run(bucket, work)),
     );
@@ -50,5 +56,3 @@ export function createTransactionManager(
 
   return { client, current, enqueue, run };
 }
-
-export type TransactionManager = ReturnType<typeof createTransactionManager>;

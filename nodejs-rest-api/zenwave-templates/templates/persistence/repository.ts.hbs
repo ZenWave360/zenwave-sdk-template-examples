@@ -1,247 +1,273 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{/if}}{{/each}}{{/if}}{{/each~}}
 import { Prisma } from '@prisma/client';
 import type {
-  {{aggregate.className}}Repository,
-  {{aggregate.className}}Update,
-  New{{aggregate.className}},
-} from '../application/{{aggregate.kebabCase}}-repository.js';
-import type {
-{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}  {{field.type}},
-{{/if}}{{/each}}  {{aggregate.className}},
-{{#each zdl.inputs as |input|}}  {{input.className}},
-{{/each}}{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{/each}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.otherEntityName}},
-{{/if}}{{/each}}{{#if paginated}}  Page,
-  PageRequest,
-{{/if~}}
-} from '../domain/{{aggregate.kebabCase}}.js';
+  {{entity.className}}Repository,
+  {{entity.className}}Update,
+  New{{entity.className}},
+} from '../application/{{entity.kebabCase}}-repository.js';
+import type { {{#each entity.fields as |field|}}{{#if field.options.json}}{{field.type}}, {{/if}}{{/each}}{{entity.className}}{{#if paginated}}, Page, PageRequest{{/if}}{{#each entity.relationships as |rel|}}{{#if rel.ownerSide}}, {{rel.otherEntityName}}{{/if}}{{/each}} } from '../domain/{{entity.kebabCase}}.js';
 import { ConflictError } from '../domain/errors.js';
-{{#each zdl.enums as |en|}}import { is{{en.name}} } from '../domain/{{kebabCase en.name}}.js';
-{{/each}}import type {
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
+import { is{{field.type}} } from '../domain/{{kebabCase field.type}}.js';
+{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+import type {
   DbClient,
   TransactionManager,
 } from '../../infrastructure/transactions/transaction-manager.js';
-import type { IntegrationEvent } from '../domain/events.js';
-{{#if paginated}}import { search{{aggregate.classNamePlural}} } from './{{aggregate.kebabCase}}-search.js';
-{{/if}}
-const {{aggregate.instanceName}}Include = {
-{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  {{rel.fieldName}}: { orderBy: { id: 'asc' as const } },
-{{/if}}{{/each~}}
+{{~#if paginated}}
+import { search{{entity.classNamePlural}} } from './{{entity.kebabCase}}-search.js';
+{{~/if}}
+
+const {{entity.instanceName}}Include = {
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+  {{rel.fieldName}}: { orderBy: { id: 'asc' as const } },
+{{~/if}}{{/each}}
 };
 
-type {{aggregate.className}}Row = Prisma.{{aggregate.className}}GetPayload<{ include: typeof {{aggregate.instanceName}}Include }>;
+type {{entity.className}}Row = Prisma.{{entity.className}}GetPayload<{ include: typeof {{entity.instanceName}}Include }>;
 
-export function create{{aggregate.className}}Repository(
-  transactions: TransactionManager<IntegrationEvent>,
-): {{aggregate.className}}Repository {
+export function create{{entity.className}}Repository(transactions: TransactionManager): {{entity.className}}Repository {
   return {
     insert(input) {
-      return insert{{aggregate.className}}(transactions.client(), input);
+      return insert{{entity.className}}(transactions.client(), input);
     },
     findById(id) {
-      return find{{aggregate.className}}(transactions.client(), id);
+      return find{{entity.className}}(transactions.client(), id);
     },
     update(input) {
-      return update{{aggregate.className}}(transactions.client(), input);
+      return update{{entity.className}}(transactions.client(), input);
     },
     deleteById(id) {
-      return delete{{aggregate.className}}(transactions.client(), id);
+      return delete{{entity.className}}(transactions.client(), id);
     },
-{{#if paginated}}    search(criteria, page) {
-      return search{{aggregate.className}}(transactions.client(), criteria, page);
+{{~#if paginated}}
+    async search(criteria, page) {
+      const db = transactions.client();
+      const found = await search{{entity.classNamePlural}}(db, criteria, page);
+      return toPage(await find{{entity.classNamePlural}}(db, found.ids), found.total, page);
     },
-{{/if}}  };
+{{~/if}}
+  };
 }
 
-async function insert{{aggregate.className}}(db: DbClient, input: New{{aggregate.className}}): Promise<{{aggregate.className}}> {
-  const created = await db.{{aggregate.instanceName}}.create({
+async function insert{{entity.className}}(db: DbClient, input: New{{entity.className}}): Promise<{{entity.className}}> {
+  const created = await db.{{entity.instanceName}}.create({
     data: {
-{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}      {{field.name}}: input.{{field.name}},
-{{else if (and field.isEntity field.options.json)}}      {{field.name}}: toJson(input.{{field.name}}),
-{{/if}}{{/each}}      version: 0,
-{{#if aggregate.options.auditing}}      createdBy: input.actor,
+{{~#each entity.fields as |field|}}
+      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else}}input.{{field.name}}{{/if}},
+{{~/each}}
+      version: 0,
+{{~#if entity.options.auditing}}
+      createdBy: input.actor,
       createdDate: input.at,
       lastModifiedBy: input.actor,
       lastModifiedDate: input.at,
-{{/if}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}      {{rel.fieldName}}: {
-        create: input.{{rel.fieldName}}.map((item) => ({
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}          {{nf.name}}: item.{{nf.name}},
-{{/each}}{{/if}}{{/each}}          version: 0,
-{{#each zdl.entities as |owned|}}{{#if (and (eq owned.name rel.otherEntityName) owned.options.auditing)}}          createdBy: input.actor,
+{{~/if}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+      {{rel.fieldName}}: {
+        create: input.{{rel.fieldName}}.map(({{owned.instanceName}}) => ({
+{{~#each owned.fields as |nested|}}
+          {{nested.name}}: {{owned.instanceName}}.{{nested.name}},
+{{~/each}}
+          version: 0,
+{{~#if owned.options.auditing}}
+          createdBy: input.actor,
           createdDate: input.at,
           lastModifiedBy: input.actor,
           lastModifiedDate: input.at,
-{{/if}}{{/each}}        })),
+{{~/if}}
+        })),
       },
-{{/if}}{{/each}}    },
-    include: {{aggregate.instanceName}}Include,
+{{~/with}}{{/if}}{{/each}}
+    },
+    include: {{entity.instanceName}}Include,
   });
-  return to{{aggregate.className}}(created);
+  return to{{entity.className}}(created);
 }
 
-async function find{{aggregate.className}}(db: DbClient, id: number): Promise<{{aggregate.className}} | null> {
-  const row = await db.{{aggregate.instanceName}}.findUnique({
+async function find{{entity.className}}(db: DbClient, id: number): Promise<{{entity.className}} | null> {
+  const row = await db.{{entity.instanceName}}.findUnique({
     where: { id: BigInt(id) },
-    include: {{aggregate.instanceName}}Include,
+    include: {{entity.instanceName}}Include,
   });
-  return row ? to{{aggregate.className}}(row) : null;
+  return row ? to{{entity.className}}(row) : null;
 }
 
-async function update{{aggregate.className}}(db: DbClient, input: {{aggregate.className}}Update): Promise<{{aggregate.className}}> {
-  const updated = await db.{{aggregate.instanceName}}.updateMany({
+async function update{{entity.className}}(db: DbClient, input: {{entity.className}}Update): Promise<{{entity.className}}> {
+  const updated = await db.{{entity.instanceName}}.updateMany({
     where: { id: BigInt(input.id), version: input.expectedVersion },
     data: {
-{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}      {{field.name}}: input.{{field.name}},
-{{else if (and field.isEntity field.options.json)}}      {{field.name}}: toJson(input.{{field.name}}),
-{{/if}}{{/each}}      version: { increment: 1 },
-{{#if aggregate.options.auditing}}      lastModifiedBy: input.actor,
+{{~#each entity.fields as |field|}}
+      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else}}input.{{field.name}}{{/if}},
+{{~/each}}
+      version: { increment: 1 },
+{{~#if entity.options.auditing}}
+      lastModifiedBy: input.actor,
       lastModifiedDate: input.at,
-{{/if}}    },
+{{~/if}}
+    },
   });
   if (updated.count !== 1) {
-    throw new ConflictError(`{{aggregate.instanceName}} ${input.id} version conflict`);
+    throw new ConflictError(`{{entity.instanceName}} ${input.id} version conflict`);
   }
-{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
   for (const change of input.{{rel.fieldName}}) {
     if (change.op === 'delete') {
-      await db.{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}}.delete({
-        where: { id: BigInt(change.id) },
-      });
+      await db.{{owned.instanceName}}.delete({ where: { id: BigInt(change.id) } });
       continue;
     }
     if (change.op === 'create') {
-      await db.{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}}.create({
+      await db.{{owned.instanceName}}.create({
         data: {
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}          {{nf.name}}: change.{{nf.name}},
-{{/each}}{{/if}}{{/each}}          version: 0,
-          {{aggregate.instanceName}}Id: BigInt(input.id),
-{{#each zdl.entities as |owned|}}{{#if (and (eq owned.name rel.otherEntityName) owned.options.auditing)}}          createdBy: input.actor,
+{{~#each owned.fields as |nested|}}
+          {{nested.name}}: change.{{nested.name}},
+{{~/each}}
+          version: 0,
+          {{rel.otherEntityFieldName}}Id: BigInt(input.id),
+{{~#if owned.options.auditing}}
+          createdBy: input.actor,
           createdDate: input.at,
           lastModifiedBy: input.actor,
           lastModifiedDate: input.at,
-{{/if}}{{/each}}        },
+{{~/if}}
+        },
       });
       continue;
     }
-    const result = await db.{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}}.updateMany({
+    const result = await db.{{owned.instanceName}}.updateMany({
       where: {
         id: BigInt(change.id),
-        {{aggregate.instanceName}}Id: BigInt(input.id),
+        {{rel.otherEntityFieldName}}Id: BigInt(input.id),
         version: change.version,
       },
       data: {
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}        {{nf.name}}: change.{{nf.name}},
-{{/each}}{{/if}}{{/each}}        version: { increment: 1 },
-{{#each zdl.entities as |owned|}}{{#if (and (eq owned.name rel.otherEntityName) owned.options.auditing)}}        lastModifiedBy: input.actor,
+{{~#each owned.fields as |nested|}}
+        {{nested.name}}: change.{{nested.name}},
+{{~/each}}
+        version: { increment: 1 },
+{{~#if owned.options.auditing}}
+        lastModifiedBy: input.actor,
         lastModifiedDate: input.at,
-{{/if}}{{/each}}      },
+{{~/if}}
+      },
     });
     if (result.count !== 1) {
-      throw new ConflictError(`{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{owned.instanceName}}{{/if}}{{/each}} ${change.id} version conflict`);
+      throw new ConflictError(`{{owned.instanceName}} ${change.id} version conflict`);
     }
   }
-{{/if}}{{/each}}
-  const row = await db.{{aggregate.instanceName}}.findUniqueOrThrow({
+{{~/with}}{{/if}}{{/each}}
+
+  const row = await db.{{entity.instanceName}}.findUniqueOrThrow({
     where: { id: BigInt(input.id) },
-    include: {{aggregate.instanceName}}Include,
+    include: {{entity.instanceName}}Include,
   });
-  return to{{aggregate.className}}(row);
+  return to{{entity.className}}(row);
 }
 
-async function delete{{aggregate.className}}(db: DbClient, id: number): Promise<void> {
-  await db.{{aggregate.instanceName}}.deleteMany({ where: { id: BigInt(id) } });
+async function delete{{entity.className}}(db: DbClient, id: number): Promise<void> {
+  await db.{{entity.instanceName}}.deleteMany({ where: { id: BigInt(id) } });
 }
-{{#if paginated}}
-async function search{{aggregate.className}}(
-  db: DbClient,
-  criteria: {{#each zdl.inputs as |input|}}{{input.className}}{{/each}},
-  page: PageRequest,
-): Promise<Page<{{aggregate.className}}>> {
-  const found = await search{{aggregate.classNamePlural}}(db, criteria, page);
-  if (found.ids.length === 0) {
-    return emptyPage(page, found.total);
+{{~#if paginated}}
+
+/** Load whole aggregates for the ids, keeping the order of `ids`. */
+async function find{{entity.classNamePlural}}(db: DbClient, ids: bigint[]): Promise<{{entity.className}}[]> {
+  if (ids.length === 0) {
+    return [];
   }
-  const rows = await db.{{aggregate.instanceName}}.findMany({
-    where: { id: { in: found.ids } },
-    include: {{aggregate.instanceName}}Include,
+  const rows = await db.{{entity.instanceName}}.findMany({
+    where: { id: { in: ids } },
+    include: {{entity.instanceName}}Include,
   });
-  const byId = new Map(rows.map((row) => [row.id.toString(), row]));
-  const content = found.ids.flatMap((id) => {
-    const row = byId.get(id.toString());
-    return row ? [to{{aggregate.className}}(row)] : [];
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [to{{entity.className}}(row)] : [];
   });
+}
+
+function toPage(content: {{entity.className}}[], total: number, page: PageRequest): Page<{{entity.className}}> {
   return {
     content,
-    totalElements: found.total,
-    totalPages: Math.ceil(found.total / page.limit),
+    totalElements: total,
+    totalPages: Math.ceil(total / page.limit),
     size: page.limit,
     number: page.page,
     numberOfElements: content.length,
   };
 }
+{{~/if}}
+{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
 
-function emptyPage(page: PageRequest, total: number): Page<{{aggregate.className}}> {
-  return {
-    content: [],
-    totalElements: total,
-    totalPages: Math.ceil(total / page.limit),
-    size: page.limit,
-    number: page.page,
-    numberOfElements: 0,
-  };
-}
-{{/if}}{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}
-function toJson(value: {{field.type}}[] | null): Prisma.InputJsonValue | typeof Prisma.DbNull {
+function {{field.name}}ToJson(value: {{embedded.className}}[] | null): Prisma.InputJsonValue | typeof Prisma.DbNull {
   if (value == null) return Prisma.DbNull;
   return value;
 }
-{{/if}}{{/each}}
-function to{{aggregate.className}}(row: {{aggregate.className}}Row): {{aggregate.className}} {
+{{~/with}}{{/if}}{{/each}}
+
+function to{{entity.className}}(row: {{entity.className}}Row): {{entity.className}} {
   return {
     id: asId(row.id),
     version: row.version,
-{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}    {{field.name}}: row.{{field.name}},
-{{else if (and field.isEntity field.options.json)}}    {{field.name}}: read{{capitalize field.name}}(row.{{field.name}}),
-{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}    {{rel.fieldName}}: row.{{rel.fieldName}}.map(to{{rel.otherEntityName}}),
-{{/if}}{{/each}}{{#if aggregate.options.auditing}}    createdBy: row.createdBy,
+{{~#each entity.fields as |field|}}
+    {{field.name}}: {{#if field.options.json}}read{{capitalize field.name}}(row.{{field.name}}){{else}}row.{{field.name}}{{/if}},
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
+    {{rel.fieldName}}: row.{{rel.fieldName}}.map(to{{rel.otherEntityName}}),
+{{~/if}}{{/each}}
+{{~#if entity.options.auditing}}
+    createdBy: row.createdBy,
     createdDate: row.createdDate,
     lastModifiedBy: row.lastModifiedBy,
     lastModifiedDate: row.lastModifiedDate,
-{{/if}}  };
+{{~/if}}
+  };
 }
-{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}
-function to{{rel.otherEntityName}}(row: {{aggregate.className}}Row['{{rel.fieldName}}'][number]): {{rel.otherEntityName}} {
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}{{#if nf.isEnum}}  if (!is{{nf.type}}(row.{{nf.name}})) {
-    throw new Error(`unknown {{owned.instanceName}} {{nf.name}} ${row['{{nf.name}}']}`);
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
+function to{{owned.className}}(row: {{entity.className}}Row['{{rel.fieldName}}'][number]): {{owned.className}} {
+{{~#each owned.fields as |nested|}}{{#if nested.isEnum}}
+  if (!is{{nested.type}}(row.{{nested.name}})) {
+    throw new Error(`unknown {{owned.instanceName}} {{nested.name}} {{{concat "${row." nested.name "}"}}}`);
   }
-{{/if}}{{/each}}{{/if}}{{/each}}
+{{~/if}}{{/each}}
   return {
     id: asId(row.id),
     version: row.version,
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}    {{nf.name}}: row.{{nf.name}},
-{{/each}}{{#if owned.options.auditing}}    createdBy: row.createdBy,
+{{~#each owned.fields as |nested|}}
+    {{nested.name}}: row.{{nested.name}},
+{{~/each}}
+{{~#if owned.options.auditing}}
+    createdBy: row.createdBy,
     createdDate: row.createdDate,
     lastModifiedBy: row.lastModifiedBy,
     lastModifiedDate: row.lastModifiedDate,
-{{/if}}{{/if}}{{/each}}  };
+{{~/if}}
+  };
 }
-{{/if}}{{/each}}{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}
-function read{{capitalize field.name}}(value: Prisma.JsonValue): {{field.type}}[] | null {
+{{~/with}}{{/if}}{{/each}}
+{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+
+function read{{capitalize field.name}}(value: Prisma.JsonValue): {{embedded.className}}[] | null {
   if (value == null) return null;
   if (!Array.isArray(value)) {
-    throw new Error('{{aggregate.instanceName}}.{{field.name}} is not a JSON array');
+    throw new Error('{{entity.instanceName}}.{{field.name}} is not a JSON array');
   }
   return value.map((item, index) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      throw new Error(`{{aggregate.instanceName}}.{{field.name}}[${index}] is not an object`);
+      throw new Error(`{{entity.instanceName}}.{{field.name}}[${index}] is not an object`);
     }
-{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}{{#each nested.fields as |nf|}}    const {{nf.name}} = item.{{nf.name}};
-{{/each}}    if ({{#each nested.fields as |nf|}}typeof {{nf.name}} !== 'string'{{#unless @last}} || {{/unless}}{{/each}}) {
-      throw new Error(`{{aggregate.instanceName}}.{{field.name}}[${index}] is missing {{#each nested.fields as |nf|}}{{nf.name}}{{#unless @last}} or {{/unless}}{{/each}}`);
+{{~#each embedded.fields as |nested|}}
+    const {{nested.name}} = item.{{nested.name}};
+{{~/each}}
+    if ({{#each embedded.fields as |nested|}}{{#unless @first}} || {{/unless}}typeof {{nested.name}} !== 'string'{{/each}}) {
+      throw new Error(`{{entity.instanceName}}.{{field.name}}[${index}] is missing {{#each embedded.fields as |nested|}}{{#unless @first}}{{#if @last}} or {{else}}, {{/if}}{{/unless}}{{nested.name}}{{/each}}`);
     }
-    return { {{#each nested.fields as |nf|}}{{nf.name}}{{#unless @last}}, {{/unless}}{{/each}} };
-{{/if}}{{/each}}  });
+    return { {{#each embedded.fields as |nested|}}{{nested.name}}{{#unless @last}}, {{/unless}}{{/each}} };
+  });
 }
-{{/if}}{{/each}}
+{{~/with}}{{/if}}{{/each}}
+
 function asId(value: bigint): number {
   const id = Number(value);
   if (!Number.isSafeInteger(id)) {
@@ -249,4 +275,4 @@ function asId(value: bigint): number {
   }
   return id;
 }
-{{/if}}{{/each~}}
+{{!-- Prisma implementation of the aggregate repository port. Slot: entity (aggregate roots). Embedded JSON fields support string members only. --}}

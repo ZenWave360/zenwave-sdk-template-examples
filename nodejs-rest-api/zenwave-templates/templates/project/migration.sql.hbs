@@ -1,55 +1,35 @@
 -- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "public";
+{{~#each zdl.entities as |entity|}}{{#unless entity.options.embedded}}
 
-{{#each zdl.entities as |ent|}}
-{{#unless (or ent.options.json ent.options.embedded)}}
 -- CreateTable
-CREATE TABLE "{{ent.tableName}}" (
+CREATE TABLE "{{entity.tableName}}" (
     "id" BIGSERIAL NOT NULL,
     "version" INTEGER NOT NULL DEFAULT 0,
-{{#each ent.fields as |field|}}
-{{#if (and field.isEntity field.options.json)}}
-    "{{snakeCase field.name}}" JSONB,
-{{else if field.isEnum}}
-    "{{snakeCase field.name}}" INTEGER NOT NULL,
-{{else if (eq field.type "String")}}
-    "{{snakeCase field.name}}" {{#if field.validations.maxlength}}VARCHAR({{field.validations.maxlength.value}}){{else}}TEXT{{/if}}{{#if field.validations.required}} NOT NULL{{/if}},
-{{else if (eq field.type "Integer")}}
-    "{{snakeCase field.name}}" INTEGER{{#if field.validations.required}} NOT NULL{{/if}},
-{{else if (eq field.type "Long")}}
-    "{{snakeCase field.name}}" BIGINT{{#if field.validations.required}} NOT NULL{{/if}},
-{{else if (eq field.type "Boolean")}}
-    "{{snakeCase field.name}}" BOOLEAN{{#if field.validations.required}} NOT NULL{{/if}},
-{{/if}}
-{{/each}}
-{{#each ent.relationships as |rel|}}
-{{#unless rel.ownerSide}}
+{{~#each entity.fields as |field|}}
+    "{{snakeCase field.name}}" {{#if field.options.json}}JSONB{{else if field.isEnum}}INTEGER{{else if (eq field.type "String")}}{{#if field.validations.maxlength}}VARCHAR({{field.validations.maxlength.value}}){{else}}TEXT{{/if}}{{else if (eq field.type "Integer")}}INTEGER{{else if (eq field.type "Long")}}BIGINT{{else if (eq field.type "Boolean")}}BOOLEAN{{/if}}{{#unless field.options.json}}{{#if field.validations.required}} NOT NULL{{/if}}{{/unless}},
+{{~/each}}
+{{~#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
     "{{snakeCase rel.fieldName}}_id" BIGINT NOT NULL,
-{{/unless}}
-{{/each}}
-{{#if ent.options.auditing}}
+{{~/unless}}{{/each}}
+{{~#if entity.options.auditing}}
     "created_by" TEXT NOT NULL,
     "created_date" TIMESTAMP(3) NOT NULL,
     "last_modified_by" TEXT NOT NULL,
     "last_modified_date" TIMESTAMP(3) NOT NULL,
-{{/if}}
+{{~/if}}
 
-    CONSTRAINT "{{ent.tableName}}_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "{{entity.tableName}}_pkey" PRIMARY KEY ("id")
 );
+{{~/unless}}{{/each}}
+{{~#each zdl.entities as |entity|}}{{#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
 
-{{/unless}}
-{{/each}}
-{{#each zdl.entities as |ent|}}
-{{#unless (or ent.options.json ent.options.embedded)}}
-{{#each ent.relationships as |rel|}}
-{{#unless rel.ownerSide}}
 -- CreateIndex
-CREATE INDEX "{{ent.tableName}}_{{snakeCase rel.fieldName}}_id_idx" ON "{{ent.tableName}}"("{{snakeCase rel.fieldName}}_id");
+CREATE INDEX "{{entity.tableName}}_{{snakeCase rel.fieldName}}_id_idx" ON "{{entity.tableName}}"("{{snakeCase rel.fieldName}}_id");
+{{~/unless}}{{/each}}{{/each}}
+{{~#each zdl.entities as |entity|}}{{#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |target|}}
 
 -- AddForeignKey
-ALTER TABLE "{{ent.tableName}}" ADD CONSTRAINT "{{ent.tableName}}_{{snakeCase rel.fieldName}}_id_fkey" FOREIGN KEY ("{{snakeCase rel.fieldName}}_id") REFERENCES "{{#each zdl.entities as |other|}}{{#if (eq other.name rel.otherEntityName)}}{{other.tableName}}{{/if}}{{/each}}"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
-{{/unless}}
-{{/each}}
-{{/unless}}
-{{/each}}
+ALTER TABLE "{{entity.tableName}}" ADD CONSTRAINT "{{entity.tableName}}_{{snakeCase rel.fieldName}}_id_fkey" FOREIGN KEY ("{{snakeCase rel.fieldName}}_id") REFERENCES "{{target.tableName}}"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+{{~/with}}{{/unless}}{{/each}}{{/each}}
+{{!-- Initial migration, the SQL that `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script` prints for the generated schema. --}}

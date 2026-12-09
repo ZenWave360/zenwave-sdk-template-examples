@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 import { createPrismaClient } from '../../src/infrastructure/database/prisma.js';
 
+/** Connection data of the Testcontainers started by `global-setup.ts`. */
 export type Infra = {
   databaseUrl: string;
   brokers: string;
@@ -19,6 +20,6 @@ export function createTestPrisma(): PrismaClient {
 
 export async function truncate(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE payment_method, customer RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE customer, payment_method RESTART IDENTITY CASCADE',
   );
 }

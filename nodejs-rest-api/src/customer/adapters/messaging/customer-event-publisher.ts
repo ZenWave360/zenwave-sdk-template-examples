@@ -1,14 +1,16 @@
 import { Kafka, logLevel, type Producer } from 'kafkajs';
 import type { Logger } from 'pino';
-import type { IntegrationEvent } from '../../domain/events.js';
-import { EventPublishError } from '../../domain/errors.js';
 import {
   encodeConfluentAvro,
   encodeLongKey,
   eventSubject,
-  loadEventSchemas,
+  loadAvroSchemas,
+  registerSchema,
+  requireSchema,
   type NamedAvroSchema,
-} from './avro.js';
+} from '../../../infrastructure/messaging/avro.js';
+import { EventPublishError } from '../../domain/errors.js';
+import type { IntegrationEvent } from '../../domain/events.js';
 
 export type CustomerEventPublisherOptions = {
   brokers: string[];
@@ -18,12 +20,22 @@ export type CustomerEventPublisherOptions = {
   logger?: Logger;
 };
 
+/** Writer schemas for the AsyncAPI messages, read from `specs/asyncapi/avro`. */
+export function loadCustomerEventSchemas(
+  dir?: string,
+): Record<IntegrationEvent['kind'], NamedAvroSchema> {
+  const schemas = loadAvroSchemas(dir);
+  return {
+    CustomerEvent: requireSchema(schemas, 'CustomerEvent'),
+    CustomerDeletedEvent: requireSchema(schemas, 'CustomerDeletedEvent'),
+  };
+}
+
 /**
  * Publishes AsyncAPI events as Confluent Avro records.
  * The message key is the customer id, encoded as an 8-byte big-endian long
  * (the same encoding as Kafka's LongSerializer). Schemas share one topic via
- * TopicRecordNameStrategy, because CustomerEvent and CustomerDeletedEvent are
- * different records.
+ * TopicRecordNameStrategy, because each event is a different record.
  */
 export function createCustomerEventPublisher(options: CustomerEventPublisherOptions) {
   const kafka = new Kafka({
@@ -32,7 +44,7 @@ export function createCustomerEventPublisher(options: CustomerEventPublisherOpti
     logLevel: logLevel.NOTHING,
   });
   const producer: Producer = kafka.producer();
-  const schemas = loadEventSchemas();
+  const schemas = loadCustomerEventSchemas();
   const schemaIds = new Map<IntegrationEvent['kind'], number>();
   let connected = false;
 
@@ -96,7 +108,7 @@ export type CustomerEventPublisher = ReturnType<typeof createCustomerEventPublis
 
 function cloudEventHeaders(event: IntegrationEvent, recordedAt: Date): Record<string, Buffer> {
   const headers = {
-    'ce-id': String(event.payload.id),
+    'ce-id': String(event.key),
     'ce-source': 'Customer',
     'ce-specversion': '1.0',
     'ce-type': event.kind,
@@ -105,24 +117,4 @@ function cloudEventHeaders(event: IntegrationEvent, recordedAt: Date): Record<st
   return Object.fromEntries(
     Object.entries(headers).map(([name, value]) => [name, Buffer.from(value)]),
   );
-}
-
-async function registerSchema(
-  baseUrl: string,
-  subject: string,
-  schema: NamedAvroSchema,
-): Promise<number> {
-  const response = await fetch(
-    new URL(`/subjects/${encodeURIComponent(subject)}/versions`, baseUrl),
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/vnd.schemaregistry.v1+json' },
-      body: JSON.stringify({ schemaType: 'AVRO', schema: JSON.stringify(schema) }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(`schema registry responded ${response.status}: ${await response.text()}`);
-  }
-  const body = (await response.json()) as { id: number };
-  return body.id;
 }

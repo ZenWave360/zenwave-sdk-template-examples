@@ -4,16 +4,15 @@ import type { PrismaClient } from '@prisma/client';
 import { Kafka, logLevel, type Consumer } from 'kafkajs';
 import { buildApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { decodeConfluentAvro, decodeLongKey } from '../../src/infrastructure/messaging/avro.js';
 import {
-  decodeConfluentAvro,
-  decodeLongKey,
-  loadEventSchemas,
-} from '../../src/customer/adapters/messaging/avro.js';
-import { createCustomerEventPublisher } from '../../src/customer/adapters/messaging/customer-event-publisher.js';
+  createCustomerEventPublisher,
+  loadCustomerEventSchemas,
+} from '../../src/customer/adapters/messaging/customer-event-publisher.js';
 import { createTestPrisma, readInfra, truncate } from '../support/infra.js';
 
 const auth = `Basic ${Buffer.from('user:password').toString('base64')}`;
-const schemas = loadEventSchemas();
+const schemas = loadCustomerEventSchemas();
 
 describe('kafka customer events', () => {
   let prisma: PrismaClient;

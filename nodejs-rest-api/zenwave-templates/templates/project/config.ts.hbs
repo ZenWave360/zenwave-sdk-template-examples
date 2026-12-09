@@ -1,4 +1,4 @@
-{{#each zdl.events as |event|}}{{#if event.options.asyncapi.topic}}{{assign "topic" event.options.asyncapi.topic}}{{/if}}{{/each~}}
+{{~#each zdl.events as |event|}}{{#if event.options.asyncapi.topic}}{{assign "topic" event.options.asyncapi.topic}}{{/if}}{{/each~}}
 export type AppConfig = {
   host: string;
   port: number;
@@ -25,9 +25,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       .map((broker) => broker.trim())
       .filter((broker) => broker.length > 0),
     schemaRegistryUrl: env.SCHEMA_REGISTRY_URL ?? 'http://localhost:8081',
-    topic: env.KAFKA_CUSTOMERS_TOPIC ?? '{{#if topic}}{{topic}}{{else}}customers{{/if}}',
+    topic: env.KAFKA_{{upper (snakeCase topic)}}_TOPIC ?? '{{{topic}}}',
     basicUser: env.BASIC_AUTH_USER ?? 'user',
     basicPassword: env.BASIC_AUTH_PASSWORD ?? 'password',
     logLevel: env.LOG_LEVEL ?? 'info',
   };
 }
+{{!-- Environment configuration. The Kafka topic default is the @asyncapi topic of the ZDL events. Slot: single. --}}

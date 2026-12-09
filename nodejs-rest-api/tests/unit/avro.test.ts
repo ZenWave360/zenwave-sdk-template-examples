@@ -6,11 +6,11 @@ import {
   encodeConfluentAvro,
   encodeLongKey,
   eventSubject,
-  loadEventSchemas,
-} from '../../src/customer/adapters/messaging/avro.js';
+} from '../../src/infrastructure/messaging/avro.js';
+import { loadCustomerEventSchemas } from '../../src/customer/adapters/messaging/customer-event-publisher.js';
 
 describe('avro events', () => {
-  const schemas = loadEventSchemas();
+  const schemas = loadCustomerEventSchemas();
 
   it('round-trips a CustomerEvent in the confluent wire format', () => {
     const payload = {

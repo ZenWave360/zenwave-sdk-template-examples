@@ -3,16 +3,16 @@ import type { AppConfig } from '../../../config.js';
 import type { CustomerOperations } from '../../application/customer-service.js';
 import { ConflictError, DomainError, EventPublishError } from '../../domain/errors.js';
 import { withActor } from '../../../infrastructure/http/actor.js';
+import { loadOpenApiDocument, requestSchema } from '../../../infrastructure/http/openapi.js';
 import {
   parseSort,
   toCustomerDto,
   toCustomerPageDto,
   toCustomerWrite,
-  toSearchCriteria,
+  toCustomerSearchCriteria,
   type CustomerBody,
-  type SearchBody,
+  type CustomerSearchCriteriaBody,
 } from './dto.js';
-import { loadOpenApiDocument, requestSchema } from './openapi.js';
 
 const idParams = {
   type: 'object',
@@ -109,7 +109,7 @@ export function registerCustomerRoutes(
     async (request) => {
       const query = request.query as { page?: number; limit?: number; sort?: unknown };
       const page = await deps.service.searchCustomers(
-        toSearchCriteria(request.body as SearchBody),
+        toCustomerSearchCriteria(request.body as CustomerSearchCriteriaBody),
         {
           page: query.page ?? 0,
           limit: query.limit ?? 20,

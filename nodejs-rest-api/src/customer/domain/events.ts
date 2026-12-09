@@ -1,5 +1,5 @@
 import type { Customer } from './customer.js';
-import { paymentMethodTypeName } from './payment-method-type.js';
+import { paymentMethodTypeName, type PaymentMethodTypeName } from './payment-method-type.js';
 
 export type CustomerEventPayload = {
   name: string;
@@ -7,7 +7,7 @@ export type CustomerEventPayload = {
   addresses: { street: string; city: string }[];
   id: number;
   version: number | null;
-  paymentMethods: { id: number; type: 'VISA' | 'MASTERCARD'; cardNumber: string }[];
+  paymentMethods: { id: number; type: PaymentMethodTypeName; cardNumber: string }[];
 };
 
 export type CustomerDeletedEventPayload = {
@@ -31,19 +31,15 @@ export function customerEvent(customer: Customer): IntegrationEvent {
       })),
       id: customer.id,
       version: customer.version,
-      paymentMethods: customer.paymentMethods.map((method) => ({
-        id: method.id,
-        type: paymentMethodTypeName(method.type),
-        cardNumber: method.cardNumber,
+      paymentMethods: customer.paymentMethods.map((paymentMethod) => ({
+        id: paymentMethod.id,
+        type: paymentMethodTypeName(paymentMethod.type),
+        cardNumber: paymentMethod.cardNumber,
       })),
     },
   };
 }
 
-export function customerDeletedEvent(id: number): IntegrationEvent {
-  return {
-    kind: 'CustomerDeletedEvent',
-    key: id,
-    payload: { id },
-  };
+export function customerDeletedEvent(payload: CustomerDeletedEventPayload): IntegrationEvent {
+  return { kind: 'CustomerDeletedEvent', key: payload.id, payload };
 }

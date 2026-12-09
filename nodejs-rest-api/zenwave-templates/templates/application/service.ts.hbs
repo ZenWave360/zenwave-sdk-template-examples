@@ -1,41 +1,67 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
-{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{/each}}{{/each~}}
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{#if (and method.paramId method.parameter)}}{{assign "hasUpdate" true}}{{/if}}{{#if (and method.parameter (isFalsy method.paramId))}}{{#unless method.options.paginated}}{{assign "hasCreate" true}}{{/unless}}{{/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|~}}
 import {
+{{~#if hasUpdate}}
   assert{{aggregate.className}}Version,
+{{~/if}}
+{{~#if (or hasCreate hasUpdate)}}
   assert{{aggregate.className}}Write,
-{{#if paginated}}  assertPageRequest,
-{{/if}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}  plan{{rel.otherEntityName}}Changes,
-{{/if}}{{/each}}  type {{aggregate.className}},
-{{#each zdl.inputs as |input|}}  type {{input.className}},
-{{/each}}{{#if paginated}}  type Page,
+{{~/if}}
+{{~#if paginated}}
+  assertPageRequest,
+{{~/if}}
+{{~#if hasUpdate}}{{#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+  plan{{rel.otherEntityName}}Changes,
+{{~/if}}{{/each}}{{/if}}
+  type {{aggregate.className}},
+{{~#if paginated}}
+  type {{criteriaName}},
+{{~/if}}
+{{~#if (or hasCreate hasUpdate)}}
+  type {{aggregate.className}}Write,
+{{~/if}}
+{{~#if paginated}}
+  type Page,
   type PageRequest,
-{{/if}}  type {{aggregate.className}}Write,
+{{~/if}}
 } from '../domain/{{aggregate.kebabCase}}.js';
-import { {{#each zdl.events as |event|}}{{uncapFirst event.name}}{{#unless @last}}, {{/unless}}{{/each}}, type IntegrationEvent } from '../domain/events.js';
+import { {{#each zdl.events as |event|}}{{#if (jsonPath service "$.methods.*[?(@.withEvents anyof ['" event.name "'])]")}}{{uncapFirst event.name}}, {{/if}}{{/each}}type IntegrationEvent } from '../domain/events.js';
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
 
 export type EventQueue = {
   enqueue(event: IntegrationEvent): void;
 };
 
-export type {{aggregate.className}}ServiceDeps = {
+export type {{service.name}}Deps = {
   {{aggregate.instanceNamePlural}}: {{aggregate.className}}Repository;
   events: EventQueue;
+{{~#if aggregate.options.auditing}}
   actor?: () => string;
   clock?: () => Date;
+{{~/if}}
 };
 
-export function create{{aggregate.className}}Operations(deps: {{aggregate.className}}ServiceDeps) {
+export function create{{aggregate.className}}Operations(deps: {{service.name}}Deps) {
+{{~#if aggregate.options.auditing}}
   const actor = () => deps.actor?.() ?? 'system';
   const clock = () => deps.clock?.() ?? new Date();
+{{~/if}}
 
   return {
-{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.delete}}    async {{method.name}}(id: number): Promise<void> {
-      await deps.{{aggregate.instanceNamePlural}}.deleteById(id);
-{{#each method.withEvents as |eventName|}}
-      deps.events.enqueue({{uncapFirst eventName}}(id));
-{{/each}}    },
-{{else if (and method.paramId method.parameter)}}    async {{method.name}}(id: number, input: {{aggregate.className}}Write): Promise<{{aggregate.className}} | null> {
+{{~#each service.methods as |method|}}
+{{~#unless @first}}
+{{/unless}}
+{{~#if method.options.paginated}}
+    async {{method.name}}(
+      criteria: {{method.parameter}},
+      page: PageRequest,
+    ): Promise<Page<{{aggregate.className}}>> {
+      assertPageRequest(page);
+      return deps.{{aggregate.instanceNamePlural}}.search(criteria, page);
+    },
+{{~else if (and method.paramId method.parameter)}}
+    async {{method.name}}(id: number, input: {{aggregate.className}}Write): Promise<{{aggregate.className}} | null> {
       const existing = await deps.{{aggregate.instanceNamePlural}}.findById(id);
       if (!existing) {
         return null;
@@ -45,42 +71,69 @@ export function create{{aggregate.className}}Operations(deps: {{aggregate.classN
       const saved = await deps.{{aggregate.instanceNamePlural}}.update({
         id,
         expectedVersion: existing.version,
-{{#each aggregate.fields as |field|}}{{#if (or (eq field.type "String") (and field.isEntity field.options.json))}}        {{field.name}}: input.{{field.name}},
-{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}        {{rel.fieldName}}: plan{{rel.otherEntityName}}Changes(existing.{{rel.fieldName}}, input.{{rel.fieldName}}),
-{{/if}}{{/each}}        actor: actor(),
+{{~#each aggregate.fields as |field|}}
+        {{field.name}}: input.{{field.name}},
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+        {{rel.fieldName}}: plan{{rel.otherEntityName}}Changes(existing.{{rel.fieldName}}, input.{{rel.fieldName}}),
+{{~/if}}{{/each}}
+{{~#if aggregate.options.auditing}}
+        actor: actor(),
         at: clock(),
+{{~/if}}
       });
-{{#each method.withEvents as |eventName|}}
+{{~#each method.withEvents as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}(saved));
-{{/each}}      return saved;
+{{~/each}}
+      return saved;
     },
-{{else if (and method.paramId (not method.parameter))}}    async {{method.name}}(id: number): Promise<{{aggregate.className}} | null> {
+{{~else if (and method.paramId (isFalsy method.returnType))}}
+    async {{method.name}}(id: number): Promise<void> {
+      await deps.{{aggregate.instanceNamePlural}}.deleteById(id);
+{{~#each method.withEvents as |eventName|}}
+      deps.events.enqueue({{uncapFirst eventName}}({ id }));
+{{~/each}}
+    },
+{{~else if method.paramId}}
+    async {{method.name}}(id: number): Promise<{{aggregate.className}} | null> {
       return deps.{{aggregate.instanceNamePlural}}.findById(id);
     },
-{{else if method.options.paginated}}    async {{method.name}}(
-      criteria: {{method.parameter}},
-      page: PageRequest,
-    ): Promise<Page<{{aggregate.className}}>> {
-      assertPageRequest(page);
-      return deps.{{aggregate.instanceNamePlural}}.search(criteria, page);
-    },
-{{else if method.parameter}}    async {{method.name}}(input: {{aggregate.className}}Write): Promise<{{aggregate.className}}> {
+{{~else if (eq method.parameter aggregate.name)}}
+    async {{method.name}}(input: {{aggregate.className}}Write): Promise<{{aggregate.className}}> {
       assert{{aggregate.className}}Write(input);
       const saved = await deps.{{aggregate.instanceNamePlural}}.insert({
-{{#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}        {{field.name}}: input.{{field.name}},
-{{else if (and field.isEntity field.options.json)}}        {{field.name}}: input.{{field.name}},
-{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if (and rel.ownerSide (eq rel.type "OneToMany"))}}        {{rel.fieldName}}: input.{{rel.fieldName}}.map((item) => ({
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name rel.otherEntityName)}}{{#each owned.fields as |nf|}}          {{nf.name}}: item.{{nf.name}},
-{{/each}}{{/if}}{{/each}}        })),
-{{/if}}{{/each}}        actor: actor(),
+{{~#each aggregate.fields as |field|}}
+        {{field.name}}: input.{{field.name}},
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+        {{rel.fieldName}}: input.{{rel.fieldName}}.map(({{owned.instanceName}}) => ({
+{{~#each owned.fields as |nested|}}
+          {{nested.name}}: {{owned.instanceName}}.{{nested.name}},
+{{~/each}}
+        })),
+{{~/with}}{{/if}}{{/each}}
+{{~#if aggregate.options.auditing}}
+        actor: actor(),
         at: clock(),
+{{~/if}}
       });
-{{#each method.withEvents as |eventName|}}
+{{~#each method.withEvents as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}(saved));
-{{/each}}      return saved;
+{{~/each}}
+      return saved;
     },
-{{/if}}{{/each}}{{/each}}  };
+{{~else}}
+    async {{method.name}}(): Promise<never> {
+      throw new Error('{{method.name}} is not implemented');
+    },
+{{~/if}}
+{{~/each}}
+  };
 }
 
 export type {{aggregate.className}}Operations = ReturnType<typeof create{{aggregate.className}}Operations>;
-{{/if}}{{/each~}}
+{{~/with}}
+{{!--
+  Application service operations. Slot: service. Extension point (overwrite: false): the first
+  generation writes the CRUD bodies the ZDL methods describe; after that the file belongs to you.
+--}}

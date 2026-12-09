@@ -1,17 +1,20 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
 import { create{{aggregate.className}}EventPublisher } from './{{aggregate.kebabCase}}/adapters/messaging/{{aggregate.kebabCase}}-event-publisher.js';
+{{~/with}}{{/each}}
 import { createPrismaClient } from './infrastructure/database/prisma.js';
 
 const config = loadConfig();
 const prisma = createPrismaClient(config.databaseUrl);
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
 const publisher = create{{aggregate.className}}EventPublisher({
   brokers: config.kafkaBrokers,
-  clientId: 'zenwave-{{aggregate.kebabCase}}',
+  clientId: '{{packageName}}',
   schemaRegistryUrl: config.schemaRegistryUrl,
   topic: config.topic,
 });
+{{~/with}}{{/each}}
 
 await publisher.start();
 const app = await buildApp({
@@ -45,4 +48,4 @@ try {
   await shutdown();
   process.exit(1);
 }
-{{/if}}{{/each~}}
+{{!-- Process entry point: config, Prisma client, Kafka publisher, HTTP server, graceful shutdown. Slot: single. --}}

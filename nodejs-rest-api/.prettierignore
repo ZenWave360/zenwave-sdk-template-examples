@@ -8,3 +8,5 @@ package-lock.json
 docs/BRIEF.md
 docs/TASK-phase-a.md
 .env.example
+build
+zenwave-templates/templates

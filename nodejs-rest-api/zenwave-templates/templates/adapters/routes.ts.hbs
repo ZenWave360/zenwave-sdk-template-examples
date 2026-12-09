@@ -1,22 +1,36 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{#if (eq method.parameter aggregateName)}}{{assign "hasBody" true}}{{/if}}{{#if method.paramId}}{{assign "hasId" true}}{{/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|~}}
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../../../config.js';
-import type { {{aggregate.className}}Operations } from '../../application/{{aggregate.kebabCase}}-service.js';
+import type { {{aggregate.className}}Operations } from '../../application/{{kebabCase service.name}}.js';
 import { ConflictError, DomainError, EventPublishError } from '../../domain/errors.js';
 import { withActor } from '../../../infrastructure/http/actor.js';
+import { loadOpenApiDocument, requestSchema } from '../../../infrastructure/http/openapi.js';
 import {
+{{~#if paginated}}
   parseSort,
+{{~/if}}
   to{{aggregate.className}}Dto,
+{{~#if paginated}}
   to{{aggregate.className}}PageDto,
+{{~/if}}
+{{~#if hasBody}}
   to{{aggregate.className}}Write,
-{{#each zdl.inputs as |input|}}  to{{input.className}},
-{{/each}}  type {{aggregate.className}}Body,
-{{#each zdl.inputs as |input|}}  type {{input.className}},
-{{/each~}}
+{{~/if}}
+{{~#if paginated}}
+  to{{criteriaName}},
+{{~/if}}
+{{~#if hasBody}}
+  type {{aggregate.className}}Body,
+{{~/if}}
+{{~#if paginated}}
+  type {{criteriaName}}Body,
+{{~/if}}
 } from './dto.js';
-import { loadOpenApiDocument, requestSchema } from './openapi.js';
-{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.paramId}}{{assign "hasId" "yes"}}{{/if}}{{#if method.options.paginated}}{{assign "paginated" "yes"}}{{/if}}{{#if (eq method.parameter aggregate.className)}}{{assign "entityBody" "yes"}}{{/if}}{{/each}}{{/each}}
-{{#if hasId}}const idParams = {
+{{~#if hasId}}
+
+const idParams = {
   type: 'object',
   required: ['id'],
   additionalProperties: false,
@@ -24,7 +38,9 @@ import { loadOpenApiDocument, requestSchema } from './openapi.js';
     id: { type: 'integer', minimum: 1 },
   },
 } as const;
-{{/if}}{{#if paginated}}
+{{~/if}}
+{{~#if paginated}}
+
 const searchQuery = {
   type: 'object',
   additionalProperties: false,
@@ -36,22 +52,25 @@ const searchQuery = {
     },
   },
 } as const;
-{{/if}}
+{{~/if}}
+
 export function register{{aggregate.className}}Routes(
   app: FastifyInstance,
   deps: { service: {{aggregate.className}}Operations; config: Pick<AppConfig, 'basicUser' | 'basicPassword'> },
 ): void {
   const document = loadOpenApiDocument();
-{{#if entityBody}}
-  const {{uncapFirst aggregate.className}}Body = requestSchema(document, '{{aggregate.className}}');
-{{/if}}{{#each zdl.inputs as |input|}}
-  const {{uncapFirst input.className}}Body = requestSchema(document, '{{input.className}}');
-{{/each}}
+{{~#if hasBody}}
+  const {{aggregate.instanceName}}Body = requestSchema(document, '{{aggregate.className}}');
+{{~/if}}
+{{~#if paginated}}
+  const searchBody = requestSchema(document, '{{criteriaName}}');
+{{~/if}}
+
   app.decorateRequest('actor', '');
 
   app.addHook('onRequest', async (request, reply) => {
     const pathname = request.url.split('?')[0] ?? '';
-    if (!pathname.startsWith('/api')) {
+    if (!pathname.startsWith('{{basePath}}')) {
       return;
     }
     const credentials = readBasicAuth(request.headers.authorization);
@@ -69,16 +88,31 @@ export function register{{aggregate.className}}Routes(
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#if method.options.delete}}
-  app.delete('/api{{svc.options.rest}}/:id', { schema: { params: idParams } }, async (request, reply) => {
-    const { id } = request.params as { id: number };
-    await withActor(request.actor, () => deps.service.{{method.name}}(id));
-    return reply.code(204).send();
-  });
-{{else if (and method.paramId method.parameter)}}
+{{~#each service.methods as |method|}}
+{{~#assign "methodPath"}}{{basePath}}{{service.options.rest}}{{#if method.options.post}}{{> templates/partials/verb-path value=method.options.post}}{{/if}}{{#if method.options.get}}{{> templates/partials/verb-path value=method.options.get}}{{/if}}{{#if method.options.put}}{{> templates/partials/verb-path value=method.options.put}}{{/if}}{{#if method.options.delete}}{{> templates/partials/verb-path value=method.options.delete}}{{/if}}{{/assign}}
+{{~#if method.options.paginated}}
+
+  app.post(
+    '{{methodPath}}',
+    { schema: { body: searchBody, querystring: searchQuery } },
+    async (request) => {
+      const query = request.query as { page?: number; limit?: number; sort?: unknown };
+      const page = await deps.service.{{method.name}}(
+        to{{method.parameter}}(request.body as {{method.parameter}}Body),
+        {
+          page: query.page ?? 0,
+          limit: query.limit ?? 20,
+          sort: parseSort(query.sort),
+        },
+      );
+      return to{{aggregate.className}}PageDto(page);
+    },
+  );
+{{~else if (and method.paramId method.parameter)}}
+
   app.put(
-    '/api{{svc.options.rest}}/:id',
-    { schema: { params: idParams, body: {{uncapFirst method.parameter}}Body } },
+    '{{replace methodPath (concat "{" method.paramId "}") (concat ":" method.paramId)}}',
+    { schema: { params: idParams, body: {{aggregate.instanceName}}Body } },
     async (request, reply) => {
       const { id } = request.params as { id: number };
       const updated = await withActor(request.actor, () =>
@@ -90,40 +124,34 @@ export function register{{aggregate.className}}Routes(
       return to{{aggregate.className}}Dto(updated);
     },
   );
-{{else if (and method.paramId (not method.parameter))}}
-  app.get('/api{{svc.options.rest}}/:id', { schema: { params: idParams } }, async (request, reply) => {
+{{~else if (and method.paramId (isFalsy method.returnType))}}
+
+  app.delete('{{replace methodPath (concat "{" method.paramId "}") (concat ":" method.paramId)}}', { schema: { params: idParams } }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const found = await deps.service.{{method.name}}(id);
-    if (!found) {
+    await withActor(request.actor, () => deps.service.{{method.name}}(id));
+    return reply.code(204).send();
+  });
+{{~else if method.paramId}}
+
+  app.get('{{replace methodPath (concat "{" method.paramId "}") (concat ":" method.paramId)}}', { schema: { params: idParams } }, async (request, reply) => {
+    const { id } = request.params as { id: number };
+    const {{aggregate.instanceName}} = await deps.service.{{method.name}}(id);
+    if (!{{aggregate.instanceName}}) {
       return reply.code(404).send({ title: 'Not Found', status: 404 });
     }
-    return to{{aggregate.className}}Dto(found);
+    return to{{aggregate.className}}Dto({{aggregate.instanceName}});
   });
-{{else if method.options.paginated}}
-  app.post(
-    '/api{{svc.options.rest}}{{method.options.post.path}}',
-    { schema: { body: {{uncapFirst method.parameter}}Body, querystring: searchQuery } },
-    async (request) => {
-      const query = request.query as { page?: number; limit?: number; sort?: unknown };
-      const page = await deps.service.{{method.name}}(
-        to{{method.parameter}}(request.body as {{method.parameter}}),
-        {
-          page: query.page ?? 0,
-          limit: query.limit ?? 20,
-          sort: parseSort(query.sort),
-        },
-      );
-      return to{{aggregate.className}}PageDto(page);
-    },
-  );
-{{else if method.parameter}}
-  app.post('/api{{svc.options.rest}}', { schema: { body: {{uncapFirst method.parameter}}Body } }, async (request, reply) => {
+{{~else if (eq method.parameter aggregate.name)}}
+
+  app.post('{{methodPath}}', { schema: { body: {{aggregate.instanceName}}Body } }, async (request, reply) => {
     const created = await withActor(request.actor, () =>
       deps.service.{{method.name}}(to{{aggregate.className}}Write(request.body as {{aggregate.className}}Body)),
     );
     return reply.code({{#if method.options.post.status}}{{method.options.post.status}}{{else}}201{{/if}}).send(to{{aggregate.className}}Dto(created));
   });
-{{/if}}{{/each}}{{/each}}
+{{~/if}}
+{{~/each}}
+
   app.setErrorHandler((error, request, reply) => sendError(error, request, reply));
 }
 
@@ -176,4 +204,5 @@ declare module 'fastify' {
     actor: string;
   }
 }
-{{/if}}{{/each~}}
+{{~/with}}
+{{!-- Fastify routes for the service methods annotated with @rest/@post/@get/@put/@delete. Slot: service. Request bodies are validated with the OpenAPI component schemas. --}}

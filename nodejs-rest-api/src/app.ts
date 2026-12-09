@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './config.js';
 import { createCustomerService } from './customer/application/define-customer-service.js';
 import { registerCustomerRoutes } from './customer/adapters/rest/customer-routes.js';
+import type { IntegrationEvent } from './customer/domain/events.js';
 import { createCustomerRepository } from './customer/persistence/customer-repository.js';
 import { currentActor } from './infrastructure/http/actor.js';
 import {
@@ -13,14 +14,14 @@ import {
 export type BuildAppOptions = {
   config: AppConfig;
   prisma: PrismaClient;
-  publish?: PublishEvents;
+  publish?: PublishEvents<IntegrationEvent>;
   logger?: boolean;
 };
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const transactions = createTransactionManager(options.prisma, options.publish);
   const customers = createCustomerRepository(transactions);
-  const service = createCustomerService({
+  const customerService = createCustomerService({
     customers,
     transactions,
     actor: currentActor,
@@ -44,6 +45,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     },
   });
 
-  registerCustomerRoutes(app, { service, config: options.config });
+  registerCustomerRoutes(app, { service: customerService, config: options.config });
   return app;
 }

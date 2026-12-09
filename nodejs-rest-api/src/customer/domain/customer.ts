@@ -1,15 +1,16 @@
 import { ConflictError, DomainError, type FieldIssue } from './errors.js';
+import { enforceCustomerInvariants } from './customer-invariants.js';
 import { isPaymentMethodType, type PaymentMethodType } from './payment-method-type.js';
 
-const MAX_TEXT = 254;
-const EMAIL_PATTERN = /^[^@]+@[^\s@]+\.[^\s@]+$/;
+/** ZDL `pattern` validation of `email`. */
+const emailPattern = new RegExp('^[^@]+@[^\\s@]+\\.[^\\s@]+$');
 
 export type Address = {
   street: string;
   city: string;
 };
 
-/** Payment method as supplied by a command. Id is absent when the method is new. */
+/** PaymentMethod as supplied by a command. Id is absent when it is new. */
 export type PaymentMethodDraft = {
   id?: number;
   version?: number | null;
@@ -30,8 +31,8 @@ export type PaymentMethod = {
 
 /**
  * Customer write model.
- * `addresses === null` means the caller omitted them (allowed). An empty array is invalid.
- * `paymentMethods` omitted by HTTP is normalized to an empty array before validation.
+ * A JSON array that is null was omitted by the caller (allowed). An empty array is still validated.
+ * Owned collections omitted by HTTP are normalized to an empty array before validation.
  */
 export type CustomerWrite = {
   version?: number | null;
@@ -58,7 +59,6 @@ export type CustomerSearchCriteria = {
   name?: string | null;
   email?: string | null;
   city?: string | null;
-  /** Present on the contract. Address has no state, so search ignores it. */
   state?: string | null;
 };
 
@@ -94,17 +94,12 @@ const SORT_FIELDS = new Set<SortField>(['id', 'name', 'email', 'createdDate']);
 
 export function assertCustomerWrite(input: CustomerWrite): void {
   const issues: FieldIssue[] = [];
-  checkText(issues, 'name', input.name, true);
-  checkText(issues, 'email', input.email, true);
-  if (
-    typeof input.email === 'string' &&
-    input.email.length <= MAX_TEXT &&
-    !EMAIL_PATTERN.test(input.email)
-  ) {
-    issues.push({ path: 'email', message: 'must be an email address' });
-  }
+  checkText(issues, 'name', input.name, true, 254);
+  checkText(issues, 'email', input.email, true, 254);
+  checkPattern(issues, 'email', input.email, emailPattern);
   checkAddresses(issues, input.addresses);
   checkPaymentMethods(issues, input.paymentMethods);
+  enforceCustomerInvariants(input, issues);
   if (issues.length > 0) {
     throw new DomainError(issues);
   }
@@ -132,7 +127,7 @@ export function assertPageRequest(input: PageRequest): void {
 }
 
 /**
- * Reconcile the aggregate's payment methods.
+ * Reconcile the aggregate's paymentMethods.
  * Existing ids are updated, missing ids are removed, drafts without an id are created.
  */
 export function planPaymentMethodChanges(
@@ -140,7 +135,7 @@ export function planPaymentMethodChanges(
   desired: readonly PaymentMethodDraft[],
 ): PaymentMethodChange[] {
   const issues: FieldIssue[] = [];
-  const existingById = new Map(existing.map((method) => [method.id, method]));
+  const existingById = new Map(existing.map((paymentMethod) => [paymentMethod.id, paymentMethod]));
   const seen = new Set<number>();
   const changes: PaymentMethodChange[] = [];
 
@@ -163,7 +158,7 @@ export function planPaymentMethodChanges(
       return;
     }
     if (draft.version != null && draft.version !== current.version) {
-      throw new ConflictError(`payment method ${draft.id} version conflict`);
+      throw new ConflictError(`paymentMethod ${draft.id} version conflict`);
     }
     changes.push({
       op: 'update',
@@ -178,9 +173,9 @@ export function planPaymentMethodChanges(
     throw new DomainError(issues);
   }
 
-  for (const method of existing) {
-    if (!seen.has(method.id)) {
-      changes.push({ op: 'delete', id: method.id });
+  for (const paymentMethod of existing) {
+    if (!seen.has(paymentMethod.id)) {
+      changes.push({ op: 'delete', id: paymentMethod.id });
     }
   }
   return changes;
@@ -204,32 +199,44 @@ function checkAddresses(issues: FieldIssue[], addresses: Address[] | null): void
     return;
   }
   addresses.forEach((address, index) => {
-    checkText(issues, `addresses.${index}.street`, address?.street, true);
-    checkText(issues, `addresses.${index}.city`, address?.city, true);
+    checkText(issues, `addresses.${index}.street`, address?.street, true, 254);
+    checkText(issues, `addresses.${index}.city`, address?.city, true, 254);
   });
 }
 
-function checkPaymentMethods(issues: FieldIssue[], methods: PaymentMethodDraft[]): void {
-  if (methods.length > 3) {
+function checkPaymentMethods(issues: FieldIssue[], paymentMethods: PaymentMethodDraft[]): void {
+  if (paymentMethods.length > 3) {
     issues.push({ path: 'paymentMethods', message: 'must contain at most 3 items' });
     return;
   }
-  methods.forEach((method, index) => {
-    if (!isPaymentMethodType(method?.type)) {
+  paymentMethods.forEach((paymentMethod, index) => {
+    if (!isPaymentMethodType(paymentMethod?.type)) {
       issues.push({ path: `paymentMethods.${index}.type`, message: 'must be VISA or MASTERCARD' });
     }
-    checkText(issues, `paymentMethods.${index}.cardNumber`, method?.cardNumber, true);
+    checkText(issues, `paymentMethods.${index}.cardNumber`, paymentMethod?.cardNumber, true);
   });
 }
 
-function checkText(issues: FieldIssue[], path: string, value: unknown, required: boolean): void {
+function checkText(
+  issues: FieldIssue[],
+  path: string,
+  value: unknown,
+  required: boolean,
+  maxLength?: number,
+): void {
   if (typeof value !== 'string' || value.length === 0) {
     if (required) {
       issues.push({ path, message: 'is required' });
     }
     return;
   }
-  if (value.length > MAX_TEXT) {
-    issues.push({ path, message: `must be at most ${MAX_TEXT} characters` });
+  if (maxLength !== undefined && value.length > maxLength) {
+    issues.push({ path, message: `must be at most ${maxLength} characters` });
+  }
+}
+
+function checkPattern(issues: FieldIssue[], path: string, value: unknown, pattern: RegExp): void {
+  if (typeof value === 'string' && value.length > 0 && !pattern.test(value)) {
+    issues.push({ path, message: `must match ${pattern.source}` });
   }
 }

@@ -9,7 +9,7 @@ import {
   type Page,
   type PageRequest,
 } from '../domain/customer.js';
-import { customerDeletedEvent, customerEvent, type IntegrationEvent } from '../domain/events.js';
+import { customerEvent, customerDeletedEvent, type IntegrationEvent } from '../domain/events.js';
 import type { CustomerRepository } from './customer-repository.js';
 
 export type EventQueue = {
@@ -34,9 +34,9 @@ export function createCustomerOperations(deps: CustomerServiceDeps) {
         name: input.name,
         email: input.email,
         addresses: input.addresses,
-        paymentMethods: input.paymentMethods.map((method) => ({
-          type: method.type,
-          cardNumber: method.cardNumber,
+        paymentMethods: input.paymentMethods.map((paymentMethod) => ({
+          type: paymentMethod.type,
+          cardNumber: paymentMethod.cardNumber,
         })),
         actor: actor(),
         at: clock(),
@@ -72,7 +72,7 @@ export function createCustomerOperations(deps: CustomerServiceDeps) {
 
     async deleteCustomer(id: number): Promise<void> {
       await deps.customers.deleteById(id);
-      deps.events.enqueue(customerDeletedEvent(id));
+      deps.events.enqueue(customerDeletedEvent({ id }));
     },
 
     async searchCustomers(

@@ -170,7 +170,7 @@ describe('integration events', () => {
   });
 
   it('builds a delete event from the id only', () => {
-    expect(customerDeletedEvent(7)).toEqual({
+    expect(customerDeletedEvent({ id: 7 })).toEqual({
       kind: 'CustomerDeletedEvent',
       key: 7,
       payload: { id: 7 },

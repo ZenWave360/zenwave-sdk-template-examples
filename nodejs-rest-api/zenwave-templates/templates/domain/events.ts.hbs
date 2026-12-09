@@ -1,51 +1,64 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
-import type { {{aggregate.className}}{{#each aggregate.fields as |field|}}{{#if (and field.isEntity field.options.json)}}, {{field.type}}{{/if}}{{/each}} } from './{{aggregate.kebabCase}}.js';
-{{#each zdl.enums as |en|}}
-import { {{uncapFirst en.name}}Name, type {{en.name}}Name } from './{{kebabCase en.name}}.js';
-{{/each}}
-{{#each zdl.events as |event|}}{{#unless @first}}
-{{/unless}}export type {{event.className}}Payload = {
-{{#each event.fields as |field|}}{{#if (eq field.name "id")}}  id: number;
-{{else if (eq field.name "version")}}  version: number | null;
-{{else if (and field.isEntity field.options.json field.isArray)}}  {{field.name}}: {{field.type}}[];
-{{else if (and field.isEntity field.isArray)}}  {{field.name}}: {
-    id: number;
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name field.type)}}{{#each owned.fields as |nf|}}    {{nf.name}}: {{#if nf.isEnum}}{{nf.type}}Name{{else if (eq nf.type "String")}}string{{else if (eq nf.type "Integer")}}number{{else if (eq nf.type "Long")}}number{{else}}unknown{{/if}};
-{{/each}}{{/if}}{{/each}}  }[];
-{{else if (eq field.type "String")}}  {{field.name}}: string;
-{{else if (eq field.type "Long")}}  {{field.name}}: number;
-{{else if (eq field.type "Integer")}}  {{field.name}}: number;
-{{else}}  {{field.name}}: unknown;
-{{/if}}{{/each~}}
-};
-{{/each}}
-export type IntegrationEvent ={{#each zdl.events as |event|}}
-  | { kind: '{{event.name}}'; key: number; payload: {{event.className}}Payload }{{/each}};
-{{#each zdl.events as |event|}}{{#if event.options.copy}}
-export function {{uncapFirst event.name}}({{aggregate.instanceName}}: {{aggregate.className}}): IntegrationEvent {
-  return {
-    kind: '{{event.name}}',
-    key: {{aggregate.instanceName}}.id,
-    payload: {
-{{#each event.fields as |field|}}{{#if (eq field.name "id")}}      id: {{aggregate.instanceName}}.id,
-{{else if (eq field.name "version")}}      version: {{aggregate.instanceName}}.version,
-{{else if (and field.isEntity field.options.json field.isArray)}}      {{field.name}}: ({{aggregate.instanceName}}.{{field.name}} ?? []).map((item) => ({
-{{#each zdl.entities as |nested|}}{{#if (eq nested.name field.type)}}{{#each nested.fields as |nf|}}        {{nf.name}}: item.{{nf.name}},
-{{/each}}{{/if}}{{/each}}      })),
-{{else if (and field.isEntity field.isArray)}}      {{field.name}}: {{aggregate.instanceName}}.{{field.name}}.map((item) => ({
-        id: item.id,
-{{#each zdl.entities as |owned|}}{{#if (eq owned.name field.type)}}{{#each owned.fields as |nf|}}        {{nf.name}}: {{#if nf.isEnum}}{{uncapFirst nf.type}}Name(item.{{nf.name}}){{else}}item.{{nf.name}}{{/if}},
-{{/each}}{{/if}}{{/each}}      })),
-{{else}}      {{field.name}}: {{aggregate.instanceName}}.{{field.name}},
-{{/if}}{{/each}}    },
-  };
-}
+import type { {{entity.className}} } from './{{entity.kebabCase}}.js';
+{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
+import { {{uncapFirst field.type}}Name, type {{field.type}}Name } from './{{kebabCase field.type}}.js';
+{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+{{~#each zdl.events as |event|}}
 
-{{else}}export function {{uncapFirst event.name}}(id: number): IntegrationEvent {
+export type {{event.className}}Payload = {
+{{~#each event.fields as |field|}}
+{{~#if field.isEntity}}{{#with (jsonPath zdl "$.entities." field.type) as |nested|}}
+  {{field.name}}: {
+{{~#unless nested.options.json}} id: number;{{/unless}}
+{{~#each nested.fields as |nestedField|}} {{nestedField.name}}: {{#if nestedField.isEnum}}{{nestedField.type}}Name{{else}}{{> templates/partials/ts-type field=nestedField}}{{/if}}{{#unless @last}};{{/unless}}{{/each}} }[];
+{{~/with}}
+{{~else}}
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#unless field.validations.required}} | null{{/unless}};
+{{~/if}}
+{{~/each}}
+};
+{{~/each}}
+
+export type IntegrationEvent =
+{{~#each zdl.events as |event|}}
+  | { kind: '{{event.name}}'; key: number; payload: {{event.className}}Payload }
+{{~/each}};
+{{~#each zdl.events as |event|}}
+{{~#if event.options.copy}}{{#with (jsonPath zdl "$.entities." event.options.copy) as |source|}}
+
+export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.className}}): IntegrationEvent {
   return {
     kind: '{{event.name}}',
-    key: id,
-    payload: { id },
+    key: {{source.instanceName}}.id,
+    payload: {
+{{~#each event.fields as |field|}}
+{{~#if field.isEntity}}{{#with (jsonPath zdl "$.entities." field.type) as |nested|}}
+{{~#if nested.options.json}}
+      {{field.name}}: ({{source.instanceName}}.{{field.name}} ?? []).map(({{nested.instanceName}}) => ({
+{{~else}}
+      {{field.name}}: {{source.instanceName}}.{{field.name}}.map(({{nested.instanceName}}) => ({
+        id: {{nested.instanceName}}.id,
+{{~/if}}
+{{~#each nested.fields as |nestedField|}}
+        {{nestedField.name}}: {{#if nestedField.isEnum}}{{uncapFirst nestedField.type}}Name({{nested.instanceName}}.{{nestedField.name}}){{else}}{{nested.instanceName}}.{{nestedField.name}}{{/if}},
+{{~/each}}
+      })),
+{{~/with}}
+{{~else}}
+      {{field.name}}: {{source.instanceName}}.{{field.name}},
+{{~/if}}
+{{~/each}}
+    },
   };
 }
-{{/if}}{{/each}}{{/if}}{{/each~}}
+{{~/with}}
+{{~else}}
+
+export function {{uncapFirst event.name}}(payload: {{event.className}}Payload): IntegrationEvent {
+  return { kind: '{{event.name}}', key: payload.id, payload };
+}
+{{~/if}}
+{{~/each}}
+{{!--
+  Integration event payloads (the AsyncAPI messages) and their factories. Slot: entity (aggregate roots).
+  Events with @copy(Aggregate) are built from the aggregate. Other events take their payload.
+--}}

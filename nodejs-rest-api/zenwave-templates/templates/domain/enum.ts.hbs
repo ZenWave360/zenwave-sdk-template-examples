@@ -1,22 +1,26 @@
-/** Stored as the ZDL ordinal values. */
+/** Stored as the ZDL values:{{#each enum.values as |member|}} {{member.name}}({{member.value}}){{#unless @last}},{{/unless}}{{/each}}. */
 export const {{enum.name}} = {
-{{#each enum.values}}  {{name}}: {{value}},
-{{/each~}}} as const;
+{{~#each enum.values as |member|}}
+  {{member.name}}: {{member.value}},
+{{~/each}}
+} as const;
 
 export type {{enum.name}} = (typeof {{enum.name}})[keyof typeof {{enum.name}}];
 
 export type {{enum.name}}Name = keyof typeof {{enum.name}};
 
 const namesByValue: Record<{{enum.name}}, {{enum.name}}Name> = {
-{{#each enum.values}}  [{{../enum.name}}.{{name}}]: '{{name}}',
-{{/each~}}};
+{{~#each enum.values as |member|}}
+  [{{enum.name}}.{{member.name}}]: '{{member.name}}',
+{{~/each}}
+};
 
 export function is{{enum.name}}(value: unknown): value is {{enum.name}} {
-  return {{#each enum.values}}value === {{../enum.name}}.{{name}}{{#unless @last}} || {{/unless}}{{/each}};
+  return Object.values({{enum.name}}).includes(value as {{enum.name}});
 }
 
 export function {{uncapFirst enum.name}}FromName(name: string): {{enum.name}} | undefined {
-  if ({{#each enum.values}}name === '{{name}}'{{#unless @last}} || {{/unless}}{{/each}}) {
+  if (Object.hasOwn({{enum.name}}, name)) {
     return {{enum.name}}[name as {{enum.name}}Name];
   }
   return undefined;

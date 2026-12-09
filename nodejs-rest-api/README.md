@@ -53,4 +53,12 @@ npm test
 
 ## Layout
 
-`src/customer` holds the domain, application service, Prisma repository, Fastify routes, and Kafka publisher. `src/infrastructure/transactions` is the AsyncLocalStorage transaction wrapper. Contracts live in `specs/`.
+`src/customer` holds the domain, application service, Prisma repository, Fastify routes, and Kafka publisher. `src/infrastructure` is reusable runtime code: the AsyncLocalStorage transaction wrapper, OpenAPI request schemas, and the Avro wire format. Contracts live in `specs/`.
+
+## Templates
+
+`zenwave-templates/` is a ZenWave SDK template set extracted from this code. It generates the same `src/` from `specs/zdl/zenwave-model.zdl`. See `docs/PHASE-B-REPORT.md`.
+
+```bash
+scripts/generate.sh build/generated
+```

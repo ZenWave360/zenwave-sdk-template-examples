@@ -2,7 +2,7 @@ import type { TransactionManager } from './transaction-manager.js';
 
 export function defineService<T extends Record<string, (...args: never[]) => Promise<unknown>>>(
   implementation: T,
-  options: { transactional: readonly (keyof T)[]; transactions: TransactionManager },
+  options: { transactional: readonly (keyof T)[]; transactions: Pick<TransactionManager, 'run'> },
 ): T {
   const transactional = new Set<keyof T>(options.transactional);
   const wrapped = {} as T;

@@ -1,4 +1,4 @@
-/** Stored as the ZDL ordinal values: VISA(1), MASTERCARD(2). */
+/** Stored as the ZDL values: VISA(1), MASTERCARD(2). */
 export const PaymentMethodType = {
   VISA: 1,
   MASTERCARD: 2,
@@ -14,12 +14,12 @@ const namesByValue: Record<PaymentMethodType, PaymentMethodTypeName> = {
 };
 
 export function isPaymentMethodType(value: unknown): value is PaymentMethodType {
-  return value === PaymentMethodType.VISA || value === PaymentMethodType.MASTERCARD;
+  return Object.values(PaymentMethodType).includes(value as PaymentMethodType);
 }
 
 export function paymentMethodTypeFromName(name: string): PaymentMethodType | undefined {
-  if (name === 'VISA' || name === 'MASTERCARD') {
-    return PaymentMethodType[name];
+  if (Object.hasOwn(PaymentMethodType, name)) {
+    return PaymentMethodType[name as PaymentMethodTypeName];
   }
   return undefined;
 }

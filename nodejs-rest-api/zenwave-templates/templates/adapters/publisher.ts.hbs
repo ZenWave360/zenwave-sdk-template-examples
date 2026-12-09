@@ -1,17 +1,18 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
 import { Kafka, logLevel, type Producer } from 'kafkajs';
 import type { Logger } from 'pino';
-import type { IntegrationEvent } from '../../domain/events.js';
-import { EventPublishError } from '../../domain/errors.js';
 import {
   encodeConfluentAvro,
   encodeLongKey,
   eventSubject,
-  loadEventSchemas,
+  loadAvroSchemas,
+  registerSchema,
+  requireSchema,
   type NamedAvroSchema,
-} from './avro.js';
+} from '../../../infrastructure/messaging/avro.js';
+import { EventPublishError } from '../../domain/errors.js';
+import type { IntegrationEvent } from '../../domain/events.js';
 
-export type {{aggregate.className}}EventPublisherOptions = {
+export type {{entity.className}}EventPublisherOptions = {
   brokers: string[];
   clientId: string;
   schemaRegistryUrl: string;
@@ -19,19 +20,32 @@ export type {{aggregate.className}}EventPublisherOptions = {
   logger?: Logger;
 };
 
+/** Writer schemas for the AsyncAPI messages, read from `specs/asyncapi/avro`. */
+export function load{{entity.className}}EventSchemas(
+  dir?: string,
+): Record<IntegrationEvent['kind'], NamedAvroSchema> {
+  const schemas = loadAvroSchemas(dir);
+  return {
+{{~#each zdl.events as |event|}}
+    {{event.name}}: requireSchema(schemas, '{{event.name}}'),
+{{~/each}}
+  };
+}
+
 /**
  * Publishes AsyncAPI events as Confluent Avro records.
- * The message key is the aggregate id, encoded as an 8-byte big-endian long.
- * Schemas share one topic via TopicRecordNameStrategy.
+ * The message key is the {{entity.instanceName}} id, encoded as an 8-byte big-endian long
+ * (the same encoding as Kafka's LongSerializer). Schemas share one topic via
+ * TopicRecordNameStrategy, because each event is a different record.
  */
-export function create{{aggregate.className}}EventPublisher(options: {{aggregate.className}}EventPublisherOptions) {
+export function create{{entity.className}}EventPublisher(options: {{entity.className}}EventPublisherOptions) {
   const kafka = new Kafka({
     clientId: options.clientId,
     brokers: options.brokers,
     logLevel: logLevel.NOTHING,
   });
   const producer: Producer = kafka.producer();
-  const schemas = loadEventSchemas();
+  const schemas = load{{entity.className}}EventSchemas();
   const schemaIds = new Map<IntegrationEvent['kind'], number>();
   let connected = false;
 
@@ -91,12 +105,12 @@ export function create{{aggregate.className}}EventPublisher(options: {{aggregate
   };
 }
 
-export type {{aggregate.className}}EventPublisher = ReturnType<typeof create{{aggregate.className}}EventPublisher>;
+export type {{entity.className}}EventPublisher = ReturnType<typeof create{{entity.className}}EventPublisher>;
 
 function cloudEventHeaders(event: IntegrationEvent, recordedAt: Date): Record<string, Buffer> {
   const headers = {
-    'ce-id': String(event.payload.id),
-    'ce-source': '{{aggregate.className}}',
+    'ce-id': String(event.key),
+    'ce-source': '{{entity.className}}',
     'ce-specversion': '1.0',
     'ce-type': event.kind,
     'ce-time': recordedAt.toISOString(),
@@ -105,24 +119,4 @@ function cloudEventHeaders(event: IntegrationEvent, recordedAt: Date): Record<st
     Object.entries(headers).map(([name, value]) => [name, Buffer.from(value)]),
   );
 }
-
-async function registerSchema(
-  baseUrl: string,
-  subject: string,
-  schema: NamedAvroSchema,
-): Promise<number> {
-  const response = await fetch(
-    new URL(`/subjects/${encodeURIComponent(subject)}/versions`, baseUrl),
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/vnd.schemaregistry.v1+json' },
-      body: JSON.stringify({ schemaType: 'AVRO', schema: JSON.stringify(schema) }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(`schema registry responded ${response.status}: ${await response.text()}`);
-  }
-  const body = (await response.json()) as { id: number };
-  return body.id;
-}
-{{/if}}{{/each~}}
+{{!-- Kafka producer for the events in the ZDL (@asyncapi). Avro writer schemas are read at runtime from the files ZDLToAsyncAPIPlugin generates. Slot: entity (aggregate roots). --}}

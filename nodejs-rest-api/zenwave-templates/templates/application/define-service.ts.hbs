@@ -1,29 +1,40 @@
-{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate~}}
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|~}}
 import { defineService } from '../../infrastructure/transactions/define-service.js';
 import type { TransactionManager } from '../../infrastructure/transactions/transaction-manager.js';
-import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
-import { create{{aggregate.className}}Operations, type {{aggregate.className}}Operations } from './{{aggregate.kebabCase}}-service.js';
 import type { IntegrationEvent } from '../domain/events.js';
+import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
+import { create{{aggregate.className}}Operations, type {{aggregate.className}}Operations } from './{{kebabCase service.name}}.js';
 
+/** Operations that run in one transaction. Single-query reads are left out. */
 const transactional = [
-{{#each zdl.services as |svc|}}{{#each svc.methods as |method|}}{{#unless method.options.get}}  '{{method.name}}',
-{{/unless}}{{/each}}{{/each~}}] as const;
+{{~#each service.methods as |method|}}
+{{~#unless (and method.paramId (isFalsy method.parameter) method.returnType)}}
+  '{{method.name}}',
+{{~/unless}}
+{{~/each}}
+] as const;
 
-export function create{{aggregate.className}}Service(deps: {
+export function create{{service.name}}(deps: {
   {{aggregate.instanceNamePlural}}: {{aggregate.className}}Repository;
   transactions: TransactionManager<IntegrationEvent>;
+{{~#if aggregate.options.auditing}}
   actor?: () => string;
   clock?: () => Date;
+{{~/if}}
 }): {{aggregate.className}}Operations {
   const operations = create{{aggregate.className}}Operations({
     {{aggregate.instanceNamePlural}}: deps.{{aggregate.instanceNamePlural}},
     events: { enqueue: (event) => deps.transactions.enqueue(event) },
+{{~#if aggregate.options.auditing}}
     actor: deps.actor,
     clock: deps.clock,
+{{~/if}}
   });
   return defineService(operations, {
     transactional,
     transactions: deps.transactions,
   });
 }
-{{/if}}{{/each~}}
+{{~/with}}
+{{!-- Wraps the service operations in transactions (defineService). Slot: service. --}}
