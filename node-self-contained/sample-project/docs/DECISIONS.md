@@ -32,3 +32,14 @@ Working notes. Brief: [BRIEF.md](BRIEF.md).
 - `vitest.config.ts` sets oxc JSX (`importSource: preact`): Vite applies `tsconfig.json` only to `src/`, so test `.tsx` files got React's runtime.
 - Tests are not type-checked (as in nodejs-rest-api); doing so reveals pre-existing type errors in the reused suites.
 - `kafka-events.test.ts`: same assertions, HTTP calls changed from JSON to form posts.
+- CSP adds `img-src 'self' data:`: daisyUI uses SVG data URIs (found by the E2E console guard).
+
+## E2E (Playwright)
+
+- `playwright.config.ts` + `tests/e2e/global-setup.ts`: reuses the Testcontainers setup of `npm test`, builds CSS, starts `src/main.ts` with `node --import tsx` on port 18080. Chromium only, one worker, unique data per test (no truncation).
+- Each test fails on browser console errors (CSP violations, failed assets) except the expected 409/422 responses.
+- Edit "Save" answers `HX-Redirect` to the same URL; tests wait for the reload before the next action.
+
+## Open questions
+
+None blocking. Items to review: shape errors before domain errors (Web adapter), `img-src data:` in CSP, `src/navigation.ts` as a generated file imported by runtime `layout.tsx`.
