@@ -1,0 +1,11 @@
+{{#if (eq field.type "String")}}{{#if field.validations.required}}
+{{pad}}@NotBlank{{/if}}{{else if field.validations.required}}
+{{pad}}@NotNull{{/if}}{{#if field.validations.minlength}}
+{{pad}}@Size(min = {{field.validations.minlength.value}}{{#if field.validations.maxlength}}, max = {{field.validations.maxlength.value}}{{/if}}){{else if field.validations.maxlength}}
+{{pad}}@Size(max = {{field.validations.maxlength.value}}){{/if}}{{#if field.validations.pattern}}
+{{pad}}@Pattern(regexp = "{{{field.validations.pattern.value}}}"){{/if}}{{#if field.validations.min}}
+{{pad}}{{#if (eq field.type "BigDecimal")}}@DecimalMin("{{field.validations.min.value}}"){{else}}@Min({{field.validations.min.value}}){{/if}}{{/if}}{{#if field.validations.max}}
+{{pad}}{{#if (eq field.type "BigDecimal")}}@DecimalMax("{{field.validations.max.value}}"){{else}}@Max({{field.validations.max.value}}){{/if}}{{/if}}{{#if (eq field.type "LocalDate")}}
+{{pad}}@DateTimeFormat(iso = DateTimeFormat.ISO.DATE){{else if (eq field.type "LocalDateTime")}}
+{{pad}}@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm"){{else if (eq field.type "Instant")}}
+{{pad}}@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm"){{/if}}

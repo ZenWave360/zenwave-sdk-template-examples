@@ -1,0 +1,34 @@
+{{assignRoot "rowName" collection}}
+
+        <fieldset id="{{collection}}" th:fragment="{{collection}}" th:object="${ {{~form~}} }" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+          <legend class="fieldset-legend">{{> templates/partials/label name=collection}}</legend>
+          <p th:replace="~{fragments/forms :: fieldError('{{collection}}', '{{collection}}')}"></p>
+          <fieldset th:each="{{uncapFirst rowType}}, row : *{ {{~collection~}} }" class="fieldset mb-2 border-b border-base-300 pb-2">
+            <legend class="fieldset-legend" th:text="|{{> templates/partials/label name=rowType}} ${row.count}|">{{> templates/partials/label name=rowType}} 1</legend>
+{{~#each fields as |field|}}{{> templates/partials/control field=field pad="            " row=rowName}}{{/each}}
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              th:hx-post="@{ {{~ui}}/form/{{collection}}(remove=${row.index})}"
+              hx-include="closest form"
+              hx-params="not _method"
+              hx-target="#{{collection}}"
+              hx-swap="outerHTML"
+              th:text="|Remove {{> templates/partials/phrase name=rowType}} ${row.count}|"
+            >
+              Remove {{> templates/partials/phrase name=rowType}}
+            </button>
+          </fieldset>
+          <button{{#if maxItems}}
+            th:if="*{ {{~collection}}.size() < {{maxItems~}} }"{{/if}}
+            type="button"
+            class="btn btn-sm btn-outline"
+            th:hx-post="@{ {{~ui}}/form/{{collection}}(add)}"
+            hx-include="closest form"
+            hx-params="not _method"
+            hx-target="#{{collection}}"
+            hx-swap="outerHTML"
+          >
+            Add {{> templates/partials/phrase name=rowType}}
+          </button>
+        </fieldset>

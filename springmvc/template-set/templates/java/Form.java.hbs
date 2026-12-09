@@ -1,0 +1,82 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assignRoot "useList" true}}{{> templates/partials/collection-scan v=field.validations}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}{{#each embedded.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{else}}{{> templates/partials/java-scan field=field}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assignRoot "useList" true}}{{> templates/partials/collection-scan v=rel.validations}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{/if}}{{/each~}}
+package {{layout.adaptersPackage}}.ui;
+{{#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}
+import {{layout.entitiesPackage}}.{{e.name}};{{/if}}{{/each}}
+{{~#if useList}}
+import jakarta.validation.Valid;{{/if}}
+{{~#if useDecimalMax}}
+import jakarta.validation.constraints.DecimalMax;{{/if}}
+{{~#if useDecimalMin}}
+import jakarta.validation.constraints.DecimalMin;{{/if}}
+{{~#if useMax}}
+import jakarta.validation.constraints.Max;{{/if}}
+{{~#if useMin}}
+import jakarta.validation.constraints.Min;{{/if}}
+{{~#if useNotBlank}}
+import jakarta.validation.constraints.NotBlank;{{/if}}
+{{~#if useNotNull}}
+import jakarta.validation.constraints.NotNull;{{/if}}
+{{~#if usePattern}}
+import jakarta.validation.constraints.Pattern;{{/if}}
+{{~#if useSize}}
+import jakarta.validation.constraints.Size;{{/if}}
+{{~#if useBigDecimal}}
+import java.math.BigDecimal;{{/if}}
+{{~#if useLocalDate}}
+import java.time.LocalDate;{{/if}}
+{{~#if useLocalDateTime}}
+import java.time.LocalDateTime;{{/if}}
+{{~#if useList}}
+import java.util.ArrayList;
+import java.util.List;{{/if}}
+{{~#if useDateTimeFormat}}
+import org.springframework.format.annotation.DateTimeFormat;{{/if}}
+
+/**
+ * Form object for {@code {{aggregate.className~}} }: the fields a user edits, with the ZDL validations. No id,
+ * version, audit fields or back-references, and lists instead of sets so rows bind by index.
+ */
+@lombok.Getter
+@lombok.Setter
+public class {{aggregate.className}}Form {
+{{~#each aggregate.fields as |field|}}
+{{#if field.options.json}}
+    @Valid{{> templates/partials/collection-size v=field.validations pad="    "}}
+    private List<{{field.type}}Form> {{field.name}} = new ArrayList<>();
+{{~else}}{{> templates/partials/java-constraints field=field pad="    "}}
+    private {{> templates/partials/java-type field=field}} {{field.name}};
+{{~/if}}
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+
+    @Valid{{> templates/partials/collection-size v=rel.validations pad="    "}}
+    private List<{{rel.otherEntityName}}Form> {{rel.fieldName}} = new ArrayList<>();
+{{~/if}}{{/each}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+
+    @lombok.Getter
+    @lombok.Setter
+    public static class {{embedded.className}}Form {
+{{~#each embedded.fields as |nested|}}
+{{> templates/partials/java-constraints field=nested pad="        "}}
+        private {{> templates/partials/java-type field=nested}} {{nested.name}};
+{{~/each}}
+    }
+{{~/with}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+
+    @lombok.Getter
+    @lombok.Setter
+    public static class {{owned.className}}Form {
+{{~#each owned.fields as |nested|}}
+{{> templates/partials/java-constraints field=nested pad="        "}}
+        private {{> templates/partials/java-type field=nested}} {{nested.name}};
+{{~/each}}
+    }
+{{~/with}}{{/if}}{{/each}}
+}
+{{~/with}}
+{{!-- Form object of the @ui service's aggregate: editable fields and Bean Validation from the ZDL. Slot: service. --}}

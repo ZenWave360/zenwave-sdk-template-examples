@@ -128,7 +128,7 @@
                 th:aria-describedby="${#fields.hasErrors(field)} ? ${id + '-error'}"
               >
                 <option value="">Choose…</option>
-                <option th:each="type : ${paymentMethodTypes}" th:value="${type}" th:text="${type}">VISA</option>
+                <option th:each="option : ${paymentMethodTypeOptions}" th:value="${option}" th:text="${option}">VISA</option>
               </select>
               <p th:replace="~{fragments/forms :: fieldError(${field}, ${id})}"></p>
             </div>

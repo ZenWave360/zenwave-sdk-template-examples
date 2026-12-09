@@ -34,6 +34,18 @@ Working notes. Brief: [BRIEF.md](BRIEF.md). Differences: [DIFFERENCES.md](DIFFER
 - With UI: `mvn verify` green. Surefire 29 (16 new `CustomerControllerTest`), failsafe 25 (6 new `CustomerUiIntegrationTest`), 1 skipped (source).
 - Manual smoke against `docker compose`: login form -> `/customers`, list renders, CSS and htmx served, `hx-headers` CSRF present, REST `POST /api/customers` with basic auth 201 and the customer shows in the UI.
 
+## Phase B: template set
+
+- Section `backend-springmvc`, `ZdlProjectPlugin` (owner decision: every set uses it). **Changes BRIEF section 14**: no `extends: BackendApplicationProjectTemplates`, so one run generates only the UI layer; the backend comes from the existing Java generator (`zenwave-scripts.zdl`) as before. Phase C is unchanged (fresh source copy + setup steps + generate UI). No options.
+- Packages from the ZDL `layout` (available in `ZdlProjectPlugin`): `{{layout.adaptersPackage}}.ui`, enums from `entitiesPackage`, service from `inboundPackage`, criteria from `inboundDtosPackage`.
+- Generated: `<A>Form.java`. Extension points (`overwrite: false`): `<A>FormMapper`, `<A>Controller`, `<as>/<a>List.html`, `<as>/<a>Form.html`, `layout.html` (slot `allServices`). Runtime (`raw: true`, `scripts/sync-runtime-templates.sh --check`): `app.css`, `error/404.html`, `fragments/forms.html`, `fragments/pagination.html`.
+- Controller handlers by method shape, as in node-ssr-htmx: `@paginated` -> search, aggregate param without id -> create, with id -> update, id + return -> get (expects `Optional`), id without return -> delete.
+- Control table in `partials/control-kind.hbs`: `@widget` wins; enum -> select; `String` -> text, textarea when `maxlength` > 255; `Integer`/`Long` -> number; `BigDecimal`/`Float`/`Double` -> number `step="any"`; `LocalDate` -> date; `LocalDateTime`/`Instant` -> datetime-local; `Boolean` -> checkbox. "> 255" is a regex on the digits (no numeric helper): JS helper candidate, like labels.
+- `Instant` fields bind as `LocalDateTime` (UTC) in the form; the mapper gets two default conversion methods. `LocalDate`/`LocalDateTime` get `@DateTimeFormat` for the HTML formats.
+- Java imports are emitted sorted for base packages before `jakarta` (`com.`, `io.`...). No formatter runs (`ZdlProjectPlugin`); `spotless:apply` fixes other orders.
+- Snapshot cases: `default` (this ZDL, 10 files, all identical to this app except `@Pattern` without `$`, SDK gap 6) and `controls` (every control type, `@json` rows, owned rows with enum/number/boolean, `minlength` on a relationship). The `controls` output is not compiled.
+- Reference app changes made for the templates: enum select model attribute `paymentMethodTypes` -> `paymentMethodTypeOptions` (no plural guessing), row handler javadocs without articles, search grid `md:grid-cols-5` -> `md:grid-flow-col md:auto-cols-fr`, table placeholders `name`/`email`.
+
 ## Open questions
 
 - Search filters nothing until `CustomerServiceImpl.searchCustomers` uses the criteria (source code, below the controller). Implement in the sample as a hand-written extension, or leave as documented limit?

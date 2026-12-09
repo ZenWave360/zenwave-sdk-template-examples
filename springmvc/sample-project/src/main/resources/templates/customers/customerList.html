@@ -21,7 +21,7 @@
         hx-trigger="submit, input changed delay:300ms, search"
         hx-indicator="#search-indicator"
       >
-        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-5">
+        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr">
           <div>
             <label class="label mb-1" for="name">Name</label>
             <input type="search" th:field="*{name}" class="input w-full" />
@@ -57,8 +57,8 @@
             </thead>
             <tbody>
               <tr th:each="customer : ${page.content}">
-                <td><a class="link" th:href="@{/customers/{id}(id=${customer.id})}" th:text="${customer.name}">Jane Doe</a></td>
-                <td th:text="${customer.email}">jane@example.com</td>
+                <td><a class="link" th:href="@{/customers/{id}(id=${customer.id})}" th:text="${customer.name}">name</a></td>
+                <td th:text="${customer.email}">email</td>
               </tr>
             </tbody>
           </table>

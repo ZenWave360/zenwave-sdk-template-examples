@@ -1,0 +1,46 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~assignRoot "form" (concat aggregate.instanceName "Form")}}{{assignRoot "ui" service.options.ui}}{{assignRoot "idVar" (concat aggregate.instanceName "Id")}}
+{{~assignRoot "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+  <head>
+    <title th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{> templates/partials/label name=aggregate.className}}</title>
+  </head>
+  <body>
+    <main id="main">
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold" th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{> templates/partials/label name=aggregate.className}}</h1>
+        <form th:if="${ {{~idVar}} != null}" th:action="@{ {{~ui}}/{id}(id=${ {{~idVar~}} })}" method="post" hx-confirm="Delete this {{entityLabel}}?">
+          <input type="hidden" name="_method" value="delete" />
+          <button type="submit" class="btn btn-error btn-outline">Delete</button>
+        </form>
+      </div>
+
+      <form
+        id="{{form}}"
+        th:object="${ {{~form~}} }"
+        th:action="${ {{~idVar}} == null} ? @{ {{~ui~}} } : @{ {{~ui}}/{id}(id=${ {{~idVar~}} })}"
+        method="post"
+        class="card bg-base-100 p-6 shadow-sm"
+      >
+        <input th:if="${ {{~idVar}} != null}" type="hidden" name="_method" value="put" />
+        <div th:replace="~{fragments/forms :: errorSummary}"></div>
+{{#each aggregate.fields as |field|}}{{#unless field.options.json}}{{> templates/partials/control field=field pad="        "}}{{/unless}}{{/each}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+{{~> templates/partials/fieldset collection=field.name rowType=field.type fields=embedded.fields maxItems=field.validations.maxlength.value}}
+{{~/with}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+{{~> templates/partials/fieldset collection=rel.fieldName rowType=rel.otherEntityName fields=owned.fields maxItems=rel.validations.maxlength.value}}
+{{~/with}}{{/if}}{{/each}}
+
+        <div class="mt-4 flex gap-2">
+          <button type="submit" class="btn btn-primary">Save</button>
+          <a class="btn btn-ghost" th:href="@{ {{~ui~}} }">Cancel</a>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>
+{{~/with}}
+{{!-- Create/edit page of a @ui service: scalar controls, one fieldset fragment per collection. Slot: service. Written once. --}}

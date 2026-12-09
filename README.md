@@ -5,8 +5,8 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | Example | Stack | Status |
 |---|---|---|
 | [nodejs-rest-api](nodejs-rest-api/) | TypeScript, Fastify, Prisma, PostgreSQL, Kafka/Avro | template set + reference app, tests green |
-| [node-ssr-htmx](node-ssr-htmx/) | TypeScript, Fastify, server-rendered TSX (Preact) + htmx, Tailwind/daisyUI, Prisma, Kafka/Avro | reference app (phase A), templates pending |
-| [springmvc](springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | reference app (phase A), templates pending |
+| [node-ssr-htmx](node-ssr-htmx/) | TypeScript, Fastify, server-rendered TSX (Preact) + htmx, Tailwind/daisyUI, Prisma, Kafka/Avro | reference app + template set (phase B), phase C pending |
+| [springmvc](springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | reference app + template set (phase B), phase C pending |
 | [quarkus](quarkus/) | Java, Quarkus | Maven template jars with Java helpers; to be converted to a template set |
 
 Planned: possibly .NET.

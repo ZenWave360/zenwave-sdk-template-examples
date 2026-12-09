@@ -1,0 +1,162 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}
+{{~#if method.options.paginated}}{{assignRoot "searchMethod" method.name}}{{assignRoot "criteriaName" method.parameter}}
+{{~else if (eq method.parameter aggregateName)}}{{#if method.paramId}}{{assignRoot "updateMethod" method.name}}{{else}}{{assignRoot "createMethod" method.name}}{{/if}}
+{{~else if method.paramId}}{{#if method.returnType}}{{assignRoot "getMethod" method.name}}{{else}}{{assignRoot "deleteMethod" method.name}}{{/if}}
+{{~/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assignRoot "hasRows" true}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assignRoot "hasRows" true}}{{/if}}{{/each}}
+{{~assignRoot "a" aggregate.className}}{{assignRoot "form" (concat aggregate.instanceName "Form")}}{{assignRoot "views" aggregate.instanceNamePlural}}{{assignRoot "ui" service.options.ui~}}
+package {{layout.adaptersPackage}}.ui;
+{{#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}
+import {{layout.entitiesPackage}}.{{e.name}};{{/if}}{{/each}}
+import {{layout.inboundPackage}}.{{service.name}};
+{{~#if searchMethod}}
+import {{layout.inboundDtosPackage}}.{{criteriaName}};{{/if}}
+{{~#if (or createMethod updateMethod)}}
+import jakarta.validation.Valid;{{/if}}
+import lombok.RequiredArgsConstructor;
+{{~#if searchMethod}}
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;{{/if}}
+{{~#if (or getMethod updateMethod)}}
+import org.springframework.http.HttpStatus;{{/if}}
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+{{~#if (or createMethod updateMethod)}}
+import org.springframework.validation.BindingResult;{{/if}}
+{{~#if deleteMethod}}
+import org.springframework.web.bind.annotation.DeleteMapping;{{/if}}
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+{{~#if (or getMethod updateMethod deleteMethod)}}
+import org.springframework.web.bind.annotation.PathVariable;{{/if}}
+{{~#if (or createMethod hasRows)}}
+import org.springframework.web.bind.annotation.PostMapping;{{/if}}
+{{~#if updateMethod}}
+import org.springframework.web.bind.annotation.PutMapping;{{/if}}
+{{~#if searchMethod}}
+import org.springframework.web.bind.annotation.RequestHeader;{{/if}}
+import org.springframework.web.bind.annotation.RequestMapping;
+{{~#if hasRows}}
+import org.springframework.web.bind.annotation.RequestParam;{{/if}}
+{{~#if (or getMethod updateMethod)}}
+import org.springframework.web.server.ResponseStatusException;{{/if}}
+{{~#if (or createMethod updateMethod deleteMethod)}}
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;{{/if}}
+
+/** Server-side UI for {@link {{service.name~}} } ({@code @ui("{{ui}}")}). */
+@Controller
+@RequestMapping("{{ui}}")
+@RequiredArgsConstructor
+public class {{a}}Controller {
+
+    private final {{service.name}} {{uncapFirst service.name}};
+
+    private final {{a}}FormMapper {{uncapFirst a}}FormMapper = {{a}}FormMapper.INSTANCE;
+{{~#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}
+
+    /** Options for the {{> templates/partials/phrase name=e.name}} select. Add lookups here. */
+    @ModelAttribute("{{uncapFirst e.name}}Options")
+    public {{e.name}}[] {{uncapFirst e.name}}Options() {
+        return {{e.name}}.values();
+    }
+{{~/if}}{{/each}}
+{{~#if searchMethod}}
+
+    /** {{searchMethod}}: bookmarkable GET; only the results fragment when htmx targets it. */
+    @GetMapping
+    public String {{searchMethod}}(
+            @ModelAttribute("criteria") {{criteriaName}} criteria,
+            @PageableDefault(size = 20) Pageable pageable,
+            @RequestHeader(name = "HX-Target", required = false) String hxTarget,
+            Model model) {
+        model.addAttribute("page", {{uncapFirst service.name}}.{{searchMethod}}(criteria, pageable));
+        return "results".equals(hxTarget) ? "{{views}}/{{uncapFirst a}}List :: results" : "{{views}}/{{uncapFirst a}}List";
+    }
+{{~/if}}
+
+    @GetMapping("/new")
+    public String new{{a}}(Model model) {
+        var form = new {{a}}Form();
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#if field.validations.minlength}}
+        form.get{{capitalize field.name}}().add(new {{a}}Form.{{field.type}}Form());
+{{~/if}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#if rel.validations.minlength}}
+        form.get{{capitalize rel.fieldName}}().add(new {{a}}Form.{{rel.otherEntityName}}Form());
+{{~/if}}{{/if}}{{/each}}
+        model.addAttribute("{{form}}", form);
+        return "{{views}}/{{form}}";
+    }
+{{~#if createMethod}}
+
+    /** {{createMethod}}. */
+    @PostMapping
+    public String {{createMethod}}(
+            @Valid @ModelAttribute("{{form}}") {{a}}Form form,
+            BindingResult result,
+            RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            return "{{views}}/{{form}}";
+        }
+        var {{aggregate.instanceName}} = {{uncapFirst service.name}}.{{createMethod}}({{uncapFirst a}}FormMapper.toInput(form));
+        redirectAttributes.addFlashAttribute("message", "{{> templates/partials/label name=a}} created");
+        return "redirect:{{ui}}/" + {{aggregate.instanceName}}.getId();
+    }
+{{~/if}}
+{{~#if getMethod}}
+
+    /** {{getMethod}}: the edit form is the detail view. */
+    @GetMapping("/{id}")
+    public String {{getMethod}}(@PathVariable Long id, Model model) {
+        var {{aggregate.instanceName}} = {{uncapFirst service.name}}.{{getMethod}}(id).orElseThrow({{a}}Controller::notFound);
+        model.addAttribute("{{aggregate.instanceName}}Id", id);
+        model.addAttribute("{{form}}", {{uncapFirst a}}FormMapper.toForm({{aggregate.instanceName}}));
+        return "{{views}}/{{form}}";
+    }
+{{~/if}}
+{{~#if updateMethod}}
+
+    /** {{updateMethod}}. */
+    @PutMapping("/{id}")
+    public String {{updateMethod}}(
+            @PathVariable Long id,
+            @Valid @ModelAttribute("{{form}}") {{a}}Form form,
+            BindingResult result,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            model.addAttribute("{{aggregate.instanceName}}Id", id);
+            return "{{views}}/{{form}}";
+        }
+        {{uncapFirst service.name}}.{{updateMethod}}(id, {{uncapFirst a}}FormMapper.toInput(form)).orElseThrow({{a}}Controller::notFound);
+        redirectAttributes.addFlashAttribute("message", "{{> templates/partials/label name=a}} saved");
+        return "redirect:{{ui}}/" + id;
+    }
+{{~/if}}
+{{~#if deleteMethod}}
+
+    /** {{deleteMethod}}. */
+    @DeleteMapping("/{id}")
+    public String {{deleteMethod}}(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        {{uncapFirst service.name}}.{{deleteMethod}}(id);
+        redirectAttributes.addFlashAttribute("message", "{{> templates/partials/label name=a}} deleted");
+        return "redirect:{{ui}}";
+    }
+{{~/if}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
+{{~> templates/partials/rows-handler collection=field.name rowType=field.type}}
+{{~/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+{{~> templates/partials/rows-handler collection=rel.fieldName rowType=rel.otherEntityName}}
+{{~/if}}{{/each}}
+{{~#if (or getMethod updateMethod)}}
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+{{~/if}}
+}
+{{~/with}}
+{{!-- Controller of a @ui service: one handler per CRUD/search method, plus row add/remove. Slot: service. Written once. --}}

@@ -1,0 +1,72 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assignRoot "criteriaName" method.parameter}}{{/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~assignRoot "ui" service.options.ui}}{{assignRoot "row" aggregate.instanceName}}
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}{{#unless linkField}}{{assignRoot "linkField" field.name}}{{/unless}}{{/if}}{{/each~}}
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+  <head>
+    <title>{{> templates/partials/label name=aggregate.classNamePlural}}</title>
+  </head>
+  <body>
+    <main id="main">
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">{{> templates/partials/label name=aggregate.classNamePlural}}</h1>
+        <a class="btn btn-primary" th:href="@{ {{~ui}}/new}">New {{> templates/partials/phrase name=aggregate.className}}</a>
+      </div>
+      <form
+        role="search"
+        method="get"
+        th:action="@{ {{~ui~}} }"
+        th:object="${criteria}"
+        th:hx-get="@{ {{~ui~}} }"
+        hx-target="#results"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        hx-trigger="submit, input changed delay:300ms, search"
+        hx-indicator="#search-indicator"
+      >
+        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr">
+{{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}{{#each criteria.fields as |field|}}
+          <div>
+            <label class="label mb-1" for="{{field.name}}">{{> templates/partials/label name=field.name}}</label>
+            <input type="search" th:field="*{ {{~field.name~}} }" class="input w-full" />
+          </div>
+{{~/each}}{{/with}}
+          <div class="flex items-center gap-2">
+            <button type="submit" class="btn">Search</button>
+            <span id="search-indicator" class="htmx-indicator loading loading-spinner" aria-hidden="true"></span>
+          </div>
+        </div>
+        <input type="hidden" name="size" th:value="${page.size}" />
+        <input type="hidden" name="sort" th:if="${param.sort != null}" th:value="${param.sort[0]}" />
+
+        <div id="results" th:fragment="results" aria-live="polite">
+          <table class="table bg-base-100">
+            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} {{> templates/partials/phrase name=aggregate.classNamePlural}} found|">0 {{> templates/partials/phrase name=aggregate.classNamePlural}} found</caption>
+            <thead>
+              <tr>
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+                <th scope="col">{{> templates/partials/label name=field.name}}</th>
+{{~/if}}{{/each}}
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="{{row}} : ${page.content}">
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+{{~#if (eq field.name linkField)}}
+                <td><a class="link" th:href="@{ {{~ui}}/{id}(id=${ {{~row}}.id})}" th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</a></td>
+{{~else}}
+                <td th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</td>
+{{~/if}}{{/if}}{{/each}}
+              </tr>
+            </tbody>
+          </table>
+          <nav th:replace="~{fragments/pagination :: pager(${page})}"></nav>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>
+{{~/with}}
+{{!-- List page of a @ui service with a @paginated method: search form and results fragment. Slot: service. Written once. --}}

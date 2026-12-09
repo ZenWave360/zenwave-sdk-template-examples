@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+  <head>
+    <title>Products</title>
+  </head>
+  <body>
+    <main id="main">
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">Products</h1>
+        <a class="btn btn-primary" th:href="@{/products/new}">New product</a>
+      </div>
+      <form
+        role="search"
+        method="get"
+        th:action="@{/products}"
+        th:object="${criteria}"
+        th:hx-get="@{/products}"
+        hx-target="#results"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        hx-trigger="submit, input changed delay:300ms, search"
+        hx-indicator="#search-indicator"
+      >
+        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr">
+          <div>
+            <label class="label mb-1" for="name">Name</label>
+            <input type="search" th:field="*{name}" class="input w-full" />
+          </div>
+          <div>
+            <label class="label mb-1" for="sku">Sku</label>
+            <input type="search" th:field="*{sku}" class="input w-full" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="submit" class="btn">Search</button>
+            <span id="search-indicator" class="htmx-indicator loading loading-spinner" aria-hidden="true"></span>
+          </div>
+        </div>
+        <input type="hidden" name="size" th:value="${page.size}" />
+        <input type="hidden" name="sort" th:if="${param.sort != null}" th:value="${param.sort[0]}" />
+
+        <div id="results" th:fragment="results" aria-live="polite">
+          <table class="table bg-base-100">
+            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} products found|">0 products found</caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Description</th>
+                <th scope="col">Notes</th>
+                <th scope="col">Sku</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="product : ${page.content}">
+                <td><a class="link" th:href="@{/products/{id}(id=${product.id})}" th:text="${product.name}">name</a></td>
+                <td th:text="${product.description}">description</td>
+                <td th:text="${product.notes}">notes</td>
+                <td th:text="${product.sku}">sku</td>
+              </tr>
+            </tbody>
+          </table>
+          <nav th:replace="~{fragments/pagination :: pager(${page})}"></nav>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

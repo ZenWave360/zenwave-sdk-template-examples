@@ -1,0 +1,6 @@
+{{#if field.validations.required}}
+{{pad}}required{{/if}}{{#if field.validations.maxlength}}
+{{pad}}maxlength="{{field.validations.maxlength.value}}"{{/if}}{{#if field.validations.minlength}}
+{{pad}}minlength="{{field.validations.minlength.value}}"{{/if}}{{#if field.validations.min}}
+{{pad}}min="{{field.validations.min.value}}"{{/if}}{{#if field.validations.max}}
+{{pad}}max="{{field.validations.max.value}}"{{/if}}

@@ -1,8 +1,44 @@
 name: backend-springmvc
-description: TODO one line describing the generated stack.
+description: >-
+  Spring MVC + Thymeleaf + htmx UI layer (Tailwind/daisyUI) for `@ui` services, on top of a
+  ZenWave Spring Boot backend generated separately.
 requires:
   zenwave-sdk: '>=2.11'
 generators:
   backend-springmvc:
-    # no `extends`: nothing is inherited from the Java backend templates
-    templates: []
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    templates:
+      - slot: service
+        template: templates/java/Form.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Form.java'
+        when: '{{service.options.ui}}'
+      - slot: service
+        template: templates/java/FormMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}FormMapper.java'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/java/Controller.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Controller.java'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/views/form.html.hbs
+        target: 'src/main/resources/templates/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}Form.html'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/views/list.html.hbs
+        target: 'src/main/resources/templates/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.html'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: allServices
+        template: templates/views/layout.html.hbs
+        target: src/main/resources/templates/layout.html
+        overwrite: false
+
+      # --- runtime: no entity names, copied verbatim (raw; source: sample-project, scripts/sync-runtime-templates.sh)
+      - { slot: single, template: templates/runtime/src/main/frontend/app.css, target: src/main/frontend/app.css, raw: true }
+      - { slot: single, template: templates/runtime/src/main/resources/templates/error/404.html, target: src/main/resources/templates/error/404.html, raw: true }
+      - { slot: single, template: templates/runtime/src/main/resources/templates/fragments/forms.html, target: src/main/resources/templates/fragments/forms.html, raw: true }
+      - { slot: single, template: templates/runtime/src/main/resources/templates/fragments/pagination.html, target: src/main/resources/templates/fragments/pagination.html, raw: true }

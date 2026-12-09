@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+  <head>
+    <title th:text="${customerId == null} ? 'New customer' : 'Edit customer'">Customer</title>
+  </head>
+  <body>
+    <main id="main">
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold" th:text="${customerId == null} ? 'New customer' : 'Edit customer'">Customer</h1>
+        <form th:if="${customerId != null}" th:action="@{/customers/{id}(id=${customerId})}" method="post" hx-confirm="Delete this customer?">
+          <input type="hidden" name="_method" value="delete" />
+          <button type="submit" class="btn btn-error btn-outline">Delete</button>
+        </form>
+      </div>
+
+      <form
+        id="customerForm"
+        th:object="${customerForm}"
+        th:action="${customerId == null} ? @{/customers} : @{/customers/{id}(id=${customerId})}"
+        method="post"
+        class="card bg-base-100 p-6 shadow-sm"
+      >
+        <input th:if="${customerId != null}" type="hidden" name="_method" value="put" />
+        <div th:replace="~{fragments/forms :: errorSummary}"></div>
+
+        <div class="mb-3">
+          <label class="label mb-1" for="name">Name</label>
+          <input
+            type="text"
+            th:field="*{name}"
+            class="input w-full"
+            th:errorclass="input-error"
+            required
+            maxlength="254"
+            th:aria-invalid="${#fields.hasErrors('name')} ? 'true'"
+            th:aria-describedby="${#fields.hasErrors('name')} ? 'name-error'"
+          />
+          <p th:replace="~{fragments/forms :: fieldError('name', 'name')}"></p>
+        </div>
+        <div class="mb-3">
+          <label class="label mb-1" for="email">Email</label>
+          <input
+            type="text"
+            th:field="*{email}"
+            class="input w-full"
+            th:errorclass="input-error"
+            required
+            maxlength="254"
+            th:aria-invalid="${#fields.hasErrors('email')} ? 'true'"
+            th:aria-describedby="${#fields.hasErrors('email')} ? 'email-error'"
+          />
+          <p th:replace="~{fragments/forms :: fieldError('email', 'email')}"></p>
+        </div>
+
+        <fieldset id="addresses" th:fragment="addresses" th:object="${customerForm}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+          <legend class="fieldset-legend">Addresses</legend>
+          <p th:replace="~{fragments/forms :: fieldError('addresses', 'addresses')}"></p>
+          <fieldset th:each="address, row : *{addresses}" class="fieldset mb-2 border-b border-base-300 pb-2">
+            <legend class="fieldset-legend" th:text="|Address ${row.count}|">Address 1</legend>
+            <div class="mb-3" th:with="field=|addresses[${row.index}].street|, id=|addresses${row.index}.street|">
+              <label class="label mb-1" th:for="${id}">Street</label>
+              <input
+                type="text"
+                th:field="*{addresses[__${row.index}__].street}"
+                class="input w-full"
+                th:errorclass="input-error"
+                required
+                maxlength="254"
+                th:aria-invalid="${#fields.hasErrors(field)} ? 'true'"
+                th:aria-describedby="${#fields.hasErrors(field)} ? ${id + '-error'}"
+              />
+              <p th:replace="~{fragments/forms :: fieldError(${field}, ${id})}"></p>
+            </div>
+            <div class="mb-3" th:with="field=|addresses[${row.index}].city|, id=|addresses${row.index}.city|">
+              <label class="label mb-1" th:for="${id}">City</label>
+              <input
+                type="text"
+                th:field="*{addresses[__${row.index}__].city}"
+                class="input w-full"
+                th:errorclass="input-error"
+                required
+                maxlength="254"
+                th:aria-invalid="${#fields.hasErrors(field)} ? 'true'"
+                th:aria-describedby="${#fields.hasErrors(field)} ? ${id + '-error'}"
+              />
+              <p th:replace="~{fragments/forms :: fieldError(${field}, ${id})}"></p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              th:hx-post="@{/customers/form/addresses(remove=${row.index})}"
+              hx-include="closest form"
+              hx-params="not _method"
+              hx-target="#addresses"
+              hx-swap="outerHTML"
+              th:text="|Remove address ${row.count}|"
+            >
+              Remove address
+            </button>
+          </fieldset>
+          <button
+            th:if="*{addresses.size() < 5}"
+            type="button"
+            class="btn btn-sm btn-outline"
+            th:hx-post="@{/customers/form/addresses(add)}"
+            hx-include="closest form"
+            hx-params="not _method"
+            hx-target="#addresses"
+            hx-swap="outerHTML"
+          >
+            Add address
+          </button>
+        </fieldset>
+
+        <fieldset id="paymentMethods" th:fragment="paymentMethods" th:object="${customerForm}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+          <legend class="fieldset-legend">Payment methods</legend>
+          <p th:replace="~{fragments/forms :: fieldError('paymentMethods', 'paymentMethods')}"></p>
+          <fieldset th:each="paymentMethod, row : *{paymentMethods}" class="fieldset mb-2 border-b border-base-300 pb-2">
+            <legend class="fieldset-legend" th:text="|Payment method ${row.count}|">Payment method 1</legend>
+            <div class="mb-3" th:with="field=|paymentMethods[${row.index}].type|, id=|paymentMethods${row.index}.type|">
+              <label class="label mb-1" th:for="${id}">Type</label>
+              <select
+                th:field="*{paymentMethods[__${row.index}__].type}"
+                class="select w-full"
+                th:errorclass="select-error"
+                required
+                th:aria-invalid="${#fields.hasErrors(field)} ? 'true'"
+                th:aria-describedby="${#fields.hasErrors(field)} ? ${id + '-error'}"
+              >
+                <option value="">Choose…</option>
+                <option th:each="option : ${paymentMethodTypeOptions}" th:value="${option}" th:text="${option}">VISA</option>
+              </select>
+              <p th:replace="~{fragments/forms :: fieldError(${field}, ${id})}"></p>
+            </div>
+            <div class="mb-3" th:with="field=|paymentMethods[${row.index}].cardNumber|, id=|paymentMethods${row.index}.cardNumber|">
+              <label class="label mb-1" th:for="${id}">Card number</label>
+              <input
+                type="text"
+                th:field="*{paymentMethods[__${row.index}__].cardNumber}"
+                class="input w-full"
+                th:errorclass="input-error"
+                required
+                th:aria-invalid="${#fields.hasErrors(field)} ? 'true'"
+                th:aria-describedby="${#fields.hasErrors(field)} ? ${id + '-error'}"
+              />
+              <p th:replace="~{fragments/forms :: fieldError(${field}, ${id})}"></p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              th:hx-post="@{/customers/form/paymentMethods(remove=${row.index})}"
+              hx-include="closest form"
+              hx-params="not _method"
+              hx-target="#paymentMethods"
+              hx-swap="outerHTML"
+              th:text="|Remove payment method ${row.count}|"
+            >
+              Remove payment method
+            </button>
+          </fieldset>
+          <button
+            th:if="*{paymentMethods.size() < 3}"
+            type="button"
+            class="btn btn-sm btn-outline"
+            th:hx-post="@{/customers/form/paymentMethods(add)}"
+            hx-include="closest form"
+            hx-params="not _method"
+            hx-target="#paymentMethods"
+            hx-swap="outerHTML"
+          >
+            Add payment method
+          </button>
+        </fieldset>
+
+        <div class="mt-4 flex gap-2">
+          <button type="submit" class="btn btn-primary">Save</button>
+          <a class="btn btn-ghost" th:href="@{/customers}">Cancel</a>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

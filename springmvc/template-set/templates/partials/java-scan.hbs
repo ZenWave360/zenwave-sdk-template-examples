@@ -1,0 +1,9 @@
+{{#if (eq field.type "String")}}{{#if field.validations.required}}{{assignRoot "useNotBlank" true}}{{/if}}{{else if field.validations.required}}{{assignRoot "useNotNull" true}}{{/if}}
+{{~#if field.validations.minlength}}{{assignRoot "useSize" true}}{{/if}}{{#if field.validations.maxlength}}{{assignRoot "useSize" true}}{{/if}}
+{{~#if field.validations.pattern}}{{assignRoot "usePattern" true}}{{/if}}
+{{~#if field.validations.min}}{{#if (eq field.type "BigDecimal")}}{{assignRoot "useDecimalMin" true}}{{else}}{{assignRoot "useMin" true}}{{/if}}{{/if}}
+{{~#if field.validations.max}}{{#if (eq field.type "BigDecimal")}}{{assignRoot "useDecimalMax" true}}{{else}}{{assignRoot "useMax" true}}{{/if}}{{/if}}
+{{~#if (eq field.type "BigDecimal")}}{{assignRoot "useBigDecimal" true}}{{/if}}
+{{~#if (eq field.type "LocalDate")}}{{assignRoot "useLocalDate" true}}{{assignRoot "useDateTimeFormat" true}}{{/if}}
+{{~#if (eq field.type "LocalDateTime")}}{{assignRoot "useLocalDateTime" true}}{{assignRoot "useDateTimeFormat" true}}{{/if}}
+{{~#if (eq field.type "Instant")}}{{assignRoot "useLocalDateTime" true}}{{assignRoot "useDateTimeFormat" true}}{{assignRoot "useInstant" true}}{{/if}}

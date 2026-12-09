@@ -34,8 +34,8 @@ public class CustomerController {
     private final CustomerFormMapper customerFormMapper = CustomerFormMapper.INSTANCE;
 
     /** Options for the payment method type select. Add lookups here. */
-    @ModelAttribute("paymentMethodTypes")
-    public PaymentMethodType[] paymentMethodTypes() {
+    @ModelAttribute("paymentMethodTypeOptions")
+    public PaymentMethodType[] paymentMethodTypeOptions() {
         return PaymentMethodType.values();
     }
 
@@ -106,7 +106,7 @@ public class CustomerController {
         return "redirect:/customers";
     }
 
-    /** Adds or removes an address row of the posted form. Not validated, calls no service. */
+    /** Adds or removes a row of addresses in the posted form. Not validated, calls no service. */
     @PostMapping("/form/addresses")
     public String addresses(
             @ModelAttribute("customerForm") CustomerForm form,
@@ -121,7 +121,7 @@ public class CustomerController {
         return "customers/customerForm :: addresses";
     }
 
-    /** Adds or removes a payment method row of the posted form. Not validated, calls no service. */
+    /** Adds or removes a row of payment methods in the posted form. Not validated, calls no service. */
     @PostMapping("/form/paymentMethods")
     public String paymentMethods(
             @ModelAttribute("customerForm") CustomerForm form,
