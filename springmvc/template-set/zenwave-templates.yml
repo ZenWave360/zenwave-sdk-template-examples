@@ -1,0 +1,8 @@
+name: backend-springmvc
+description: TODO one line describing the generated stack.
+requires:
+  zenwave-sdk: '>=2.11'
+generators:
+  backend-springmvc:
+    # no `extends`: nothing is inherited from the Java backend templates
+    templates: []
