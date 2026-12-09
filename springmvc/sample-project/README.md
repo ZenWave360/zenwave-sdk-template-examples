@@ -1,3 +1,19 @@
+# springmvc sample: server-side UI on the ZenWave Spring backend
+
+Reference app for `springmvc`: the `transactional-outbox-modulith-jpa` playground project plus a Spring MVC + Thymeleaf + htmx UI (Tailwind CSS + daisyUI) for `@ui("/customers")`. The REST API stays under `/api`. Notes: `docs/BRIEF.md`, `docs/DECISIONS.md`, `docs/DIFFERENCES.md` (incl. the setup steps added by hand).
+
+```bash
+docker compose up -d
+mvn spring-boot:run          # builds the CSS too (frontend-maven-plugin)
+# http://localhost:8080/customers  (user / password)
+mvn verify                   # all tests, Testcontainers via the compose file
+npm run watch:css            # optional, while editing templates
+```
+
+The original README of the source project follows.
+
+---
+
 # Transactional OutBox With AsyncAPI, SpringModulith and ZenWaveSDK
 
 Implementing a Transactional OutBox With AsyncAPI, SpringModulith and ZenWaveSDK.

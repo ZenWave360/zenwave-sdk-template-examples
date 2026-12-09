@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-@ControllerAdvice
+/** REST error translation; scoped to the REST adapter so the UI uses Boot error pages. */
+@ControllerAdvice(basePackages = "io.zenwave360.example.adapters.web")
 public class WebExceptionsTranslator extends ResponseEntityExceptionHandler {
 
     @Override

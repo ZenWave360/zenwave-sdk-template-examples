@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+  <head>
+    <title>Customers</title>
+  </head>
+  <body>
+    <main id="main">
+      <div class="mb-4 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">Customers</h1>
+        <a class="btn btn-primary" th:href="@{/customers/new}">New customer</a>
+      </div>
+      <form
+        role="search"
+        method="get"
+        th:action="@{/customers}"
+        th:object="${criteria}"
+        th:hx-get="@{/customers}"
+        hx-target="#results"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        hx-trigger="submit, input changed delay:300ms, search"
+        hx-indicator="#search-indicator"
+      >
+        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-5">
+          <div>
+            <label class="label mb-1" for="name">Name</label>
+            <input type="search" th:field="*{name}" class="input w-full" />
+          </div>
+          <div>
+            <label class="label mb-1" for="email">Email</label>
+            <input type="search" th:field="*{email}" class="input w-full" />
+          </div>
+          <div>
+            <label class="label mb-1" for="city">City</label>
+            <input type="search" th:field="*{city}" class="input w-full" />
+          </div>
+          <div>
+            <label class="label mb-1" for="state">State</label>
+            <input type="search" th:field="*{state}" class="input w-full" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="submit" class="btn">Search</button>
+            <span id="search-indicator" class="htmx-indicator loading loading-spinner" aria-hidden="true"></span>
+          </div>
+        </div>
+        <input type="hidden" name="size" th:value="${page.size}" />
+        <input type="hidden" name="sort" th:if="${param.sort != null}" th:value="${param.sort[0]}" />
+
+        <div id="results" th:fragment="results" aria-live="polite">
+          <table class="table bg-base-100">
+            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} customers found|">0 customers found</caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="customer : ${page.content}">
+                <td><a class="link" th:href="@{/customers/{id}(id=${customer.id})}" th:text="${customer.name}">Jane Doe</a></td>
+                <td th:text="${customer.email}">jane@example.com</td>
+              </tr>
+            </tbody>
+          </table>
+          <nav th:replace="~{fragments/pagination :: pager(${page})}"></nav>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

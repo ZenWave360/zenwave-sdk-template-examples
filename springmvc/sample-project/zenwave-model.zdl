@@ -53,6 +53,7 @@ input CustomerSearchCriteria {
 }
 
 @rest("/customers")
+@ui("/customers")
 service CustomerService for (Customer) {
     @post
     createCustomer(Customer) Customer withEvents CustomerEvent

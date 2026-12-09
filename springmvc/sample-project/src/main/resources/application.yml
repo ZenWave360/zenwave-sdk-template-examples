@@ -12,6 +12,7 @@ management:
   endpoints.web.exposure.include: "*"
 
 spring:
+  mvc.hiddenmethod.filter.enabled: true
   modulith.events.externalization.enabled: true
   modulith.events.jdbc.schema-initialization.enabled: true
   modulith.events.republish-outstanding-events-on-restart: true

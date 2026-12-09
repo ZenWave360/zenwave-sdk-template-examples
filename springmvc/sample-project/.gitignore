@@ -28,3 +28,6 @@ build/
 !**/src/test/**/build/
 
 .vscode/
+
+# UI build
+node_modules/
