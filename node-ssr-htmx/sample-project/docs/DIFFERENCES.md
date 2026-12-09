@@ -1,4 +1,4 @@
-# Differences: node-self-contained vs source example
+# Differences: node-ssr-htmx vs source example
 
 Source: `zenwave-playground/examples/transactional-outbox-modulith-jpa` (Customer), via `nodejs-rest-api`.
 

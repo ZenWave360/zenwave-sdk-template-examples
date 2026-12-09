@@ -51,7 +51,7 @@ Consequences:
 | Web | Spring MVC (`spring-boot-starter-webmvc`), `HiddenHttpMethodFilter` on (`spring.mvc.hiddenmethod.filter.enabled=true`) |
 | Views | Thymeleaf 3.1 (`spring-boot-starter-thymeleaf`), no Layout Dialect: plain parameterized fragments |
 | htmx | 2.x as webjar (`org.webjars.npm:htmx.org` + `webjars-locator-lite`, versionless `/webjars/htmx.org/dist/htmx.min.js`). Version in the pom, no vendored file, no CDN. |
-| CSS | **Tailwind CSS 4 + daisyUI 5** (owner decision, same as node-self-contained). Input `src/main/frontend/app.css` (`@import "tailwindcss"; @plugin "daisyui"; @source` templates), output `static/css/app.css` at build. Build tool: open question 5 |
+| CSS | **Tailwind CSS 4 + daisyUI 5** (owner decision, same as node-ssr-htmx). Input `src/main/frontend/app.css` (`@import "tailwindcss"; @plugin "daisyui"; @source` templates), output `static/css/app.css` at build. Build tool: open question 5 |
 | Validation | `spring-boot-starter-validation`; Bean Validation on form objects, `@Valid` + `BindingResult` |
 | Mapping | MapStruct (already used by the backend), Lombok (`useLombok`) |
 | Persistence | Reused: JPA/Hibernate, PostgreSQL, as in the source |
@@ -222,7 +222,7 @@ Owner answer (2026-12-09): **yes to all recommendations** (incl. 5: `frontend-ma
 | 2 | Views all `overwrite: false`, or split into a generated `*Fields` fragment (overwritten) + owned page? | **All once for v1**, as the plugin brief says. The split keeps fields in sync with the ZDL but is lost as soon as the developer edits a control, which is the common case (lookups). |
 | 3 | Read-only detail view, or form doubles as detail? | **Form as detail** (plugin brief). One template less. Add a detail view only if the owner wants view/edit separation as the convention. |
 | 4 | Exercise the full control-type table with a second snapshot case (extra field types) not backed by the sample? | **Yes, snapshot only** (`tests/controls/`, small ZDL with LocalDate, Boolean, Integer, BigDecimal, TextBlob). The table is central to the plugin brief; one partial, small risk. Deviates from "do not generalize beyond the sample", so it needs the owner's approval. |
-| 5 | Style library decided: Tailwind + daisyUI. **How to build the CSS in Maven?** | **`frontend-maven-plugin`** installing Node and running `npm run build:css` (`tailwindcss` + `daisyui` in a small `package.json`), same input file as node-self-contained. Alternative: Tailwind standalone CLI + daisyUI standalone `.mjs` files, no Node, but a binary download per OS. |
+| 5 | Style library decided: Tailwind + daisyUI. **How to build the CSS in Maven?** | **`frontend-maven-plugin`** installing Node and running `npm run build:css` (`tailwindcss` + `daisyui` in a small `package.json`), same input file as node-ssr-htmx. Alternative: Tailwind standalone CLI + daisyUI standalone `.mjs` files, no Node, but a binary download per OS. |
 | 6 | Use htmx-spring-boot (`@HxRequest`, `HtmxResponse`)? | **No.** One `@RequestHeader` per handler is readable without a library and keeps the generated code plain Spring. |
 | 7 | Validation errors: 200 full re-render, or 422 + form fragment? | **200 full re-render under `hx-boost`.** Conventional Spring MVC, one return path, works without JS. |
 | 8 | Real-browser tests (Playwright) for htmx behaviour? | **Not in v1.** MockMvc covers handlers and fragments; add Playwright only if htmx regressions appear. |

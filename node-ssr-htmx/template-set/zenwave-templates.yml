@@ -1,8 +1,8 @@
-name: backend-node-self-contained
+name: backend-node-ssr-htmx
 description: TODO one line describing the generated stack.
 requires:
   zenwave-sdk: '>=2.11'
 generators:
-  backend-node-self-contained:
+  backend-node-ssr-htmx:
     # no `extends`: nothing is inherited from the Java backend templates
     templates: []

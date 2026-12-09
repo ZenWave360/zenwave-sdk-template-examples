@@ -14,7 +14,7 @@ Working notes. Brief: [BRIEF.md](BRIEF.md). Differences: [DIFFERENCES.md](DIFFER
 - Search form wraps the results (`hx-swap="outerHTML"` on `#results`), so pager submit buttons carry the criteria. `hx-trigger` adds `submit` to the brief's `input changed delay:300ms, search`, so paging under htmx returns the fragment (`HX-Target: results`).
 - No sortable headers (not in the brief); `sort` from the URL is kept by a hidden input while paging.
 - Row buttons: `hx-params="not _method"`, otherwise the edit form's `_method=put` turns the row POST into a PUT (405).
-- htmx config: `includeIndicatorStyles`, `allowEval`, `allowScriptTags` off (no CSP header in this sample, but same htmx settings as node-self-contained).
+- htmx config: `includeIndicatorStyles`, `allowEval`, `allowScriptTags` off (no CSP header in this sample, but same htmx settings as node-ssr-htmx).
 - Login: Spring Security default page (unstyled). Login success -> `/customers` (there is no `/` handler).
 
 ## Limits found

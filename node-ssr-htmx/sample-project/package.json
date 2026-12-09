@@ -1,5 +1,5 @@
 {
-  "name": "zenwave-node-self-contained",
+  "name": "zenwave-node-ssr-htmx",
   "version": "0.1.0",
   "private": true,
   "type": "module",

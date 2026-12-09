@@ -1,4 +1,4 @@
-# Decisions: node-self-contained
+# Decisions: node-ssr-htmx
 
 Working notes. Brief: [BRIEF.md](BRIEF.md).
 

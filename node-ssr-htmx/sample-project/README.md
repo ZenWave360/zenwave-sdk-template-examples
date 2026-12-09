@@ -1,6 +1,6 @@
-# ZenWave customer sample: self-contained Node.js UI
+# ZenWave customer sample: server-rendered Node.js UI with htmx
 
-Phase A reference app for `node-self-contained`. The ZDL in `specs/zdl/` (Customer, `@ui("/customers")`) drives a Fastify service that renders its own HTML (Preact SSR + htmx, Tailwind CSS + daisyUI) and exposes no REST API. Domain, application and persistence are the ones of `../../nodejs-rest-api`. Events go to Kafka after commit (no outbox; see `docs/DIFFERENCES.md`).
+Phase A reference app for `node-ssr-htmx`. The ZDL in `specs/zdl/` (Customer, `@ui("/customers")`) drives a Fastify service that renders its own HTML (Preact SSR + htmx, Tailwind CSS + daisyUI) and exposes no REST API. Domain, application and persistence are the ones of `../../nodejs-rest-api`. Events go to Kafka after commit (no outbox; see `docs/DIFFERENCES.md`).
 
 ## Prerequisites
 

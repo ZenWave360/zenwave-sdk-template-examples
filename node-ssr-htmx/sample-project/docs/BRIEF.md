@@ -1,4 +1,4 @@
-# Brief: node-self-contained
+# Brief: node-ssr-htmx
 
 Working notes, not documentation. See ../../../NEW-EXAMPLE.md for the process.
 
@@ -224,7 +224,7 @@ Build (incl. CSS), lint (ESLint + Prettier, `.tsx` included), `npm test` and `np
 | Phase | Output | Done when |
 |---|---|---|
 | A. Reference app | `sample-project/` by hand, starting from a copy of `nodejs-rest-api` core; `DECISIONS.md`, `DIFFERENCES.md` | Build, lint, all tests green; owner reviewed open questions |
-| B. Template set | Section `backend-node-self-contained`, no `extends`; slots as in nodejs-rest-api (`service` with `when: service.options.ui` for routes/views/form mapping); snapshot tests | `TemplateSetCheck test=true` green; gaps recorded in the SDK |
+| B. Template set | Section `backend-node-ssr-htmx`, no `extends`; slots as in nodejs-rest-api (`service` with `when: service.options.ui` for routes/views/form mapping); snapshot tests | `TemplateSetCheck test=true` green; gaps recorded in the SDK |
 | C. Generator verification | Generate into empty folder from the ZDL, copy AsyncAPI + behavioural tests | Full suite green, two generations byte-identical, extension points kept and generated files restored on regeneration |
 
 Options: `packageName` (required), nothing else unless the sample demonstrates it.

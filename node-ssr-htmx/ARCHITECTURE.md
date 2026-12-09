@@ -1,4 +1,4 @@
-# node-self-contained: architecture
+# node-ssr-htmx: architecture
 
 ## Stack
 ## Layout
