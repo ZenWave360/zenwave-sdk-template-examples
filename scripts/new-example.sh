@@ -22,7 +22,7 @@ generators:
 YAML
 
 cat > "$name/template-set/tests/default/options.yml" <<YAML
-plugin: backend-application-default
+plugin: $section
 YAML
 touch "$name/template-set/tests/default/model.zdl"
 
