@@ -19,6 +19,7 @@ Read:
 1. `../README.md` and `../nodejs-rest-api/ARCHITECTURE.md`: the finished example to imitate (structure, split between generated/runtime/extension code).
 2. The SDK template-set references: `zenwave-sdk/zenwave-sdk-cli/ZDL-PROJECT.md` (`ZdlProjectPlugin`, the plugin every set here uses) and `zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS.md` (manifest, slots, model keys, helpers, raw entries, sources).
 3. Known SDK gaps and their workarounds: `zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`.
+   For a stack with a UI, also `../UI-CONVENTIONS.md` (ids, i18n, file ownership, generated UI tests).
 4. The SDK's own templates for the closest generator (e.g. `BackendApplicationDefaultGenerator` resources) to learn how templates navigate the ZDL model (`entity`, `service`, method annotations, events, relationships, validations). Do not copy their structure.
 5. [Customizing Generated Code](https://www.zenwave360.io/docs/zenwave-sdk/customizing-code/) for the other customization options (`.zenwave/templates` overrides, custom Maven artifacts, full substitution as in the Kotlin customization).
 

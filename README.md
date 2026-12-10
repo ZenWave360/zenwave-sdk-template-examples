@@ -37,3 +37,5 @@ scripts/new-example.sh <name>      # skeleton: template-set/, sample-project/doc
 ```
 
 Then give a coding agent [NEW-EXAMPLE.md](NEW-EXAMPLE.md) with the example name and target stack. It walks through building the reference app, extracting the templates and verifying the generator.
+
+For a stack with a UI, also read [UI-CONVENTIONS.md](UI-CONVENTIONS.md): what a UI can derive from the ZDL, model-derived ids, i18n keys, which UI files are regenerated and which are owned by the project, generated UI tests and the design handoff.
