@@ -1,8 +1,0 @@
-import type { FieldIssue } from './errors.js';
-import type { {{entity.className}}Write } from './{{entity.kebabCase}}.js';
-
-/**
- * Extension point: invariants that the ZDL validations cannot express.
- * Add an issue to reject the command. Generated once; regeneration keeps your changes.
- */
-export function enforce{{entity.className}}Invariants(_input: {{entity.className}}Write, _issues: FieldIssue[]): void {}

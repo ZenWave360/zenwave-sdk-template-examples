@@ -11,9 +11,9 @@ type {{aggregate.className}}ListProps = { search: {{aggregate.className}}SearchF
 
 export function {{aggregate.className}}ListPage(props: {{aggregate.className}}ListProps) {
   return (
-    <Layout title="{{> templates/partials/label name=aggregate.classNamePlural}}">
+    <Layout title="{{humanize aggregate.classNamePlural}}">
       <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-2xl font-bold">{{> templates/partials/label name=aggregate.classNamePlural}}</h1>
+        <h1 class="text-2xl font-bold">{{humanize aggregate.classNamePlural}}</h1>
         <a class="btn btn-primary" href="{{service.options.ui}}/new">
           New {{lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2")}}
         </a>
@@ -38,10 +38,10 @@ function SearchForm(props: { search: {{aggregate.className}}SearchForm }) {
       hx-push-url="true"
       hx-trigger="submit, input changed delay:300ms"
       hx-indicator="#{{aggregate.kebabCase}}-search-indicator"
-      class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr"
+      class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-{{add (size (jsonPath zdl "$.inputs." criteriaName ".fields[*]")) 1}}"
     >
 {{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}{{#each criteria.fields as |field|}}
-      <SearchInput name="{{field.name}}" label="{{> templates/partials/label name=field.name}}" value={search.{{field.name~}} } />
+      <SearchInput name="{{field.name}}" label="{{humanize field.name}}" value={search.{{field.name~}} } />
 {{~/each}}{{/with}}
       <input type="hidden" name="sort" value={search.sort} />
       <input type="hidden" name="limit" value={search.limit} />
@@ -85,7 +85,7 @@ export function {{aggregate.className}}Results(props: {{aggregate.className}}Lis
           <tr>
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
             <SortableHeader
-              label="{{> templates/partials/label name=field.name}}"
+              label="{{humanize field.name}}"
               field="{{field.name}}"
               sort={sort}
               href={sortHref}

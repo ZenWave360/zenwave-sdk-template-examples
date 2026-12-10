@@ -5,12 +5,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
   <head>
-    <title th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{> templates/partials/label name=aggregate.className}}</title>
+    <title th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{humanize aggregate.className}}</title>
   </head>
   <body>
     <main id="main">
       <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-2xl font-bold" th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{> templates/partials/label name=aggregate.className}}</h1>
+        <h1 class="text-2xl font-bold" th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{humanize aggregate.className}}</h1>
         <form th:if="${ {{~idVar}} != null}" th:action="@{ {{~ui}}/{id}(id=${ {{~idVar~}} })}" method="post" hx-confirm="Delete this {{entityLabel}}?">
           <input type="hidden" name="_method" value="delete" />
           <button type="submit" class="btn btn-error btn-outline">Delete</button>

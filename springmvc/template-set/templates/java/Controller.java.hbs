@@ -57,7 +57,7 @@ public class {{a}}Controller {
     private final {{a}}FormMapper {{uncapFirst a}}FormMapper = {{a}}FormMapper.INSTANCE;
 {{~#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}
 
-    /** Options for the {{> templates/partials/phrase name=e.name}} select. Add lookups here. */
+    /** Options for the {{humanize e.name case="lower"}} select. Add lookups here. */
     @ModelAttribute("{{uncapFirst e.name}}Options")
     public {{e.name}}[] {{uncapFirst e.name}}Options() {
         return {{e.name}}.values();
@@ -101,7 +101,7 @@ public class {{a}}Controller {
             return "{{views}}/{{form}}";
         }
         var {{aggregate.instanceName}} = {{uncapFirst service.name}}.{{createMethod}}({{uncapFirst a}}FormMapper.toInput(form));
-        redirectAttributes.addFlashAttribute("message", "{{> templates/partials/label name=a}} created");
+        redirectAttributes.addFlashAttribute("message", "{{humanize a}} created");
         return "redirect:{{ui}}/" + {{aggregate.instanceName}}.getId();
     }
 {{~/if}}
@@ -131,7 +131,7 @@ public class {{a}}Controller {
             return "{{views}}/{{form}}";
         }
         {{uncapFirst service.name}}.{{updateMethod}}(id, {{uncapFirst a}}FormMapper.toInput(form)).orElseThrow({{a}}Controller::notFound);
-        redirectAttributes.addFlashAttribute("message", "{{> templates/partials/label name=a}} saved");
+        redirectAttributes.addFlashAttribute("message", "{{humanize a}} saved");
         return "redirect:{{ui}}/" + id;
     }
 {{~/if}}
@@ -141,7 +141,7 @@ public class {{a}}Controller {
     @DeleteMapping("/{id}")
     public String {{deleteMethod}}(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         {{uncapFirst service.name}}.{{deleteMethod}}(id);
-        redirectAttributes.addFlashAttribute("message", "{{> templates/partials/label name=a}} deleted");
+        redirectAttributes.addFlashAttribute("message", "{{humanize a}} deleted");
         return "redirect:{{ui}}";
     }
 {{~/if}}

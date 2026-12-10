@@ -79,7 +79,7 @@ Section `backend-springmvc` in `template-set/zenwave-templates.yml`, run by `Zdl
 | `views/layout.html` | allServices | `templates/layout.html` (extension) |
 | `runtime/**` | single | same path |
 
-Partials: `label`, `phrase` (camel case to words), `java-type`, `java-constraints`, `java-scan`, `enum-scan`, `collection-size`, `collection-scan`, `rows-handler`, `control-kind`, `control`, `html-attrs`, `fieldset`.
+Partials: `java-type`, `java-constraints`, `java-scan`, `enum-scan`, `collection-size`, `collection-scan`, `rows-handler`, `control-kind`, `control`, `html-attrs`, `fieldset`. Labels use the SDK `humanize` helper.
 
 Control by field type (`partials/control-kind.hbs`): `@widget` wins; enum → select; `String` → text, textarea when `maxlength` > 255; `Integer`/`Long` → number; `BigDecimal`/`Float`/`Double` → number `step="any"`; `LocalDate` → date; `LocalDateTime`/`Instant` → datetime-local (`Instant` bound as UTC `LocalDateTime`); `Boolean` → checkbox. Snapshot case `controls` covers the table; its output is not compiled.
 
@@ -89,12 +89,12 @@ Control by field type (`partials/control-kind.hbs`): `@widget` wins; enum → se
 - **Server-side rows** instead of client-side cloning: indexes always consistent, no custom JS.
 - **Full form re-render with 200** on validation errors; no 422 + `responseHandling`.
 - **Enum options** from `@ModelAttribute("<enum>Options")` on the controller, where the developer adds lookups.
-- **Search grid** `md:grid-flow-col md:auto-cols-fr` (no arithmetic helper for a column count).
+- **Search grid** has one column per criteria field plus the buttons (`md:grid-cols-{{add ...}}`).
 - **No htmx-spring-boot, no Layout Dialect, no `sec:` extras**: one `@RequestHeader` reads `HX-Target`.
 
 ## Verification
 
-`sample-project/scripts/verify-generated.sh` exports the source project at playground commit `d8c21a3`, adds `@ui`, applies the setup steps, generates the UI layer twice (byte-identical), regenerates after editing the controller and the form (the first is kept, the second restored), copies the UI tests and runs `mvn verify`. Result on 2026-12-10: repeatable and regeneration checks OK; surefire 29/29 (16 `CustomerControllerTest`), failsafe default execution 25/25 (6 `CustomerUiIntegrationTest`). The `api-test` execution (source `KarateIntegrationTest`) fails: schema-registry never answers `/subjects` within the compose wait. It fails the same way on the unchanged source project at `d8c21a3` on this machine, so it is environmental or in the source, not in the UI layer.
+`sample-project/scripts/verify-generated.sh` exports the source project at playground commit `d8c21a3`, adds `@ui`, applies the setup steps, generates the UI layer twice (byte-identical), regenerates after editing the controller and the form (the first is kept, the second restored), copies the UI tests and runs `mvn verify`. Result on 2026-12-10: repeatable and regeneration checks OK; surefire 29/29 (16 `CustomerControllerTest`), failsafe 25/25 (6 `CustomerUiIntegrationTest`), `api-test` 1 skipped (as in the source), `BUILD SUCCESS`. An earlier run failed in `api-test` with a schema-registry startup timeout, also on the unchanged source project: Docker, not the UI layer.
 
 ## Limits
 
@@ -104,4 +104,4 @@ Control by field type (`partials/control-kind.hbs`): `@widget` wins; enum → se
 - The source `CustomerServiceImpl.searchCustomers` ignores the criteria, so the search form filters nothing until the developer implements it.
 - Login page is Spring Security's default.
 
-SDK gaps that affect this set (`zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`): ZDL `pattern` loses its last char, so `@Pattern` misses the final `$` (6); no Java formatter for `ZdlProjectPlugin` output (imports are emitted sorted; `spotless:apply` fixes the rest); `}}}` after a mustache in Javadoc and Thymeleaf (15); labels and numeric comparisons need helpers (16); sets cannot share templates (17).
+SDK gaps that affect this set (`zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`): no Java formatter for `ZdlProjectPlugin` output (imports are emitted sorted; `spotless:apply` fixes the rest); `}}}` after a mustache in Javadoc and Thymeleaf needs `~` (15); no numeric comparison helper, so "maxlength > 255" is a regex (16).

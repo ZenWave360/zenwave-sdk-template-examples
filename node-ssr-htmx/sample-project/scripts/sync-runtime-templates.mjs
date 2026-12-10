@@ -48,7 +48,7 @@ const renamed = {
 
 /** Sample files emitted verbatim per aggregate: sample path -> template path. */
 const aggregateFiles = {
-  'src/customer/domain/errors.ts': '../template-set/templates/domain/errors.ts',
+  // src/customer/domain/errors.ts: from nodejs-rest-api (include), checked there
 };
 
 const check = process.argv.includes('--check');

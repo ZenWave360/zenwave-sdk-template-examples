@@ -213,7 +213,7 @@ function parseId(request: FastifyRequest): number | null {
 function notFound(request: FastifyRequest, reply: FastifyReply): FastifyReply {
   return sendError(request, reply, {
     status: 404,
-    title: '{{> templates/partials/label name=aggregate.className}} not found',
+    title: '{{humanize aggregate.className}} not found',
     message: 'The {{entityLabel}} does not exist or was deleted.',
   });
 }

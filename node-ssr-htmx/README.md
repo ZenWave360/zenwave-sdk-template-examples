@@ -44,5 +44,4 @@ npm ci && npm run build && npm run lint && npm test && npm run test:e2e   # refe
 scripts/compare-generated.sh                       # generated vs reference, after Prettier
 scripts/verify-generated.sh                        # generate into build/verify, build and run the full suite
 node scripts/sync-runtime-templates.mjs --check    # runtime templates match the reference
-node scripts/check-shared-templates.mjs --check    # templates copied from nodejs-rest-api are unchanged
 ```

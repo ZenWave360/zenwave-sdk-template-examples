@@ -1,1 +1,1 @@
-{ label: '{{> templates/partials/label name=field.name}}'{{#if field.validations.required}}, required: true{{/if}}{{#if field.validations.maxlength}}, maxLength: {{field.validations.maxlength.value}}{{/if}} }
+{ label: '{{humanize field.name}}'{{#if field.validations.required}}, required: true{{/if}}{{#if field.validations.maxlength}}, maxLength: {{field.validations.maxlength.value}}{{/if}} }

@@ -35,7 +35,7 @@ public class ProductForm {
     private String notes;
 
     @NotBlank
-    @Pattern(regexp = "^[A-Z]{3}-[0-9]+")
+    @Pattern(regexp = "^[A-Z]{3}-[0-9]+$")
     private String sku;
 
     @NotNull

@@ -8,7 +8,7 @@ export function {{capitalize collection}}Fieldset({ form, errors }: FieldsetProp
       <CollectionError name="{{collection}}" errors={errors} />
       {form.{{collection}}.map(({{row}}, index) => (
         <fieldset class="fieldset mb-2 border-b border-base-300 pb-2">
-          <legend class="fieldset-legend">{{> templates/partials/label name=rowType}} {index + 1}</legend>
+          <legend class="fieldset-legend">{{humanize rowType}} {index + 1}</legend>
 {{~#if owned}}
           <input type="hidden" name={`{{collection}}.${index}.id`} value={ {{~row}}.id} />
           <input type="hidden" name={`{{collection}}.${index}.version`} value={ {{~row}}.version} />

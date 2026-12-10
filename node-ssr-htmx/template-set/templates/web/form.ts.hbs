@@ -35,7 +35,7 @@ export const {{aggregate.instanceName}}Fields = {
 {{~#each aggregate.fields as |field|}}
 {{~#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
   {{field.name}}: {
-    label: '{{> templates/partials/label name=field.name}}',
+    label: '{{humanize field.name}}',
     minItems: {{#if field.validations.minlength}}{{field.validations.minlength.value}}{{else}}0{{/if}},
 {{~#if field.validations.maxlength}}
     maxItems: {{field.validations.maxlength.value}},
@@ -47,7 +47,7 @@ export const {{aggregate.instanceName}}Fields = {
 {{~/with}}
 {{~else if field.validations.pattern}}
   {{field.name}}: {
-    label: '{{> templates/partials/label name=field.name}}',
+    label: '{{humanize field.name}}',
 {{~#if field.validations.required}}
     required: true,
 {{~/if}}
@@ -62,7 +62,7 @@ export const {{aggregate.instanceName}}Fields = {
 {{~/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
   {{rel.fieldName}}: {
-    label: '{{> templates/partials/label name=rel.fieldName}}',
+    label: '{{humanize rel.fieldName}}',
     minItems: {{#if rel.validations.minlength}}{{rel.validations.minlength.value}}{{else}}0{{/if}},
 {{~#if rel.validations.maxlength}}
     maxItems: {{rel.validations.maxlength.value}},
@@ -70,7 +70,7 @@ export const {{aggregate.instanceName}}Fields = {
 {{~#each owned.fields as |nested|}}
 {{~#if nested.isEnum}}
     {{nested.name}}: {
-      label: '{{> templates/partials/label name=nested.name}}',
+      label: '{{humanize nested.name}}',
 {{~#if nested.validations.required}}
       required: true,
 {{~/if}}

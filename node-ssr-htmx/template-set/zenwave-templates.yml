@@ -2,6 +2,8 @@ name: backend-node-ssr-htmx
 description: >-
   Server-rendered Node web app (Fastify, Preact SSR, htmx, Tailwind/daisyUI) over the same
   Prisma/Kafka backend as nodejs-rest-api, extracted from the customer reference app.
+include:
+  - ../../nodejs-rest-api/template-set   # shared domain, application, persistence, messaging and project templates
 requires:
   zenwave-sdk: '>=2.11'
 generators:

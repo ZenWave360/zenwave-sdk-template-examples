@@ -1,6 +1,6 @@
 
 
-    /** Adds or removes a row of {{> templates/partials/phrase name=collection}} in the posted form. Not validated, calls no service. */
+    /** Adds or removes a row of {{humanize collection case="lower"}} in the posted form. Not validated, calls no service. */
     @PostMapping("/form/{{collection}}")
     public String {{collection}}(
             @ModelAttribute("{{form}}") {{a}}Form form,

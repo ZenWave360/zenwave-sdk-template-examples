@@ -26,7 +26,7 @@ export const customerFields = {
     label: 'Email',
     required: true,
     maxLength: 254,
-    pattern: '^[^@]+@[^\\s@]+\\.[^\\s@]+',
+    pattern: '^[^@]+@[^\\s@]+\\.[^\\s@]+$',
   },
   addresses: {
     label: 'Addresses',

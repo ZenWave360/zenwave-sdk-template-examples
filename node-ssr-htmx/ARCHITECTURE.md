@@ -56,7 +56,7 @@ tests/unit, tests/integration, tests/e2e, tests/support
 
 ## Template inventory
 
-Section `backend-node-ssr-htmx` in `template-set/zenwave-templates.yml`, run by `ZdlProjectPlugin` (no base templates). `<a>` is the kebab-case aggregate, `<s>` the kebab-case service. Templates marked *shared* are copies of nodejs-rest-api, checked by `sample-project/scripts/check-shared-templates.mjs --check`.
+Section `backend-node-ssr-htmx` in `template-set/zenwave-templates.yml`, run by `ZdlProjectPlugin` (no base templates). `<a>` is the kebab-case aggregate, `<s>` the kebab-case service. Templates marked *shared* are not in this set: the manifest `include`s `../../nodejs-rest-api/template-set` and they resolve there.
 
 | Template (`template-set/templates/`) | Slot | Target |
 |---|---|---|
@@ -78,23 +78,23 @@ Section `backend-node-ssr-htmx` in `template-set/zenwave-templates.yml`, run by 
 | `web/routes.tsx` | service (`@ui`) | `src/<a>/adapters/web/<a>-routes.tsx` (extension) |
 | `web/list.tsx`, `web/form-view.tsx` | service (`@ui`) | `src/<a>/adapters/web/views/<a>-{list,form}.tsx` (extension) |
 
-Partials: `label` (camel case to words), `field-meta`, `enum-names`, `fieldset`, `ts-type`. Option: `packageName` (required: npm name and Kafka client id).
+Partials: `field-meta`, `enum-names`, `fieldset`, `ts-type` (shared). Labels use the SDK `humanize` helper. Option: `packageName` (required: npm name and Kafka client id).
 
 ## Decisions
 
 - **No REST layer.** Validation is the domain checks plus HTML attributes; no Ajv/OpenAPI schemas.
 - **Preact SSR**, synchronous components: handlers load data, then render. Chosen over Hono JSX, `@kitajs/html` (no escaping by default) and template engines (not type-checked).
 - **Routes and views are extension points**: a skeleton that compiles and works, owned by the developer after the first generation. `<a>-form.ts` stays generated so mapping and metadata follow the model.
-- **Search grid** uses `md:grid-flow-col md:auto-cols-fr` instead of a column count (no arithmetic helper).
-- **Templates are copied between sets** (shared with nodejs-rest-api) until the SDK can share them.
+- **Search grid** has one column per criteria field plus the buttons (`md:grid-cols-{{add ...}}`).
+- **Backend templates come from nodejs-rest-api** through the manifest `include`: one copy, both sets follow it.
 - **Windows:** `npm test` runs `scripts/vitest.mjs` (uppercase drive letter, as in nodejs-rest-api).
 
 ## Verification
 
-`sample-project/scripts/verify-generated.sh` generates into an empty folder twice (byte-identical), regenerates after editing an extension point and a generated file (the first is kept, the second restored), copies the contracts, behavioural tests and lockfile, then runs `npm ci`, `format`, `build`, `lint`, `test` and `test:e2e`. Result on 2026-12-10: build and lint green, Vitest 57/58, E2E 4/4. The failing test checks the email `pattern`, which loses its last `$` (SDK gap 6). `scripts/compare-generated.sh` diffs the formatted generation with the reference app.
+`sample-project/scripts/verify-generated.sh` generates into an empty folder twice (byte-identical), regenerates after editing an extension point and a generated file (the first is kept, the second restored), copies the contracts, behavioural tests and lockfile, then runs `npm ci`, `format`, `build`, `lint`, `test` and `test:e2e`. Result on 2026-12-10: build and lint green, Vitest 58/58, E2E 4/4. `scripts/compare-generated.sh` diffs the formatted generation with the reference app.
 
 ## Limits
 
 The templates cover what the reference shows: one `@aggregate` root per `@ui` service, CRUD plus one `@paginated` search, `String` fields as text inputs, enums of owned entities as selects, `@json` arrays and owned one-to-many as row fieldsets. Numeric, date and boolean form controls are not mapped (not in the reference). Single sort field. No PUT without JavaScript.
 
-SDK gaps that affect this set (`zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`): no formatter for `.ts`/`.tsx` output (run `npm run format` after generating), ZDL `pattern` loses its last char (6), `}}}` after a mustache in TSX (15), labels need a helper chain (16), sets cannot share templates (17).
+SDK gaps that affect this set (`zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`): no formatter for `.ts`/`.tsx` output (run `npm run format` after generating), `}}}` after a mustache in TSX needs `~` (15).

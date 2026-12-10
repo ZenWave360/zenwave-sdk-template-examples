@@ -23,7 +23,7 @@ public class CustomerForm {
 
     @NotBlank
     @Size(max = 254)
-    @Pattern(regexp = "^[^@]+@[^\\s@]+\\.[^\\s@]+")
+    @Pattern(regexp = "^[^@]+@[^\\s@]+\\.[^\\s@]+$")
     private String email;
 
     @Valid

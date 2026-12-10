@@ -10,10 +10,10 @@
 {{pad}}      th:aria-invalid="{{#if row}}${#fields.hasErrors(field)} ? 'true'{{else}}${#fields.hasErrors('{{field.name}}')} ? 'true'{{/if}}"
 {{pad}}      th:aria-describedby="{{#if row}}${#fields.hasErrors(field)} ? ${id + '-error'}{{else}}${#fields.hasErrors('{{field.name}}')} ? '{{field.name}}-error'{{/if}}"
 {{pad}}    />
-{{pad}}    {{> templates/partials/label name=field.name}}
+{{pad}}    {{humanize field.name}}
 {{pad}}  </label>
 {{~else}}
-{{pad}}  <label class="label mb-1" {{#if row}}th:for="${id}"{{else}}for="{{field.name}}"{{/if}}>{{> templates/partials/label name=field.name}}</label>
+{{pad}}  <label class="label mb-1" {{#if row}}th:for="${id}"{{else}}for="{{field.name}}"{{/if}}>{{humanize field.name}}</label>
 {{~#if (eq kind "select")}}{{#with (jsonPath zdl "$.enums." field.type) as |enumType|}}
 {{pad}}  <select
 {{pad}}    th:field="{{#if row}}*{ {{~row}}[__${row.index}__].{{field.name~}} }{{else}}*{ {{~field.name~}} }{{/if}}"

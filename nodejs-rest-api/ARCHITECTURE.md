@@ -95,4 +95,4 @@ Options: `packageName` (required: npm name and Kafka client id) and `basePath` (
 
 The templates cover what the sample shows: one `@aggregate` root per service, owned one-to-many entities, `@json` arrays of embedded entities, enums with explicit values, `String`/`Integer`/`Long` fields, CRUD plus one `@paginated` search, events that copy the aggregate or carry its id, one Kafka topic. Other ZDL features need template work.
 
-Known SDK gaps that affect this set are tracked in the SDK: `plugins/backend-application-default/TEMPLATE-SETS-GAPS.md` (no `.ts`/`.prisma` formatter, whitespace handling, the ZDL `pattern` parser bug, no string split helper for deriving `packageName` from `basePackage`, among others).
+Known SDK gaps that affect this set are tracked in the SDK: `plugins/backend-application-default/TEMPLATE-SETS-GAPS.md` (no `.ts`/`.prisma` formatter, whitespace handling, no string split helper for deriving `packageName` from `basePackage`, among others).

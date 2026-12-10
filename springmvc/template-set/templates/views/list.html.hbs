@@ -6,13 +6,13 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
   <head>
-    <title>{{> templates/partials/label name=aggregate.classNamePlural}}</title>
+    <title>{{humanize aggregate.classNamePlural}}</title>
   </head>
   <body>
     <main id="main">
       <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-2xl font-bold">{{> templates/partials/label name=aggregate.classNamePlural}}</h1>
-        <a class="btn btn-primary" th:href="@{ {{~ui}}/new}">New {{> templates/partials/phrase name=aggregate.className}}</a>
+        <h1 class="text-2xl font-bold">{{humanize aggregate.classNamePlural}}</h1>
+        <a class="btn btn-primary" th:href="@{ {{~ui}}/new}">New {{humanize aggregate.className case="lower"}}</a>
       </div>
       <form
         role="search"
@@ -26,10 +26,10 @@
         hx-trigger="submit, input changed delay:300ms, search"
         hx-indicator="#search-indicator"
       >
-        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-flow-col md:auto-cols-fr">
+        <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-{{add (size (jsonPath zdl "$.inputs." criteriaName ".fields[*]")) 1}}">
 {{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}{{#each criteria.fields as |field|}}
           <div>
-            <label class="label mb-1" for="{{field.name}}">{{> templates/partials/label name=field.name}}</label>
+            <label class="label mb-1" for="{{field.name}}">{{humanize field.name}}</label>
             <input type="search" th:field="*{ {{~field.name~}} }" class="input w-full" />
           </div>
 {{~/each}}{{/with}}
@@ -43,11 +43,11 @@
 
         <div id="results" th:fragment="results" aria-live="polite">
           <table class="table bg-base-100">
-            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} {{> templates/partials/phrase name=aggregate.classNamePlural}} found|">0 {{> templates/partials/phrase name=aggregate.classNamePlural}} found</caption>
+            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} {{humanize aggregate.classNamePlural case="lower"}} found|">0 {{humanize aggregate.classNamePlural case="lower"}} found</caption>
             <thead>
               <tr>
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
-                <th scope="col">{{> templates/partials/label name=field.name}}</th>
+                <th scope="col">{{humanize field.name}}</th>
 {{~/if}}{{/each}}
               </tr>
             </thead>

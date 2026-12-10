@@ -1,1 +1,0 @@
-{{#if field.isEnum}}{{field.type}}{{else if field.isEntity}}{{field.type}}{{else if (eq field.type "String")}}string{{else if (eq field.type "Integer")}}number{{else if (eq field.type "Long")}}number{{else if (eq field.type "Boolean")}}boolean{{else}}unknown{{/if}}{{#if field.isArray}}[]{{/if}}

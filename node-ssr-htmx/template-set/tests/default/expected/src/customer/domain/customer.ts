@@ -3,7 +3,7 @@ import { enforceCustomerInvariants } from './customer-invariants.js';
 import { isPaymentMethodType, type PaymentMethodType } from './payment-method-type.js';
 
 /** ZDL `pattern` validation of `email`. */
-const emailPattern = new RegExp('^[^@]+@[^\\s@]+\\.[^\\s@]+');
+const emailPattern = new RegExp('^[^@]+@[^\\s@]+\\.[^\\s@]+$');
 
 export type Address = {
   street: string;
