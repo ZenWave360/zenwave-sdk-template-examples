@@ -38,7 +38,7 @@ From the repo root:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/node-ssr-htmx#backend-node-ssr-htmx' packageName=x   # static check
-scripts/test.sh node-ssr-htmx [model]                                  # generate on the archetype, build, run the generated tests
+scripts/test.sh node-ssr-htmx [model]                                  # generate on the archetype and compile
 ```
 
 The reference app in `_base-projects/node-ssr-htmx/` keeps its own scripts (`scripts/generate.sh`, runtime-template sync check).

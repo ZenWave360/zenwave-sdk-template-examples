@@ -19,7 +19,7 @@ template-sets/<set>/   zenwave-templates.yml, templates/, helpers/ (JS), README.
 archetypes/<stack>/    build files and configuration a generated project needs (node, quarkus, spring-boot)
 models/<model>/        zenwave-model.zdl and the contracts a stack reads (OpenAPI, AsyncAPI, Avro)
 _base-projects/<set>/  hand-written reference apps the templates were extracted from (temporary)
-scripts/test.sh        archetype + model + set -> target/<set>-<model>/, generate twice, build, test
+scripts/test.sh        archetype + model + set -> target/<set>-<model>/, generate twice, compile
 target/                generated projects (gitignored)
 ```
 
@@ -30,10 +30,9 @@ A **template set** is a folder with a `zenwave-templates.yml` manifest, Handleba
 ```bash
 scripts/test.sh quarkus                       # default model (order-fulfillment)
 scripts/test.sh springmvc ui-controls         # another model
-scripts/test.sh node-ssr-htmx --no-tests      # generate and build only
 ```
 
-Each run copies the archetype into `target/<set>-<model>/`, adds the model, generates with the set (and the generators it builds on), checks that a second generation is identical, then builds and runs the generated tests. Only generated code is tested. Docker is needed for the tests (Testcontainers, Dev Services).
+Each run copies the archetype into `target/<set>-<model>/`, adds the model, generates with the set (and the generators it builds on), checks that a second generation is identical, then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked.
 
 ## Requirements
 

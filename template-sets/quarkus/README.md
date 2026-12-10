@@ -2,7 +2,7 @@
 
 ZenWave SDK template set that generates a **Java Quarkus** backend from a ZDL model: JAX-RS, CDI, Hibernate ORM (`EntityManager` repositories), MapStruct, SmallRye Reactive Messaging (Kafka), Flyway. Imperative Java, hexagonal (ArchUnit-enforced), transactional at the application boundary.
 
-It is the port of the former Quarkus Maven jars (Java helpers over the official plugins) to a template set: same templates, helpers in JS (`helpers/`), checked byte for byte against the jars before they were retired.
+It is the template-set version of the Quarkus Maven jars (Java helpers over the official plugins), which stay in [zenwave-quarkus](https://github.com/ZenWave360/zenwave-quarkus): same templates, helpers in JS (`helpers/`), checked byte for byte against the jars.
 
 | Section | Plugin | Generates |
 |---|---|---|
@@ -51,5 +51,3 @@ From the repo root:
 jbang zw -p TemplateSetCheck 'templates=template-sets/quarkus#backend-quarkus'
 scripts/test.sh quarkus [order-fulfillment|customer-address-relational|payments-processing|orders-cross-module-listeners]
 ```
-
-`docs/` keeps the working notes of the jar era and of the port (`template-set-plan.md`: ported helpers, SDK gaps).

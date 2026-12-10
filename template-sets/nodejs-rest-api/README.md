@@ -35,7 +35,7 @@ From the repo root:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/nodejs-rest-api#backend-typescript' packageName=x   # static check
-scripts/test.sh nodejs-rest-api [model]                                  # generate on the archetype, build, run the generated tests
+scripts/test.sh nodejs-rest-api [model]                                  # generate on the archetype and compile
 ```
 
 The reference app in `_base-projects/nodejs-rest-api/` keeps its own scripts (`scripts/generate.sh`, runtime-template sync check).

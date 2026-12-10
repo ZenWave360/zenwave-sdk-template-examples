@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Generate a project with a template set and test it.
-#   scripts/test.sh <set> [model] [--no-tests]
+# Generate a project with a template set and check that it compiles.
+#   scripts/test.sh <set> [model]
 # Steps, in target/<set>-<model>/ (gitignored):
 #   1. copy archetypes/<archetype>/ (build files the generated code needs; nothing else)
 #   2. copy the model (models/<model>/) and the contracts the stack reads
 #   3. generate with template-sets/<set> (and the generators the set builds on)
 #   4. generate again into a second folder: the output must be identical (except @Generated dates)
-#   5. build and run the generated tests (Docker for Testcontainers / Dev Services)
-# Only generated code is tested: no hand-written files are added.
+#   5. compile it: main and test sources for Java (mvn test-compile); build and lint for Node (tsconfig covers src/)
+#      Generated tests are not run: many need data the model does not give.
+# Only generated code: no hand-written files are added.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SET="${1:?usage: scripts/test.sh <set> [model] [--no-tests]}"; shift
-MODEL=""; TESTS=true
-for a in "$@"; do case "$a" in --no-tests) TESTS=false;; *) MODEL="$a";; esac; done
+SET="${1:?usage: scripts/test.sh <set> [model]}"; MODEL="${2:-}"
 SETDIR="$ROOT/template-sets/$SET"; [ -f "$SETDIR/zenwave-templates.yml" ] || { echo "no template set: $SETDIR" >&2; exit 1; }
 log() { echo "test: $*"; }
 
@@ -37,7 +36,6 @@ case "$SET" in
       npm run format >/dev/null # ZdlProjectPlugin does not format its output
       npm run build
       npm run lint
-      if $TESTS; then npm test; fi
     } ;;
   quarkus)
     ARCHETYPE=quarkus; MODEL="${MODEL:-order-fulfillment}"
@@ -78,8 +76,7 @@ PY
       fi
     }
     build() {
-      local mvn_args=(-B -ntp -DopenApiModelPackage="$web.dtos")
-      if $TESTS; then mvn "${mvn_args[@]}" verify -DskipITs=false; else mvn "${mvn_args[@]}" -q test-compile; fi
+      mvn -B -ntp -q -DopenApiModelPackage="$web.dtos" test-compile
     } ;;
   springmvc|springmvc-jte)
     # UI layer on the official ZenWave Spring Boot backend (BackendApplicationDefaultPlugin and friends)
@@ -108,8 +105,7 @@ PY
       zw "$1" -p ZdlProjectPlugin zdlFile=zenwave-model.zdl "templates=$SETDIR#$section" targetFolder=.
     }
     build() {
-      local mvn_args=(-B -ntp -P"$profile" -DbasePackage="$base")
-      if $TESTS; then mvn "${mvn_args[@]}" verify; else mvn "${mvn_args[@]}" -q test-compile; fi
+      mvn -B -ntp -q -P"$profile" -DbasePackage="$base" test-compile
     } ;;
   *) echo "no test recipe for set $SET" >&2; exit 1 ;;
 esac
@@ -142,6 +138,6 @@ same() { diff -r -q -I 'date = "' "$OUT" "$OUT.again"; }
 same >/dev/null || { same >&2; echo "second generation differs" >&2; exit 1; }
 rm -rf "$OUT.again"
 log "  second generation identical"
-log "build$($TESTS && echo ' and test')"
+log "compile"
 (cd "$OUT" && build)
 log "OK: ${OUT#$ROOT/}"

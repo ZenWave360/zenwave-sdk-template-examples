@@ -55,7 +55,7 @@ Extract templates that regenerate the reference app from the ZDL.
 
 - Pick or add an archetype in `archetypes/` (node, quarkus, spring-boot): only the build files and configuration the generated code needs to compile and run, no domain code.
 - Add a recipe for the set to `scripts/test.sh`: archetype, default model, generation steps, build command.
-- `scripts/test.sh <name> [model]` copies the archetype into `target/<name>-<model>/`, adds the model, generates, generates again into a second folder (must be identical), builds and runs the generated tests. Only generated code is tested.
+- `scripts/test.sh <name> [model]` copies the archetype into `target/<name>-<model>/`, adds the model, generates, generates again into a second folder (must be identical), and compiles it (main and test sources). Only generated code is checked.
 - Never hand-edit generated output: fix the template or the input.
 
 ## Finish

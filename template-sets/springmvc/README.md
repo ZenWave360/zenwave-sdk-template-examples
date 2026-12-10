@@ -35,7 +35,7 @@ From the repo root:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/springmvc#backend-springmvc'   # static check
-scripts/test.sh springmvc [model]                                  # generate on the archetype, build, run the generated tests
+scripts/test.sh springmvc [model]                                  # generate on the archetype and compile
 ```
 
 The reference app in `_base-projects/springmvc/` keeps its own scripts (`scripts/generate.sh`, runtime-template sync check).
