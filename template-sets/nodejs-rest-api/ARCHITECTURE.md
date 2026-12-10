@@ -1,6 +1,6 @@
 # nodejs-rest-api: architecture
 
-A TypeScript backend generated from a ZDL model: one aggregate with owned entities, a REST API from the ZDL `@rest` annotations, and Kafka events from `@asyncapi`. `_base-projects/nodejs-rest-api/` is the hand-written reference; this template set generates the same code from the model.
+A TypeScript backend generated from a ZDL model: one aggregate with owned entities, a REST API from the ZDL `@rest` annotations, and Kafka events from `@asyncapi`.
 
 ## Stack
 
@@ -53,7 +53,7 @@ tests/unit, tests/integration, tests/support
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | domain types and events, enums, repository port and Prisma repository, transactional service definition, DTOs, routes, publisher, `schema.prisma`, initial migration, `app.ts`, `main.ts`, `config.ts`, project files | overwritten |
-| Runtime | `src/infrastructure/**`, `scripts/vitest.mjs`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; `raw: true` entries, byte copies of `_base-projects/nodejs-rest-api` files kept in sync by `_base-projects/nodejs-rest-api/scripts/sync-runtime-templates.mjs` |
+| Runtime | `src/infrastructure/**`, `scripts/vitest.mjs`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; `raw: true` entries, copied as is |
 | Extension points | `src/<a>/application/<service>.ts` (command bodies), `src/<a>/domain/<a>-invariants.ts`, `src/<a>/persistence/<a>-search.ts` | written once (`overwrite: false`) |
 | Not generated | contract files (from `ZDLToOpenAPIPlugin` / `ZDLToAsyncAPIPlugin`), behavioural and integration tests | — |
 

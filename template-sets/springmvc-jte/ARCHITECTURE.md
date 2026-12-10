@@ -43,7 +43,7 @@ src/main/frontend/app.css
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | `<A>Form.java`, `<A>Views.java` | overwritten: follow the ZDL |
-| Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copies of `_base-projects/springmvc-jte` (package replaced), checked by `scripts/sync-runtime-templates.sh --check` |
+| Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
 | Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.jte`, `<as>/<a>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
 | Not generated | backend, project files and the UI security chain (setup steps), tests | — |
 
@@ -51,7 +51,7 @@ A new ZDL field reaches `<A>Form`; the form view still compiles, and the field s
 
 ## Setup steps
 
-Not generated: applied once to a ZenWave Spring project (`_base-projects/springmvc-jte/docs/DIFFERENCES.md`; `scripts/verify-generated.sh` copies them from the sample):
+Not generated: applied once to a ZenWave Spring project (they are in `archetypes/spring-boot`, profile `jte`):
 
 - `pom.xml`: `gg.jte:jte-spring-boot-starter-4` + `gg.jte:jte` (3.2.5), `spring-boot-starter-validation`, `org.webjars.npm:htmx.org`, `webjars-locator-lite`; test `spring-boot-starter-webmvc-test`, `spring-boot-starter-security-test`; `jte-maven-plugin` (`precompile`, `targetDirectory` `${project.build.outputDirectory}`, `contentType` Html, `trimControlStructures`); `frontend-maven-plugin` (`npm ci`, `npm run build:css`).
 - `package.json` + `package-lock.json`; `app.css` scans `src/main/jte`.
@@ -77,11 +77,11 @@ Partials: from springmvc `java-*`, `enum-scan`, `collection-*`, `control-kind` (
 
 ## Verification
 
-`_base-projects/springmvc-jte/scripts/verify-generated.sh` (same steps as `springmvc`: source export at playground `d8c21a3`, `@ui`, setup steps, generate twice, regeneration keeps the controller and restores the form, UI tests, `mvn verify`). Result on 2026-12-10: repeatable and regeneration OK; surefire 29/29 (16 `CustomerControllerTest`), failsafe 25/25 (6 `CustomerUiIntegrationTest`), `api-test` 1 skipped (as in the source), `BUILD SUCCESS`. Generated UI layer = sample, byte for byte (22 files). Snapshot cases `default` and `controls`; the `controls` output is not compiled.
+`scripts/test.sh springmvc-jte [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: same steps as springmvc, `mvn verify` green, generated UI layer equal to the reference byte for byte.
 
 ## Feedback loop: Thymeleaf vs jte
 
-`_base-projects/springmvc-jte/scripts/measure-feedback.sh 2`, same machine (Windows 11, JDK 25, Maven offline), same app, seconds per run:
+Measured on the reference app (removed) with `measure-feedback.sh 2`, same machine (Windows 11, JDK 25, Maven offline), same app, seconds per run:
 
 | Step | Thymeleaf (`springmvc`) | jte |
 |---|---|---|

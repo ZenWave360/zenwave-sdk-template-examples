@@ -18,8 +18,7 @@ Parked: [springmvc-compose](springmvc-compose/) (Kotlin Compose HTML, library no
 template-sets/<set>/   zenwave-templates.yml, templates/, helpers/ (JS), README.md, ARCHITECTURE.md
 archetypes/<stack>/    build files and configuration a generated project needs (node, quarkus, spring-boot)
 models/<model>/        zenwave-model.zdl and the contracts a stack reads (OpenAPI, AsyncAPI, Avro)
-_base-projects/<set>/  hand-written reference apps the templates were extracted from (temporary)
-scripts/test.sh        archetype + model + set -> target/<set>-<model>/, generate twice, compile
+scripts/test.sh        archetype + model + set -> target/<set>-<model>/, generate, compile
 target/                generated projects (gitignored)
 ```
 
@@ -32,7 +31,7 @@ scripts/test.sh quarkus                       # default model (order-fulfillment
 scripts/test.sh springmvc ui-controls         # another model
 ```
 
-Each run copies the archetype into `target/<set>-<model>/`, adds the model, generates with the set (and the generators it builds on), checks that a second generation is identical, then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked.
+Each run copies the archetype into `target/<set>-<model>/`, adds the model, generates with the set (and the generators it builds on), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked.
 
 ## Requirements
 
@@ -41,7 +40,7 @@ Template sets need ZenWave SDK 2.11 or later. `jbang-catalog.json` at the root d
 ## Create a new example
 
 ```bash
-scripts/new-example.sh <name>      # skeleton: template-sets/<name>/, _base-projects/<name>/docs/
+scripts/new-example.sh <name>      # skeleton: template-sets/<name>/
 ```
 
 Then give a coding agent [NEW-EXAMPLE.md](NEW-EXAMPLE.md) with the example name and target stack. It walks through building the reference app, extracting the templates and verifying the generator.

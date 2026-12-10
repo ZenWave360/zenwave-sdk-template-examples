@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create the skeleton of a new template example. Usage: scripts/new-example.sh <name> [section]
 #   template-sets/<name>/   manifest, templates, README.md, ARCHITECTURE.md
-#   _base-projects/<name>/  the hand-written reference app the templates are extracted from (temporary)
+#   (the reference app the templates are extracted from lives outside this repo: see NEW-EXAMPLE.md)
 # Add a recipe for <name> to scripts/test.sh (archetype, generation, build) once the set generates something.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,10 +9,10 @@ cd "$(dirname "$0")/.."
 name="${1:?usage: scripts/new-example.sh <name> [section]}"
 section="${2:-backend-$name}"
 [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "name must be kebab-case: $name" >&2; exit 1; }
-set_dir="template-sets/$name"; base_dir="_base-projects/$name"
-[[ -e "$set_dir" || -e "$base_dir" ]] && { echo "already exists: $name" >&2; exit 1; }
+set_dir="template-sets/$name"
+[[ -e "$set_dir" ]] && { echo "already exists: $name" >&2; exit 1; }
 
-mkdir -p "$set_dir/templates" "$base_dir/docs"
+mkdir -p "$set_dir/templates"
 
 cat > "$set_dir/zenwave-templates.yml" <<YAML
 name: $section
@@ -25,20 +25,6 @@ generators:
     templates: []
 YAML
 
-cat > "$base_dir/docs/BRIEF.md" <<MD
-# Brief: $name
-
-Working notes, not documentation. See ../../../NEW-EXAMPLE.md for the process.
-
-## Objective
-## Source of truth
-## Stack
-| Concern | Choice |
-|---|---|
-## Scope
-## Non-goals
-## Definition of done
-MD
 
 cat > "$set_dir/README.md" <<MD
 # $name
@@ -63,4 +49,4 @@ cat > "$set_dir/ARCHITECTURE.md" <<MD
 ## Limits
 MD
 
-echo "created $set_dir/ and $base_dir/ (section $section). Next: fill $base_dir/docs/BRIEF.md and give NEW-EXAMPLE.md to an agent."
+echo "created $set_dir/ (section $section). Next: give NEW-EXAMPLE.md to an agent with the target stack."

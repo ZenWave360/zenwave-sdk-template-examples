@@ -3,8 +3,7 @@
 ZenWave SDK template set that generates a server-side UI (Spring MVC, Thymeleaf, htmx, Tailwind/daisyUI) for ZDL services annotated with `@ui`, on top of a ZenWave Spring backend. Architecture, setup steps and template inventory: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
-template-sets/springmvc/    this set: zenwave-templates.yml, templates/
-_base-projects/springmvc/   hand-written reference app the templates were extracted from (temporary); its docs/ are working notes
+template-sets/springmvc/   zenwave-templates.yml, templates/, README.md, ARCHITECTURE.md
 ```
 
 ## Requirements
@@ -37,5 +36,3 @@ From the repo root:
 jbang zw -p TemplateSetCheck 'templates=template-sets/springmvc#backend-springmvc'   # static check
 scripts/test.sh springmvc [model]                                  # generate on the archetype and compile
 ```
-
-The reference app in `_base-projects/springmvc/` keeps its own scripts (`scripts/generate.sh`, runtime-template sync check).

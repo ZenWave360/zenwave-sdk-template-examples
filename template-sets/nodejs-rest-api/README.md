@@ -3,8 +3,7 @@
 ZenWave SDK template set that generates a TypeScript backend (Fastify, Prisma, PostgreSQL, Kafka/Avro) from a ZDL model. Architecture, stack and template inventory: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
-template-sets/nodejs-rest-api/    this set: zenwave-templates.yml, templates/
-_base-projects/nodejs-rest-api/   hand-written reference app the templates were extracted from (temporary); its docs/ are working notes
+template-sets/nodejs-rest-api/   zenwave-templates.yml, templates/, README.md, ARCHITECTURE.md
 ```
 
 ## Requirements
@@ -37,5 +36,3 @@ From the repo root:
 jbang zw -p TemplateSetCheck 'templates=template-sets/nodejs-rest-api#backend-typescript' packageName=x   # static check
 scripts/test.sh nodejs-rest-api [model]                                  # generate on the archetype and compile
 ```
-
-The reference app in `_base-projects/nodejs-rest-api/` keeps its own scripts (`scripts/generate.sh`, runtime-template sync check).

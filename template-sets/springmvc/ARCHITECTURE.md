@@ -1,6 +1,6 @@
 # springmvc: architecture
 
-A server-side UI on top of the standard ZenWave Spring backend, generated from a ZDL service annotated with `@ui`: one Spring MVC controller per service, Thymeleaf views and htmx. The set generates only the UI layer; everything from the service down comes from the ZenWave Java generator as before. REST stays for integrations, next to the UI. `_base-projects/springmvc/` is the reference app (the playground example `transactional-outbox-modulith-jpa` plus `@ui`, the setup steps and the UI layer); this template set generates that UI layer from the model.
+A server-side UI on top of the standard ZenWave Spring backend, generated from a ZDL service annotated with `@ui`: one Spring MVC controller per service, Thymeleaf views and htmx. The set generates only the UI layer; everything from the service down comes from the ZenWave Java generator as before. REST stays for integrations, next to the UI. It was extracted from a reference app (the playground example `transactional-outbox-modulith-jpa` plus `@ui`, the setup steps and the UI layer).
 
 ## Stack
 
@@ -49,7 +49,7 @@ src/main/frontend/app.css
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | `<A>Form.java` | overwritten: follows ZDL fields and validations |
-| Runtime | `app.css`, `fragments/forms.html`, `fragments/pagination.html`, `error/404.html` | overwritten; `raw: true` copies of `_base-projects/springmvc`, checked by `scripts/sync-runtime-templates.sh --check` |
+| Runtime | `app.css`, `fragments/forms.html`, `fragments/pagination.html`, `error/404.html` | overwritten; `raw: true`, copied as is |
 | Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.html`, `<as>/<a>Form.html`, `layout.html` | written once (`overwrite: false`) |
 | Not generated | backend (ZenWave Java generator), project files and the UI security chain (setup steps below), tests | — |
 
@@ -57,7 +57,7 @@ A new ZDL field reaches `<A>Form` and its validation, but not the views or the m
 
 ## Setup steps
 
-Not generated: applied once to a ZenWave Spring project (see `_base-projects/springmvc/docs/DIFFERENCES.md`; `scripts/verify-generated.sh` copies them from the sample):
+Not generated: applied once to a ZenWave Spring project (they are in `archetypes/spring-boot`):
 
 - `pom.xml`: `spring-boot-starter-thymeleaf`, `spring-boot-starter-validation`, `org.webjars.npm:htmx.org`, `webjars-locator-lite`; test `spring-boot-starter-webmvc-test`, `spring-boot-starter-security-test`; `frontend-maven-plugin` (`npm ci`, `npm run build:css` at `process-resources`).
 - `package.json` + `package-lock.json` (Tailwind CLI, daisyUI); `node_modules/` in `.gitignore`.
@@ -94,7 +94,7 @@ Control by field type (`partials/control-kind.hbs`): `@widget` wins; enum → se
 
 ## Verification
 
-`_base-projects/springmvc/scripts/verify-generated.sh` exports the source project at playground commit `d8c21a3`, adds `@ui`, applies the setup steps, generates the UI layer twice (byte-identical), regenerates after editing the controller and the form (the first is kept, the second restored), copies the UI tests and runs `mvn verify`. Result on 2026-12-10: repeatable and regeneration checks OK; surefire 29/29 (16 `CustomerControllerTest`), failsafe 25/25 (6 `CustomerUiIntegrationTest`), `api-test` 1 skipped (as in the source), `BUILD SUCCESS`. An earlier run failed in `api-test` with a schema-registry startup timeout, also on the unchanged source project: Docker, not the UI layer.
+`scripts/test.sh springmvc [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) (playground `transactional-outbox-modulith-jpa` at `d8c21a3` plus `@ui`) on 2026-12-10: repeatable, regeneration kept the controller, `mvn verify` green.
 
 ## Limits
 

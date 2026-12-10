@@ -1,6 +1,6 @@
 # node-ssr-htmx: architecture
 
-A Node.js service that renders its own UI on the server, generated from a ZDL model. A service annotated with `@ui` gets server-rendered list/search and form pages (TSX + htmx). There is no REST API and no OpenAPI contract: the browser talks HTML to the process that owns the domain, the database and the events. Domain, application, persistence and messaging are the ones of [nodejs-rest-api](../nodejs-rest-api/ARCHITECTURE.md); only the inbound adapter changes. `_base-projects/node-ssr-htmx/` is the hand-written reference; this template set generates the same code from the model.
+A Node.js service that renders its own UI on the server, generated from a ZDL model. A service annotated with `@ui` gets server-rendered list/search and form pages (TSX + htmx). There is no REST API and no OpenAPI contract: the browser talks HTML to the process that owns the domain, the database and the events. Domain, application, persistence and messaging are the ones of [nodejs-rest-api](../nodejs-rest-api/ARCHITECTURE.md); only the inbound adapter changes.
 
 ## Stack
 
@@ -50,7 +50,7 @@ tests/unit, tests/integration, tests/e2e, tests/support
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | `package.json`, `README.md`, prisma schema and migration, `src/{app,main,config,navigation}.ts`, `tests/support/infra.ts`, per aggregate the domain/persistence/publisher files, per service `define-<s>.ts`, per `@ui` service `<a>-form.ts` | overwritten |
-| Runtime | `src/infrastructure/**`, `src/styles/app.css`, `scripts/{dev,vitest}.mjs`, Playwright config and setups, `tests/unit/define-service.test.ts`, project files with nothing model-specific (`tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `docker-compose.yml`, `prisma.config.ts`, dotfiles) | overwritten; `raw: true` copies of `_base-projects/node-ssr-htmx`, checked by `scripts/sync-runtime-templates.mjs --check` |
+| Runtime | `src/infrastructure/**`, `src/styles/app.css`, `scripts/{dev,vitest}.mjs`, Playwright config and setups, `tests/unit/define-service.test.ts`, project files with nothing model-specific (`tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `docker-compose.yml`, `prisma.config.ts`, dotfiles) | overwritten; `raw: true`, copied as is |
 | Extension points | per `@ui` service `<a>-routes.tsx`, `views/<a>-list.tsx`, `views/<a>-form.tsx`; service, invariants and search as in nodejs-rest-api | written once (`overwrite: false`) |
 | Not generated | AsyncAPI/Avro contracts in `specs/`, behavioural tests (`tests/unit`, `tests/integration`, `tests/e2e`) | — |
 
@@ -91,7 +91,7 @@ Partials: `field-meta`, `enum-names`, `fieldset`, `ts-type` (shared). Labels use
 
 ## Verification
 
-`_base-projects/node-ssr-htmx/scripts/verify-generated.sh` generates into an empty folder twice (byte-identical), regenerates after editing an extension point and a generated file (the first is kept, the second restored), copies the contracts, behavioural tests and lockfile, then runs `npm ci`, `format`, `build`, `lint`, `test` and `test:e2e`. Result on 2026-12-10: build and lint green, Vitest 58/58, E2E 4/4. `scripts/compare-generated.sh` diffs the formatted generation with the reference app.
+`scripts/test.sh node-ssr-htmx [model]` (repo root) copies `archetypes/node`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: build and lint green, Vitest 58/58, E2E 4/4.
 
 ## Limits
 

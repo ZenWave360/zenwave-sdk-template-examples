@@ -6,7 +6,7 @@ Give this file to a coding agent together with three inputs:
 - **Target stack**: language, frameworks, persistence, messaging, UI.
 - **Source model**: a ZDL (and the OpenAPI/AsyncAPI contracts it produces), usually from an existing ZenWave example such as `zenwave-playground/examples/<name>`.
 
-Run `scripts/new-example.sh <name>` first. It creates `template-sets/<name>/` (the set) and `_base-projects/<name>/` (the reference app, temporary).
+Run `scripts/new-example.sh <name>` first. It creates `template-sets/<name>/`. Build the reference app in a working folder outside this repo (for example `../<name>-reference/`): it is scaffolding for the extraction and is not committed here.
 
 ---
 
@@ -25,9 +25,9 @@ Read:
 
 If the SDK repository is not readable from your working folder, ask for the files above to be copied into a gitignored `.reference/` folder.
 
-Write a brief of the target in `_base-projects/<name>/docs/BRIEF.md` (objective, source of truth, stack table, scope, non-goals, definition of done) and get it reviewed before writing code.
+Write a brief of the target in the reference app's `docs/BRIEF.md` (objective, source of truth, stack table, scope, non-goals, definition of done) and get it reviewed before writing code.
 
-## Phase A: reference app (`_base-projects/<name>/`)
+## Phase A: reference app (outside this repo)
 
 Hand-write the complete application for the source model in the target stack.
 
@@ -36,7 +36,7 @@ Hand-write the complete application for the source model in the target stack.
 - Aggregate-oriented persistence; transaction boundaries in application services.
 - Contracts (OpenAPI, AsyncAPI/Avro) are the source of truth; read them at runtime where the stack allows it instead of templating them.
 - Tests: domain invariants, aggregate persistence with owned entities, transaction rollback, REST contract, event publication, no events on rollback. Real infrastructure through Testcontainers (or the stack's equivalent).
-- Record decisions in `docs/DECISIONS.md` and differences from the source example in `docs/DIFFERENCES.md` (both in the base project).
+- Record decisions in `docs/DECISIONS.md` and differences from the source example in `docs/DIFFERENCES.md` (both in the reference app).
 
 Done when build, lint and all tests pass, and the owner has reviewed the open questions.
 
@@ -55,12 +55,12 @@ Extract templates that regenerate the reference app from the ZDL.
 
 - Pick or add an archetype in `archetypes/` (node, quarkus, spring-boot): only the build files and configuration the generated code needs to compile and run, no domain code.
 - Add a recipe for the set to `scripts/test.sh`: archetype, default model, generation steps, build command.
-- `scripts/test.sh <name> [model]` copies the archetype into `target/<name>-<model>/`, adds the model, generates, generates again into a second folder (must be identical), and compiles it (main and test sources). Only generated code is checked.
+- `scripts/test.sh <name> [model]` copies the archetype into `target/<name>-<model>/`, adds the model, generates and compiles it (main and test sources). Only generated code is checked.
 - Never hand-edit generated output: fix the template or the input.
 
 ## Finish
 
-Condense the base project's `docs/` into `template-sets/<name>/ARCHITECTURE.md`: stack, architecture, generated/runtime/extension table, template inventory (template, slot, target), decisions, limits, SDK gaps that affect the set. Fill in `template-sets/<name>/README.md` (use it, work on the templates). Add the example to the table in `README.md`. The owner decides when `_base-projects/<name>/` is deleted.
+Condense the reference app's `docs/` into `template-sets/<name>/ARCHITECTURE.md`: stack, architecture, generated/runtime/extension table, template inventory (template, slot, target), decisions, limits, SDK gaps that affect the set. Fill in `template-sets/<name>/README.md` (use it, work on the templates). Add the example to the table in `README.md`. The reference app stays out of this repo; the set, the archetype and the models are what remain.
 
 ## Working rules
 

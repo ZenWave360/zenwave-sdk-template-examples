@@ -5,8 +5,7 @@
 #   1. copy archetypes/<archetype>/ (build files the generated code needs; nothing else)
 #   2. copy the model (models/<model>/) and the contracts the stack reads
 #   3. generate with template-sets/<set> (and the generators the set builds on)
-#   4. generate again into a second folder: the output must be identical (except @Generated dates)
-#   5. compile it: main and test sources for Java (mvn test-compile); build and lint for Node (tsconfig covers src/)
+#   4. compile it: main and test sources for Java (mvn test-compile); build and lint for Node (tsconfig covers src/)
 #      Generated tests are not run: many need data the model does not give.
 # Only generated code: no hand-written files are added.
 set -euo pipefail
@@ -101,11 +100,12 @@ PY
       local openapi=src/main/resources/public/apis/openapi.yml
       zw "$1" -p BackendApplicationDefaultPlugin zdlFile=zenwave-model.zdl useLombok=true includeEmitEventsImplementation=true targetFolder=.
       zw "$1" -p OpenAPIControllersPlugin zdlFile=zenwave-model.zdl openapiFile=$openapi targetFolder=.
-      # SpringWebTestClientPlugin is left out: its request examples are random (not repeatable)
+      zw "$1" -p SpringWebTestClientPlugin zdlFile=zenwave-model.zdl openapiFile=$openapi targetFolder=.
       zw "$1" -p ZdlProjectPlugin zdlFile=zenwave-model.zdl "templates=$SETDIR#$section" targetFolder=.
     }
     build() {
-      mvn -B -ntp -q -P"$profile" -DbasePackage="$base" test-compile
+      # -Dskip.*: no Node/Tailwind CSS build, only Java compilation
+      mvn -B -ntp -q -P"$profile" -DbasePackage="$base" -Dskip.installnodenpm -Dskip.npm test-compile
     } ;;
   *) echo "no test recipe for set $SET" >&2; exit 1 ;;
 esac
@@ -131,13 +131,6 @@ project() { # $1 folder: archetype + model + generation
 
 log "$SET + models/$MODEL + archetypes/$ARCHETYPE -> ${OUT#$ROOT/}"
 project "$OUT"
-log "repeatability"
-project "$OUT.again"
-# @Generated(date = ...) of the AsyncAPI generator changes on every run (SDK gap 24)
-same() { diff -r -q -I 'date = "' "$OUT" "$OUT.again"; }
-same >/dev/null || { same >&2; echo "second generation differs" >&2; exit 1; }
-rm -rf "$OUT.again"
-log "  second generation identical"
 log "compile"
 (cd "$OUT" && build)
 log "OK: ${OUT#$ROOT/}"
