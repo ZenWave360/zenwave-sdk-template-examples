@@ -1,0 +1,98 @@
+# Quarkus: plan for the template set
+
+Working notes. Goal: replace the four Maven template jars (Java `*Templates` and `*Helpers` classes) with one template set run by `ZdlProjectPlugin`, like the other examples. Owner decision (2026-12-10): prepare now, convert when JS helpers land.
+
+## Why not now
+
+| Blocker | Detail |
+|---|---|
+| Java helpers | The templates call 60 helpers that `ZdlProjectPlugin` does not register (table below). `ZdlProjectTemplates` registers none; only `CustomHandlebarsHelpers` and `StringHelpers` are available. Rewriting them as partials is large and would be thrown away. |
+| AsyncAPI producers and consumers | Today `AsyncAPIGenerator` reads `asyncapi.yml` (generated from the ZDL by `ZDLToAsyncAPIPlugin`) and renders `producerByService` / `consumerByChannel`. `ZdlProjectPlugin` has `asyncApiAdapterByApi` / `asyncApiAdapterByChannel` (consumer adapters) only: no producer slots. Producers could come from ZDL `@asyncapi` events (`domainEvents`/`allDomainEvents` slots) instead, with templates rewritten against the ZDL model. |
+| OpenAPI slots need `apis` in the ZDL | `openApiByService` / `openApiByOperation` only see `apis { openapi(provider) ... }`. The e2e ZDLs declare none: `openapi.yml` is generated from the ZDL by `ZDLToOpenAPIPlugin` in the same Maven run. Order: `ZDLToOpenAPIPlugin` first, then `ZdlProjectPlugin` with a ZDL that references the generated file. The slot model (`operations`, `zdlMethod`) also differs from `OpenAPIControllersGenerator`'s (`serviceOperations`, request/response DTO names), so controller templates need rewriting, not only moving. |
+| No Java formatter | `ZdlProjectPlugin` runs no formatter. The jar flow formats Java output. Snapshots must be compared after a formatter (spotless/palantir, like Prettier in node-ssr-htmx). |
+| `skip*` functions | 16 Java lambdas (`skipEntityRepository`, `skipAggregateTransitions`, `skipEntityServiceTransitions`...) become entry `when:` expressions. Most are a `jsonPath` or option check; `skipAggregateTransitions` and `skipEntityServiceTransitions` walk aggregates, commands and services: JS helper candidates. |
+
+## Oracle
+
+The current jars are the reference. Before converting:
+
+1. `mvn install -DskipTests` in this repo, then for each e2e project (`order-fulfillment-quarkus`, `customer-address-relational`) generate into a clean copy (`e2e/regenerate.sh <name> --clean` on a copy, not in place).
+2. Keep the generated `src/` as `template-set/tests/<project>/expected/` after formatting; the case `model.zdl` is the project's `zenwave-model.zdl`, plus the generated `openapi.yml` / `asyncapi.yml` referenced from `apis`.
+3. Phase C as in the other examples: generate with the set into the e2e scaffold, build, run the Quarkus tests, check repeatability and `overwrite: false`.
+
+## Templates: slot, target, when
+
+`<pkg>` is a `layout.*` package (as `asPackageFolder`). Overwrite `false` = written once.
+
+| Template | Today (plugin, list) | Slot | Target | When | Overwrite |
+|---|---|---|---|---|---|
+| `core/domain/common/Aggregate.java` | backend, aggregate | aggregate | `<entitiesPackage>/{{aggregate.name}}.java` | | false |
+| `core/domain/common/AggregateTransitions.java` | backend, aggregate | aggregate | `<entitiesPackage>/{{aggregateTransitionsClassName aggregate}}.java` | lifecycle with transitions | false |
+| `core/domain/common/DomainEvent.java` | backend, domainEvents | domainEvents | `<domainEventsPackage>/{{event.name}}.java` | | false |
+| `core/domain/jpa/Entity.java` | backend, entity | entity | `<entitiesPackage>/{{entity.name}}.java` | not `@vo`/`@input` | true |
+| `core/domain/common/EntityTransitions.java` | backend, entity | entity | `<entitiesPackage>/{{entityServiceTransitionsClassName entity}}.java` | entity lifecycle used by a service transition | false |
+| `core/outbound/jpa/imperative/EntityRepository.java` | backend, entity | entity | `<outboundRepositoryPackage>/{{entity.className}}Repository.java` | aggregate root, not `@persistence` | false |
+| `infrastructure/jpa/imperative/EntityRepositoryImpl.java` | backend, entity | entity | `<infrastructureRepositoryPackage>/...RepositoryImpl.java` | same | false |
+| `infrastructure/jpa/imperative/BaseRepositoryIntegrationTest.java`, `EntityRepositoryIntegrationTest.java`, `inmemory/InMemoryJpaRepository.java`, `inmemory/EntityRepositoryInMemory.java` | backend, entity | entity | `src/test/java/<infrastructureRepository*Package>/...` | same | false |
+| `data/jpa/entity/1.json` | backend, entity | entity | `src/test/resources/data/jpa/{{entity.name}}/1.json` | aggregate root, not embedded | false |
+| `core/domain/common/DomainEnum.java`, `InputEnum.java`, `EventEnum.java` | backend, enum/inputEnum/eventEnum | enum, inputEnum, eventEnum | `<entitiesPackage>`, `<inboundDtosPackage>`, `<domainEventsPackage>` | event enum: not inline | true |
+| `core/inbound/dtos/InputOrOutput.java` | backend, input/output | input, output | `<inboundDtosPackage>/{{entity.className}}.java` | input: not inline | true |
+| `core/inbound/Service.java` | backend, service | service | `<inboundPackage>/{{service.name}}.java` | | true |
+| `core/implementation/imperative/ServiceImpl.java` | backend, service | service | `<coreImplementationPackage>/{{service.name}}Impl.java` | | false |
+| `core/implementation/mappers/ServiceMapper.java` | backend, service | service | `<coreImplementationMappersPackage>/{{service.name}}Mapper.java` | | false |
+| `core/implementation/jpa/imperative/ServiceTest.java` | backend, service | service | `src/test/java/<coreImplementationPackage>/{{service.name}}Test.java` | | false |
+| `adapters/events/EventListeners.java`, `EventListenersMapper.java` | backend, listenersByApi | **none in ZdlProjectPlugin** | `<adaptersEventsPackage>/{{listenerGroup.className}}[Mapper].java` | `implementEventListeners`; mapper: has mapper bindings | false |
+| `adapters/events/asyncapi/EventsMapper.java` | backend, asyncApiAdapterByApi | asyncApiAdapterByApi | `<adaptersEventsPackage>/EventsMapper.java` | | false |
+| `adapters/events/asyncapi/imperative/ConsumerService.java` | backend, asyncApiAdapterByChannel | asyncApiAdapterByChannel | `<adaptersEventsPackage>/{{consumerServiceName}}.java` | | false |
+| `core/domain/common/{Auditable,AuditorProvider,AuditingEntityListener}.java` | backend, single | single | `<entitiesCommonPackage>/...` | any `@auditing` | false |
+| `core/implementation/mappers/BaseMapper.java` | backend, single | single | `<coreImplementationMappersCommonPackage>/BaseMapper.java` | | false |
+| `core/implementation/mappers/EventsMapper.java` | backend, allServices | allServices | `<coreImplementationMappersPackage>/EventsMapper.java` | `includeEmitEventsImplementation` | false |
+| `config/RepositoriesInMemoryConfig.java`, `ServicesInMemoryConfig.java` | backend, allServices | allServices | `src/test/java/<moduleConfigPackage>/...` | | false |
+| `core/outbound/events/EventPublisher.java`, `infrastructure/events/DefaultEventPublisher.java`, test `InMemoryEventPublisher.java` | backend, allDomainEvents | allDomainEvents | `<outboundEventsPackage>`, `<infrastructureEventsPackage>` | has events | true |
+| `config/TestDataLoader-jpa.java`, `config/DockerComposeInitializer-jpa.java` | backend, single | single | `src/test/java/<configPackage>/...` | | false |
+| `data.sql` | backend, single | single | `src/test/resources/data.sql` | jpa | false |
+| `core/inbound/dtos/package-info.java`, `infrastructure/package-info.java` | backend, single | single | package folders | infrastructure: package differs from module base | false |
+| `ArchitectureTest.java`, `JMoleculesArchitectureTest.java` | backend, single | single | `src/test/java/<moduleBasePackage>/` | clean hexagonal layout; `useJMolecules` | false |
+| `web/common/PatchMap.java` | controllers, single | openApiByApi | `<adaptersWebCommonPackage>/PatchMap.java` | any PATCH path | true |
+| `web/mappers/BaseMapper.java` | controllers, single | single | `<adaptersWebMappersCommonPackage>/BaseMapper.java` | | true |
+| `web/mappers/ServiceDTOsMapper.java` | controllers, service | openApiByService | `<adaptersWebMappersPackage>/{{groupName}}DTOsMapper.java` | | false |
+| `web/jaxrs/ServiceApiController.java` | controllers, service | openApiByService | `<adaptersWebPackage>/{{groupName}}ApiController.java` | | true |
+| `web/jaxrs/ServiceApiControllerTest.java` | controllers, service | openApiByService | test `<adaptersWebPackage>/...ApiControllerTest.java` | controller tests on | false |
+| `partials/Operation.java`, `BaseQuarkusHttpTest.java`, `ServiceIT.java`, `OperationIT.java`, `BusinessFlowTest.java` | HTTP tests | openApiByApi / openApiByService / openApiByOperation; business flow has no slot | test packages | | mixed |
+| `shared/producer/mocks/EventsProducerInMemoryContext.java` (SDK), `shared/producer/IProducer.java` (SDK), `smallrye/producer/Producer.java`, `InMemoryEventsProducer.java` | AsyncAPI, producer / producerByService | **none**: rewrite on `allDomainEvents` / ZDL `@asyncapi` events | `<producerApiPackage>`, `producerImplementationPackage` | provider role | true |
+| `shared/consumer/imperative/IServiceByChannel.java` (SDK), `smallrye/consumer/imperative/Consumer.java` | AsyncAPI, consumerByChannel | asyncApiAdapterByChannel (model differs) | `<consumerApiPackage>/...` | | true |
+
+Partials (about 30 under `core/**/partials`, `SpringWebTestClientGenerator/partials`, `smallrye/producer/partials`) move as they are. `shared/*` templates come from the SDK `asyncapi-generator` jar today: copy them into the set (or `include: classpath:...` if the SDK publishes them as a set).
+
+## Helpers to port as JS
+
+Source: SDK `BackendApplicationDefaultHelpers` (BAD), `OpenAPIControllersHelpers` (OAC), `SpringWebTestClientHelpers` (SWTC), `AsyncAPIHandlebarsHelpers` (AA), and this repo's `BackendApplicationQuarkusHelpers` (BAQ), `OpenAPIControllersQuarkusHelpers` (OACQ), `QuarkusHttpTestHelpers`. BAQ overrides take precedence today.
+
+| Group | Helpers | Source |
+|---|---|---|
+| Java types | `javaType`, `fieldType`, `fieldTypeInitializer`, `relationshipFieldType`, `relationshipFieldTypeInitializer`, `entityLifecycleFieldType`, `lifecycleFieldType`, `idFieldInitialization`, `idForStringInterpolation`, `entityOrNull`, `returnType`, `methodParameterType` | BAQ over BAD |
+| Annotations, class shape | `fieldValidationAnnotations`, `abstractClass`, `addExtends`, `annotate` | BAD, engine |
+| Method signatures | `methodParametersSignature`, `methodParametersCallSignature`, `nullableMethodParametersSignature`, `idParamsCallSignature`, `naturalIdsRepoMethodSignature`, `naturalIdsRepoMethodCallSignature`, `mapperInputSignature`, `mapperInputCallSignature`, `mapperInputAnnotations`, `logMethodCall`, `wrapWithMapper`, `populateField` | BAQ over BAD |
+| Lifecycle | `aggregateTransitionsClassName`, `entityServiceTransitionsClassName`, `transitionMethodName`, `transitionTargets`, `singleTransitionTo`, `transitionNaturalIdExpression`, `commandFromStatesSignature`, `entityCommandFromStatesSignature` | BAD |
+| Events | `eventsProducerInterface`, `eventsProducerInstance`, `operationNameForEvent` | BAD |
+| JAX-RS | `jaxrsMethodParameters`, `jaxrsReturnType`, `serviceCall`, `httpPath`, `verbAnnotation`, `methodParameters`, `asMethodParametersInitializer`, `asMethodParameterValues` | OACQ, OAC |
+| HTTP tests | `asDtoName`, `newPropertyObject` | SWTC, QuarkusHttpTestHelpers |
+| AsyncAPI | `producerInterfaceName`, `producerClassName`, `producerInMemoryName`, `consumerName`, `consumerServiceInterfaceName`, `methodSuffix`, `runtimeHeadersMap` | AA |
+| Generic, missing in `ZdlProjectPlugin` | `capitalize`, `upper`, `defaultIfEmpty`, `initVisited` | Handlebars `StringHelpers` / engine: check which are registered |
+
+Many depend on the processed ZDL model and on `ZDLJavaSignatureUtils` / `ZDLFindUtils`: the JS versions need the same model keys (`aggregateCommandsForMethod`, `method.transition`, `listenerGroup`...), which `ZdlProjectPlugin` must expose too.
+
+## SDK gaps to report
+
+- `ZdlProjectPlugin` has no slot for `listenersByApi` (internal `@listener` bindings) nor for AsyncAPI producers.
+- Java (or any) formatter option for `ZdlProjectPlugin`, or a documented post-generation step.
+- OpenAPI slots only from ZDL `apis`; a chain `ZDLToOpenAPI` → `ZdlProjectPlugin` with the generated file needs documenting.
+- Helper set: a way to reuse the SDK's Java helpers from a set (a `helpers: classpath:...BackendApplicationDefaultHelpers` entry) would avoid porting 50 helpers to JS for a Java target.
+
+## Order of work when unblocked
+
+1. Oracle snapshots (above).
+2. Backend (`entity`, `aggregate`, `service`, `single` slots): largest, no OpenAPI/AsyncAPI.
+3. Controllers and HTTP tests on OpenAPI slots.
+4. AsyncAPI producers/consumers.
+5. Phase C on both e2e projects; retire the jars, `README.md`, `ARCHITECTURE.md`.
