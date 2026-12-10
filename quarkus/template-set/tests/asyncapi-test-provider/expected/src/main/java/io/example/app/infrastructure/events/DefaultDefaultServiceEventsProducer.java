@@ -40,7 +40,7 @@ import org.slf4j.LoggerFactory;
 @RegisterForReflection(
 		targets = { CustomerEvent.class, CustomerDeleted.class, CustomerUpdated.class, CustomerCreated.class, })
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:48.3417891+01:00")
+		date = "2026-12-10T17:46:11.2934958+01:00")
 public class DefaultDefaultServiceEventsProducer implements DefaultServiceEventsProducer {
 
 	public static final String TYPE_ID_HEADER = "__TypeId__";
@@ -82,7 +82,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		headers = headers != null ? headers : new CustomerEventHeaders();
 		// same map as CustomerEventHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventChannelEmitter, body, headers, customerEventChannelTimeout);
@@ -97,7 +97,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerDeletedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -112,7 +112,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerUpdatedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -127,7 +127,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerCreatedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -141,7 +141,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		headers = headers != null ? headers : new CustomerEventHeaders();
 		// same map as CustomerEventHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventChannelEmitter, body, headers, customerEventChannelTimeout);
@@ -155,7 +155,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		headers = headers != null ? headers : new CustomerEventHeaders();
 		// same map as CustomerEventHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventChannelEmitter, body, headers, customerEventChannelTimeout);
@@ -170,7 +170,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerDeletedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -185,7 +185,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerUpdatedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -200,7 +200,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerCreatedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -215,7 +215,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerDeletedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -230,7 +230,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerUpdatedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);
@@ -245,7 +245,7 @@ public class DefaultDefaultServiceEventsProducer implements DefaultServiceEvents
 		// same map as CustomerCreatedHeaders._runtimeheaders (package-private in the
 		// port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(customerEventsChannelEmitter, body, headers, customerEventsChannelTimeout);

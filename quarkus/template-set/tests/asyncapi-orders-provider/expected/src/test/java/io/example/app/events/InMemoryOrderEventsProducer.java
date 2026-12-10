@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
  */
 @Vetoed
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:36.2022267+01:00")
+		date = "2026-12-10T17:46:06.0322449+01:00")
 public class InMemoryOrderEventsProducer implements OrderEventsProducer {
 
 	protected Logger log = LoggerFactory.getLogger(getClass());

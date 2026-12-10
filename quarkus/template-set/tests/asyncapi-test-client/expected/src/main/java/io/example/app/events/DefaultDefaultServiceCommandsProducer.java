@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
 @ApplicationScoped
 @RegisterForReflection(targets = { Customer.class, })
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:43.8990837+01:00")
+		date = "2026-12-10T17:46:09.2109747+01:00")
 public class DefaultDefaultServiceCommandsProducer implements DefaultServiceCommandsProducer {
 
 	public static final String TYPE_ID_HEADER = "__TypeId__";
@@ -73,7 +73,7 @@ public class DefaultDefaultServiceCommandsProducer implements DefaultServiceComm
 		headers = headers != null ? headers : new CustomerHeaders();
 		// same map as CustomerHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("tracingId", "$tracingIdSupplier")));
 		Object body = payload;
 		return sendMessage(createCustomerChannelEmitter, body, headers, createCustomerChannelTimeout);

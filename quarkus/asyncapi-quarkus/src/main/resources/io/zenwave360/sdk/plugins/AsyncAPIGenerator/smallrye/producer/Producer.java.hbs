@@ -112,7 +112,7 @@ public class {{producerClassName serviceName operationRoleType}} implements {{pr
         {{~#if (hasRuntimeHeaders message)}}
         headers = headers != null ? headers : new {{message.x--javaTypeSimpleName}}Headers();
         // same map as {{message.x--javaTypeSimpleName}}Headers._runtimeheaders (package-private in the port)
-        processRuntimeHeaders(payload, headers, java.util.Map.of({{{runtimeHeadersMap message}}}));
+        processRuntimeHeaders(payload, headers, java.util.Map.ofEntries({{{runtimeHeadersMap message}}}));
         {{~/if}}
         Object body = {{#if (hasEnterpriseEnvelope operation)}}wrap(payload){{else}}payload{{/if}};
         return sendMessage({{asInstanceName operation.x--channel}}Emitter, body, headers, {{asInstanceName operation.x--channel}}Timeout);

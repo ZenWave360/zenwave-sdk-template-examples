@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
 @ApplicationScoped
 @RegisterForReflection(targets = { OrderPlaced.class, OrderPaid.class, OrderShipped.class, OrderCancelled.class, })
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:36.102627+01:00")
+		date = "2026-12-10T17:46:06.0020781+01:00")
 public class DefaultOrderEventsProducer implements OrderEventsProducer {
 
 	public static final String TYPE_ID_HEADER = "__TypeId__";
@@ -94,7 +94,7 @@ public class DefaultOrderEventsProducer implements OrderEventsProducer {
 		headers = headers != null ? headers : new OrderPlacedHeaders();
 		// same map as OrderPlacedHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("ce-id", "$message.payload#{#this.id}"),
 						java.util.Map.entry("ce-source", "$message.payload#{\"Order\"}"),
 						java.util.Map.entry("ce-specversion", "$message.payload#{\"1.0\"}"),
@@ -112,7 +112,7 @@ public class DefaultOrderEventsProducer implements OrderEventsProducer {
 		headers = headers != null ? headers : new OrderPaidHeaders();
 		// same map as OrderPaidHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("ce-id", "$message.payload#{#this.id}"),
 						java.util.Map.entry("ce-source", "$message.payload#{\"Order\"}"),
 						java.util.Map.entry("ce-specversion", "$message.payload#{\"1.0\"}"),
@@ -130,7 +130,7 @@ public class DefaultOrderEventsProducer implements OrderEventsProducer {
 		headers = headers != null ? headers : new OrderShippedHeaders();
 		// same map as OrderShippedHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("ce-id", "$message.payload#{#this.id}"),
 						java.util.Map.entry("ce-source", "$message.payload#{\"Order\"}"),
 						java.util.Map.entry("ce-specversion", "$message.payload#{\"1.0\"}"),
@@ -148,7 +148,7 @@ public class DefaultOrderEventsProducer implements OrderEventsProducer {
 		headers = headers != null ? headers : new OrderCancelledHeaders();
 		// same map as OrderCancelledHeaders._runtimeheaders (package-private in the port)
 		processRuntimeHeaders(payload, headers,
-				java.util.Map.of(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
+				java.util.Map.ofEntries(java.util.Map.entry("kafka_messageKey", "$message.payload#/id"),
 						java.util.Map.entry("ce-id", "$message.payload#{#this.id}"),
 						java.util.Map.entry("ce-source", "$message.payload#{\"Order\"}"),
 						java.util.Map.entry("ce-specversion", "$message.payload#{\"1.0\"}"),

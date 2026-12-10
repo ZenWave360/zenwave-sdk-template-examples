@@ -7,7 +7,7 @@ import java.util.Map;
  *
  */
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:44.0950484+01:00")
+		date = "2026-12-10T17:46:09.3437387+01:00")
 public interface ICustomerEventsChannelConsumerService {
 
 	/**

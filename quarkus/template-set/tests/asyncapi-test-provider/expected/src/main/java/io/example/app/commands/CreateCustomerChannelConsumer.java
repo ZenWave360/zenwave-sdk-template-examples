@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 @ApplicationScoped
 @RegisterForReflection(targets = { Customer.class, })
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:48.248809+01:00")
+		date = "2026-12-10T17:46:11.2601061+01:00")
 public class CreateCustomerChannelConsumer {
 
 	public static final String TYPE_ID_HEADER = "__TypeId__";

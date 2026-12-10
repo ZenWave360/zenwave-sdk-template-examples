@@ -140,3 +140,11 @@ From the plan:
 3. Controllers and HTTP tests on OpenAPI slots.
 4. AsyncAPI producers/consumers.
 5. Phase C on both e2e projects; retire the jars, `README.md`, `ARCHITECTURE.md`.
+
+## Phase C (e2e with the set)
+
+`template-set/scripts/phase-c.sh <project>` regenerates an e2e project with the set on a temporary copy: specs from the ZDL, `apis { openapi(provider) }` added to the ZDL, generation, a second generation identical, hand-written files restored and kept by a regeneration without force (`overwrite: false` on the 37 files the jar writes once), then the build.
+- `order-fulfillment-quarkus`: `mvn verify -DskipITs=false`, 27 tests + 1 IT pass. Same sources as the committed project except the jar `null` comment in the service mapper.
+- `customer-address-relational`: 19 tests pass; the generated `CustomerApiIntegrationTest` is a skeleton (empty path params, same with the jars) and is not run.
+- Fixed on the way: the SmallRye producer wrapped `runtimeHeadersMap` (now `Map.entry` list) in `Map.of`; now `Map.ofEntries`, jar and set (SDK gap 30 for SpringCloudStream3).
+- Still with the jars: the e2e poms (`-Pzenwave`) and their e2e tests. Next: move them to `ZdlProjectPlugin` with the set and retire the jars.

@@ -86,63 +86,80 @@ generators:
         template: templates/src/main/java/core/domain/common/Auditable.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.entitiesCommonPackage}}/Auditable.java'
         when: '{{#if (jsonPath zdl "$.entities[*].options.auditing")}}true{{/if}}'
+        overwrite: false
       - slot: single
         template: templates/src/main/java/core/domain/common/AuditorProvider.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.entitiesCommonPackage}}/AuditorProvider.java'
         when: '{{#if (jsonPath zdl "$.entities[*].options.auditing")}}true{{/if}}'
+        overwrite: false
       - slot: single
         template: templates/src/main/java/core/domain/common/AuditingEntityListener.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.entitiesCommonPackage}}/AuditingEntityListener.java'
         when: '{{#if (jsonPath zdl "$.entities[*].options.auditing")}}true{{/if}}'
+        overwrite: false
       - slot: single
         template: templates/src/main/java/core/implementation/mappers/BaseMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.coreImplementationMappersCommonPackage}}/BaseMapper.java'
+        overwrite: false
       - slot: single
         template: templates/src/main/java/core/inbound/dtos/package-info.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.inboundDtosPackage}}/package-info.java'
+        overwrite: false
       - slot: single
         template: templates/src/main/java/infrastructure/package-info.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.infrastructurePackage}}/package-info.java'
         when: '{{#unless (eq layout.moduleBasePackage layout.infrastructurePackage)}}true{{/unless}}'
+        overwrite: false
       - slot: single
         template: templates/src/test/java/config/TestDataLoader-jpa.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.configPackage}}/TestDataLoader.java'
+        overwrite: false
       - slot: single
         template: templates/src/test/java/config/DockerComposeInitializer-jpa.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.configPackage}}/DockerComposeInitializer.java'
+        overwrite: false
       - slot: single
         template: templates/src/test/resources/data.sql.hbs
         target: src/test/resources/data.sql
         when: '{{eq persistence "jpa"}}'
+        overwrite: false
       - slot: single
         template: templates/src/test/java/ArchitectureTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.moduleBasePackage}}/ArchitectureTest.java'
         when: '{{#if zdl.config.layout}}{{#if (eq zdl.config.layout "CleanHexagonalProjectLayout")}}true{{/if}}{{else}}true{{/if}}'  # default layout
+        overwrite: false
       - slot: single
         template: templates/src/test/java/JMoleculesArchitectureTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.moduleBasePackage}}/JMoleculesArchitectureTest.java'
         when: '{{useJMolecules}}'
+        overwrite: false
       - slot: allServices
         template: templates/src/test/java/config/RepositoriesInMemoryConfig.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.moduleConfigPackage}}/RepositoriesInMemoryConfig.java'
+        overwrite: false
       - slot: allServices
         template: templates/src/test/java/config/ServicesInMemoryConfig.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.moduleConfigPackage}}/ServicesInMemoryConfig.java'
+        overwrite: false
       - slot: allServices
         template: templates/src/main/java/core/implementation/mappers/EventsMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.coreImplementationMappersPackage}}/EventsMapper.java'
         when: '{{includeEmitEventsImplementation}}'
+        overwrite: false
       # --- aggregates and domain events
       - slot: aggregate
         template: templates/src/main/java/core/domain/common/Aggregate.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{aggregate.name}}.java'
+        overwrite: false
       - slot: aggregate
         template: templates/src/main/java/core/domain/common/AggregateTransitions.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{aggregateTransitionsClassName aggregate}}.java'
         when: '{{hasAggregateTransitions aggregate}}'
+        overwrite: false
       - slot: domainEvents
         template: templates/src/main/java/core/domain/common/DomainEvent.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.domainEventsPackage}}/{{event.name}}.java'
+        overwrite: false
       # --- inputs, outputs, services
       - slot: input
         template: templates/src/main/java/core/inbound/dtos/InputOrOutput.java.hbs
@@ -157,12 +174,15 @@ generators:
       - slot: service
         template: templates/src/main/java/core/implementation/imperative/ServiceImpl.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.coreImplementationPackage}}/{{service.name}}Impl.java'
+        overwrite: false
       - slot: service
         template: templates/src/main/java/core/implementation/mappers/ServiceMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.coreImplementationMappersPackage}}/{{service.name}}Mapper.java'
+        overwrite: false
       - slot: service
         template: templates/src/test/java/core/implementation/jpa/imperative/ServiceTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.coreImplementationPackage}}/{{service.name}}Test.java'
+        overwrite: false
       # --- enums
       - slot: enum
         template: templates/src/main/java/core/domain/common/DomainEnum.java.hbs
@@ -183,35 +203,43 @@ generators:
         template: templates/src/main/java/core/domain/common/EntityTransitions.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{entityServiceTransitionsClassName entity}}.java'
         when: '{{hasEntityServiceTransitionMethods entity}}'
+        overwrite: false
       # --- per aggregate root (an @aggregate or @lifecycle entity, or the root of an `aggregate` declaration)
       - slot: entity
         template: templates/src/main/java/core/outbound/jpa/imperative/EntityRepository.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.outboundRepositoryPackage}}/{{entity.className}}Repository.java'
         when: '{{hasRepository entity}}'
+        overwrite: false
       - slot: entity
         template: templates/src/main/java/infrastructure/jpa/imperative/EntityRepositoryImpl.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/{{entity.className}}RepositoryImpl.java'
         when: '{{hasRepository entity}}'
+        overwrite: false
       - slot: entity
         template: templates/src/test/java/infrastructure/jpa/imperative/EntityRepositoryIntegrationTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/{{entity.className}}RepositoryIntegrationTest.java'
         when: '{{hasRepository entity}}'
+        overwrite: false
       - slot: entity
         template: templates/src/test/java/infrastructure/jpa/imperative/inmemory/EntityRepositoryInMemory.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/inmemory/{{entity.className}}RepositoryInMemory.java'
         when: '{{hasRepository entity}}'
+        overwrite: false
       - slot: entity
         template: templates/src/test/java/infrastructure/jpa/imperative/BaseRepositoryIntegrationTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryCommonPackage}}/BaseRepositoryIntegrationTest.java'
         when: '{{hasRepository entity}}'
+        overwrite: false
       - slot: entity
         template: templates/src/test/java/infrastructure/jpa/imperative/inmemory/InMemoryJpaRepository.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/inmemory/InMemoryJpaRepository.java'
         when: '{{hasRepository entity}}'
+        overwrite: false
       - slot: entity
         template: templates/src/test/resources/data/jpa/entity/1.json.hbs
         target: 'src/test/resources/data/{{persistence}}/{{entity.name}}/1.json'
         when: '{{hasTestData entity}}'
+        overwrite: false
       # --- in-process domain events (CDI)
       - slot: allDomainEvents
         template: templates/src/main/java/core/outbound/events/EventPublisher.java.hbs
@@ -227,18 +255,22 @@ generators:
         template: templates/src/main/java/adapters/events/EventListeners.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/{{listenerGroup.className}}.java'
         when: '{{implementEventListeners}}'
+        overwrite: false
       - slot: listenersByApi
         template: templates/src/main/java/adapters/events/EventListenersMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersEventsMappersPackage}}/{{listenerGroup.className}}Mapper.java'
         when: '{{#if implementEventListeners}}{{#if listenerGroup.mapperBindings}}true{{/if}}{{/if}}'
+        overwrite: false
       - slot: asyncApiAdapterByApi
         template: templates/src/main/java/adapters/events/asyncapi/EventsMapper.java.hbs
         target: '{{asyncapiAdaptersModulePrefix}}src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/EventsMapper.java'
         when: '{{implementEventListeners}}'
+        overwrite: false
       - slot: asyncApiAdapterByChannel
         template: templates/src/main/java/adapters/events/asyncapi/imperative/ConsumerService.java.hbs
         target: '{{asyncapiAdaptersModulePrefix}}src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/{{consumerServiceName}}.java'
         when: '{{implementEventListeners}}'
+        overwrite: false
       # --- JAX-RS controllers and HTTP tests, from the ZDL apis openapi(provider) contract (operations grouped by tag)
       - slot: openApiByApi
         template: templates/src/main/java/web/common/PatchMap.java.hbs
@@ -251,6 +283,7 @@ generators:
       - slot: openApiByService
         template: templates/src/main/java/web/mappers/ServiceDTOsMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersWebMappersPackage}}/{{controllerName operations}}DTOsMapper.java'
+        overwrite: false
       - slot: openApiByService
         template: templates/src/main/java/web/jaxrs/ServiceApiController.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiController.java'
@@ -258,16 +291,20 @@ generators:
         template: templates/src/test/java/web/jaxrs/ServiceApiControllerTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiControllerTest.java'
         when: '{{includeControllerTests}}'
+        overwrite: false
       - slot: openApiByService
         template: templates/src/test/java/web/http/ServiceIT.java.hbs
         target: 'src/test/java/{{asPackageFolder (jsonPath (httpTestsModel operations) "$.testsPackage")}}/{{httpTestsName operations}}{{testSuffix}}.java'
+        overwrite: false
       - slot: openApiByApi
         template: templates/src/test/java/web/http/BaseQuarkusHttpTest.java.hbs
         target: 'src/test/java/{{asPackageFolder (jsonPath (httpTestsModel operations) "$.baseTestClassPackage")}}/BaseQuarkusHttpTest.java'
+        overwrite: false
       - slot: openApiByApi
         template: templates/src/test/java/web/http/BusinessFlowTest.java.hbs
         target: 'src/test/java/{{asPackageFolder (jsonPath (httpTestsModel operations) "$.testsPackage")}}/{{businessFlowTestName}}.java'
         when: '{{#if businessFlowTestName}}true{{/if}}'
+        overwrite: false
   # AsyncAPI producers and consumers (SmallRye Reactive Messaging), run by the AsyncAPI generator plugin
   # on the asyncapi.yml generated from the ZDL. No extends: the SDK shared/... interfaces are resolved by location.
   asyncapi-quarkus:

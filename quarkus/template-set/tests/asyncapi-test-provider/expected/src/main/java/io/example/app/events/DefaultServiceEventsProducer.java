@@ -6,7 +6,7 @@ import io.example.app.events.dtos.*;
  *
  */
 @jakarta.annotation.Generated(value = "io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin",
-		date = "2026-12-10T12:40:48.2724037+01:00")
+		date = "2026-12-10T17:46:11.2681211+01:00")
 public interface DefaultServiceEventsProducer {
 
 	/**
