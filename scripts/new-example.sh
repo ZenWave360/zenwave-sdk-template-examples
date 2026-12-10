@@ -17,7 +17,7 @@ requires:
   zenwave-sdk: '>=2.11'
 generators:
   $section:
-    # no \`extends\`: nothing is inherited from the Java backend templates
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin   # no base templates
     templates: []
 YAML
 
