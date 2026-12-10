@@ -1,4 +1,0 @@
-plugin: backend-quarkus
-basePackage: io.example.app
-persistence: jpa
-implementEventListeners: true

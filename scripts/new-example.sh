@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Create the skeleton of a new template example. Usage: scripts/new-example.sh <name> [section]
+#   template-sets/<name>/   manifest, templates, README.md, ARCHITECTURE.md
+#   _base-projects/<name>/  the hand-written reference app the templates are extracted from (temporary)
+# Add a recipe for <name> to scripts/test.sh (archetype, generation, build) once the set generates something.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 name="${1:?usage: scripts/new-example.sh <name> [section]}"
 section="${2:-backend-$name}"
 [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "name must be kebab-case: $name" >&2; exit 1; }
-[[ -e "$name" ]] && { echo "already exists: $name" >&2; exit 1; }
+set_dir="template-sets/$name"; base_dir="_base-projects/$name"
+[[ -e "$set_dir" || -e "$base_dir" ]] && { echo "already exists: $name" >&2; exit 1; }
 
-mkdir -p "$name/template-set/templates" "$name/template-set/tests/default/expected" "$name/sample-project/docs"
+mkdir -p "$set_dir/templates" "$base_dir/docs"
 
-cat > "$name/template-set/zenwave-templates.yml" <<YAML
+cat > "$set_dir/zenwave-templates.yml" <<YAML
 name: $section
 description: TODO one line describing the generated stack.
 requires:
@@ -21,12 +25,7 @@ generators:
     templates: []
 YAML
 
-cat > "$name/template-set/tests/default/options.yml" <<YAML
-plugin: $section
-YAML
-touch "$name/template-set/tests/default/model.zdl"
-
-cat > "$name/sample-project/docs/BRIEF.md" <<MD
+cat > "$base_dir/docs/BRIEF.md" <<MD
 # Brief: $name
 
 Working notes, not documentation. See ../../../NEW-EXAMPLE.md for the process.
@@ -41,19 +40,18 @@ Working notes, not documentation. See ../../../NEW-EXAMPLE.md for the process.
 ## Definition of done
 MD
 
-cat > "$name/README.md" <<MD
+cat > "$set_dir/README.md" <<MD
 # $name
 
 ZenWave SDK template set that generates TODO from a ZDL model. Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 \`\`\`bash
-cd template-set
-jbang zw -p TemplateSetCheck 'templates=.#$section'              # static check
-jbang zw -p TemplateSetCheck 'templates=.#$section' test=true    # snapshot tests
+jbang zw -p TemplateSetCheck 'templates=template-sets/$name#$section'   # static check
+scripts/test.sh $name <model>                                           # generate on an archetype, build, test
 \`\`\`
 MD
 
-cat > "$name/ARCHITECTURE.md" <<MD
+cat > "$set_dir/ARCHITECTURE.md" <<MD
 # $name: architecture
 
 ## Stack
@@ -65,4 +63,4 @@ cat > "$name/ARCHITECTURE.md" <<MD
 ## Limits
 MD
 
-echo "created $name/ (section $section). Next: fill sample-project/docs/BRIEF.md and give NEW-EXAMPLE.md to an agent."
+echo "created $set_dir/ and $base_dir/ (section $section). Next: fill $base_dir/docs/BRIEF.md and give NEW-EXAMPLE.md to an agent."

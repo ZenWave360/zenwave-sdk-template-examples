@@ -1,6 +1,0 @@
-plugin: asyncapi-quarkus
-apiFile: asyncapi.yml
-role: provider
-modelPackage: io.example.app.events.dtos
-producerApiPackage: io.example.app.events
-consumerApiPackage: io.example.app.commands

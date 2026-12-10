@@ -1,0 +1,57 @@
+/**
+ * UI controls: control types: one field per row of the type table, plus @widget and a large maxlength.
+ */
+config {
+    title "UI Controls"
+    basePackage "com.example.controls"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+@aggregate
+entity Product {
+    name String required minlength(2) maxlength(80)
+    description String maxlength(2000)
+    @widget("textarea") notes String
+    sku String required pattern(/^[A-Z]{3}-[0-9]+$/)
+    quantity Integer required min(0) max(1000)
+    weight Long
+    price BigDecimal required min(0)
+    available Boolean
+    releaseDate LocalDate
+    lastRestock Instant
+    category Category required
+    @json dimensions Dimension[] maxlength(3) {
+        label String required
+        value BigDecimal
+    }
+}
+
+entity Variant {
+    color Color required
+    stock Integer min(0)
+    discontinued Boolean
+}
+
+enum Category { BOOK, MUSIC, VIDEO }
+enum Color { RED, GREEN }
+
+relationship OneToMany {
+    Product{variants minlength(1)} to Variant{product required}
+}
+
+input ProductCriteria {
+    name String
+    sku String
+}
+
+@ui("/products")
+service ProductService for (Product) {
+    createProduct(Product) Product
+    getProduct(id) Product?
+    updateProduct(id, Product) Product?
+    deleteProduct(id)
+    @paginated
+    searchProducts(ProductCriteria) Product[]
+}
