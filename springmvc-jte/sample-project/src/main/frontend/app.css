@@ -1,0 +1,15 @@
+@import 'tailwindcss' source(none);
+@source "../jte";
+@plugin "daisyui" {
+  themes: corporate --default;
+}
+
+/* htmx indicators (htmx-config includeIndicatorStyles: false, see layout.jte) */
+.htmx-indicator {
+  opacity: 0;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  opacity: 1;
+  transition: opacity 200ms ease-in;
+}

@@ -1,0 +1,60 @@
+name: backend-springmvc-jte
+description: >-
+  Spring MVC + jte + htmx UI layer (Tailwind/daisyUI) for `@ui` services, on top of a ZenWave
+  Spring Boot backend generated separately. Typed views: one record per page, typed components.
+requires:
+  zenwave-sdk: '>=2.11'
+# Form objects, form mappers and their partials come from the Thymeleaf set (same forms, other views).
+include:
+  - ../../springmvc/template-set
+generators:
+  backend-springmvc-jte:
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    templates:
+      - slot: service
+        template: templates/java/Form.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Form.java'
+        when: '{{service.options.ui}}'
+      - slot: service
+        template: templates/java/FormMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}FormMapper.java'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/jte/java/Views.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Views.java'
+        when: '{{service.options.ui}}'
+      - slot: service
+        template: templates/jte/java/Controller.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Controller.java'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/jte/views/form.jte.hbs
+        target: 'src/main/jte/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}Form.jte'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/jte/views/list.jte.hbs
+        target: 'src/main/jte/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.jte'
+        when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: allServices
+        template: templates/jte/views/layout.jte.hbs
+        target: src/main/jte/layout.jte
+        overwrite: false
+
+      # --- runtime: no entity names (source: sample-project, scripts/sync-runtime-templates.sh)
+      - { slot: allServices, template: templates/runtime/java/ui/FormErrors.java, target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/FormErrors.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/LayoutModel.java, target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/LayoutModel.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/LayoutModelAdvice.java, target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/LayoutModelAdvice.java' }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/checkbox.jte, target: src/main/jte/components/checkbox.jte }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/csrf.jte, target: src/main/jte/components/csrf.jte }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/errorSummary.jte, target: src/main/jte/components/errorSummary.jte }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/fieldError.jte, target: src/main/jte/components/fieldError.jte }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/input.jte, target: src/main/jte/components/input.jte }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/select.jte, target: src/main/jte/components/select.jte }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/textarea.jte, target: src/main/jte/components/textarea.jte }
+      - { slot: single, template: templates/runtime/src/main/jte/components/pager.jte, target: src/main/jte/components/pager.jte, raw: true }
+      - { slot: single, template: templates/runtime/src/main/frontend/app.css, target: src/main/frontend/app.css, raw: true }
+      - { slot: single, template: templates/runtime/src/main/resources/static/error/404.html, target: src/main/resources/static/error/404.html, raw: true }

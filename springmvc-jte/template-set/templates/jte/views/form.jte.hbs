@@ -1,0 +1,66 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~assignRoot "ui" service.options.ui}}
+{{~assignRoot "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+@import {{layout.adaptersPackage}}.ui.{{aggregate.className}}Views
+@import {{layout.adaptersPackage}}.ui.LayoutModel
+@param LayoutModel layout
+@param {{aggregate.className}}Views.FormView view
+@param String fragment = null
+!{var form = view.form();}
+!{var errors = view.errors();}
+!{var title = view.isNew() ? "New {{entityLabel}}" : "Edit {{entityLabel}}";}
+!{var action = view.isNew() ? "{{ui}}" : "{{ui}}/" + view.id();}
+{{#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+{{~> templates/jte/partials/fieldset collection=field.name rowType=field.type fields=embedded.fields maxItems=field.validations.maxlength.value}}
+{{/with}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
+{{~> templates/jte/partials/fieldset collection=rel.fieldName rowType=rel.otherEntityName fields=owned.fields maxItems=rel.validations.maxlength.value}}
+{{/with}}{{/if}}{{/each}}
+{{~assignRoot "first" true}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json~}}
+@{{#if first}}if{{else}}elseif{{/if}}("{{field.name}}".equals(fragment))
+${ {{~field.name~}} }{{assignRoot "first" false}}
+{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide~}}
+@{{#if first}}if{{else}}elseif{{/if}}("{{rel.fieldName}}".equals(fragment))
+${ {{~rel.fieldName~}} }{{assignRoot "first" false}}
+{{/if}}{{/each}}
+{{~#unless first~}}
+@else
+{{/unless~}}
+@template.layout(layout = layout, title = title, content = @`<div class="mb-4 flex items-center justify-between">
+    <h1 class="text-2xl font-bold">${title}</h1>
+    @if(!view.isNew())
+      <form action="${action}" method="post" hx-confirm="Delete this {{entityLabel}}?">
+        @template.components.csrf(layout = layout)
+        <input type="hidden" name="_method" value="delete" />
+        <button type="submit" class="btn btn-error btn-outline">Delete</button>
+      </form>
+    @endif
+  </div>
+
+  <form id="{{aggregate.instanceName}}Form" action="${action}" method="post" class="card bg-base-100 p-6 shadow-sm">
+    @template.components.csrf(layout = layout)
+    @if(!view.isNew())
+      <input type="hidden" name="_method" value="put" />
+    @endif
+    @template.components.errorSummary(errors = errors)
+
+{{#each aggregate.fields as |field|}}{{#unless field.options.json}}{{> templates/jte/partials/control field=field pad="    "}}
+{{/unless}}{{/each}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}    ${ {{~field.name~}} }
+{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}    ${ {{~rel.fieldName~}} }
+{{/if}}{{/each}}
+    <div class="mt-4 flex gap-2">
+      <button type="submit" class="btn btn-primary">Save</button>
+      <a class="btn btn-ghost" href="{{ui}}">Cancel</a>
+    </div>
+  </form>
+`)
+{{#unless first~}}
+@endif
+{{/unless}}
+{{~/with~}}
+{{!-- Create/edit page of a @ui service: scalar controls, one fragment per collection. Slot: service. Written once. --}}

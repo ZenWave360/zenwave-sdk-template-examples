@@ -1,0 +1,37 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assignRoot "searchMethod" method.name}}{{assignRoot "criteriaName" method.parameter}}{{/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}{{assignRoot "hasEnums" true}}{{/if}}{{/each~}}
+package {{layout.adaptersPackage}}.ui;
+{{#if searchMethod}}
+import {{layout.entitiesPackage}}.{{aggregate.className}};{{/if}}
+{{~#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}
+import {{layout.entitiesPackage}}.{{e.name}};{{/if}}{{/each}}
+{{~#if searchMethod}}
+import {{layout.inboundDtosPackage}}.{{criteriaName}};{{/if}}
+{{~#if hasEnums}}
+import java.util.List;{{/if}}
+{{~#if searchMethod}}
+import org.springframework.data.domain.Page;{{/if}}
+
+/** Typed models of the {{aggregate.className}} views: one record per jte page, model attribute {@code view}. */
+public final class {{aggregate.className}}Views {
+
+    private {{aggregate.className}}Views() {}
+{{~#if searchMethod}}
+
+    /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}List.jte}: search criteria, one page of results, current sort. */
+    public record ListView({{criteriaName}} criteria, Page<{{aggregate.className}}> page, String sort) {}
+{{~/if}}
+
+    /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}Form.jte}: the form, its errors and the select options. */
+    public record FormView(
+            {{aggregate.className}}Form form, Long id, FormErrors errors{{#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}, List<{{e.name}}> {{uncapFirst e.name}}Options{{/if}}{{/each}}) {
+
+        public boolean isNew() {
+            return id == null;
+        }
+    }
+}
+{{~/with}}
+{{!-- Typed jte view models of a @ui service. Slot: service. Regenerated. --}}

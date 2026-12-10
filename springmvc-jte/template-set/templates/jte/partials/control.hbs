@@ -1,0 +1,11 @@
+{{> templates/partials/control-kind field=field}}
+{{~#if row}}{{assign "fieldExpr" (concat "path + \"." field.name "\"")}}{{else}}{{assign "fieldExpr" (concat "\"" field.name "\"")}}{{/if~}}
+{{pad}}@template.components.
+{{~#if (eq kind "select")}}select{{else if (eq kind "textarea")}}textarea{{else if (eq kind "checkbox")}}checkbox{{else}}input{{/if~}}
+(errors = errors, field = {{{fieldExpr}}}, label = "{{humanize field.name}}", value = errors.value({{{fieldExpr}}}, {{#if row}}{{row}}{{else}}form{{/if}}.get{{capitalize field.name}}())
+{{~#if (eq kind "select")}}, options = view.{{uncapFirst field.type}}Options(){{/if}}
+{{~#unless (or (eq kind "select") (eq kind "textarea") (eq kind "checkbox") (eq kind "text"))}}, type = "{{#if (eq kind "decimal")}}number{{else}}{{kind}}{{/if}}"{{/unless}}
+{{~#unless (eq kind "checkbox")}}{{#if field.validations.required}}, required = true{{/if}}{{/unless}}
+{{~#if (or (eq kind "text") (eq kind "textarea") (eq kind "email"))}}{{#if field.validations.minlength}}, minlength = {{field.validations.minlength.value}}{{/if}}{{#if field.validations.maxlength}}, maxlength = {{field.validations.maxlength.value}}{{/if}}{{/if}}
+{{~#if (or (eq kind "number") (eq kind "decimal"))}}{{#if field.validations.min}}, min = "{{field.validations.min.value}}"{{/if}}{{#if field.validations.max}}, max = "{{field.validations.max.value}}"{{/if}}{{/if}}
+{{~#if (eq kind "decimal")}}, step = "any"{{/if}})

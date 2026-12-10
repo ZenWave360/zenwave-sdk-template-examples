@@ -1,0 +1,17 @@
+
+
+    /** Adds or removes a row of {{humanize collection case="lower"}} in the posted form. Not validated, calls no service. */
+    @PostMapping("/form/{{collection}}")
+    public String {{collection}}(
+            @ModelAttribute("{{form}}") {{a}}Form form,
+            @RequestParam(required = false) String add,
+            @RequestParam(required = false) Integer remove,
+            Model model) {
+        if (add != null) {
+            form.get{{capitalize collection}}().add(new {{a}}Form.{{rowType}}Form());
+        }
+        if (remove != null && remove >= 0 && remove < form.get{{capitalize collection}}().size()) {
+            form.get{{capitalize collection}}().remove(remove.intValue());
+        }
+        return formView(model, form, null, null, "{{collection}}");
+    }

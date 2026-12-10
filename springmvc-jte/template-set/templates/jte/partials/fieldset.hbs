@@ -1,0 +1,38 @@
+!{gg.jte.Content {{collection}} = @`<fieldset id="{{collection}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+    <legend class="fieldset-legend">{{humanize collection}}</legend>
+    @template.components.fieldError(errors = errors, field = "{{collection}}")
+    @for(var row : gg.jte.support.ForSupport.of(form.get{{capitalize collection}}()))
+      !{var {{uncapFirst rowType}} = row.get();}
+      !{var path = "{{collection}}[" + row.getIndex() + "]";}
+      <fieldset class="fieldset mb-2 border-b border-base-300 pb-2">
+        <legend class="fieldset-legend">{{humanize rowType}} ${row.getIndex() + 1}</legend>
+{{~#each fields as |field|}}
+{{> templates/jte/partials/control field=field pad="        " row=(uncapFirst ../rowType)}}{{/each}}
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost"
+          hx-post="{{ui}}/form/{{collection}}?remove=${row.getIndex()}"
+          hx-include="closest form"
+          hx-params="not _method"
+          hx-target="#{{collection}}"
+          hx-swap="outerHTML"
+        >Remove {{humanize rowType case="lower"}} ${row.getIndex() + 1}</button>
+      </fieldset>
+    @endfor
+{{~#if maxItems}}
+    @if(form.get{{capitalize collection}}().size() < {{maxItems}})
+{{~/if}}
+      <button
+        type="button"
+        class="btn btn-sm btn-outline"
+        hx-post="{{ui}}/form/{{collection}}?add"
+        hx-include="closest form"
+        hx-params="not _method"
+        hx-target="#{{collection}}"
+        hx-swap="outerHTML"
+      >Add {{humanize rowType case="lower"}}</button>
+{{~#if maxItems}}
+    @endif
+{{~/if}}
+  </fieldset>
+`;}

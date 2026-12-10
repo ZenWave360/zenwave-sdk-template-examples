@@ -1,0 +1,77 @@
+{{~assign "aggregateName" service.aggregates.[0]}}
+{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assignRoot "criteriaName" method.parameter}}{{/if}}{{/each}}
+{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~assignRoot "ui" service.options.ui}}{{assignRoot "row" aggregate.instanceName}}
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}{{#unless linkField}}{{assignRoot "linkField" field.name}}{{/unless}}{{/if}}{{/each~}}
+@import {{layout.adaptersPackage}}.ui.{{aggregate.className}}Views
+@import {{layout.adaptersPackage}}.ui.FormErrors
+@import {{layout.adaptersPackage}}.ui.LayoutModel
+@param LayoutModel layout
+@param {{aggregate.className}}Views.ListView view
+@param String fragment = null
+!{var criteria = view.criteria();}
+!{var page = view.page();}
+!{gg.jte.Content results = @`<div id="results" aria-live="polite">
+    <table class="table bg-base-100">
+      <caption class="caption-top p-2 text-left">${page.getTotalElements()} {{humanize aggregate.classNamePlural case="lower"}} found</caption>
+      <thead>
+        <tr>
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+          <th scope="col">{{humanize field.name}}</th>
+{{~/if}}{{/each}}
+        </tr>
+      </thead>
+      <tbody>
+        @for(var {{row}} : page.getContent())
+          <tr>
+{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
+{{~#if (eq field.name linkField)}}
+            <td><a class="link" href="{{ui}}/${ {{~row}}.getId()}">${ {{~row}}.get{{capitalize field.name}}()}</a></td>
+{{~else}}
+            <td>${ {{~row}}.get{{capitalize field.name}}()}</td>
+{{~/if}}{{/if}}{{/each}}
+          </tr>
+        @endfor
+      </tbody>
+    </table>
+    @template.components.pager(page = page)
+  </div>
+`;}
+@if("results".equals(fragment))
+${results}
+@else
+@template.layout(layout = layout, title = "{{humanize aggregate.classNamePlural}}", content = @`<div class="mb-4 flex items-center justify-between">
+    <h1 class="text-2xl font-bold">{{humanize aggregate.classNamePlural}}</h1>
+    <a class="btn btn-primary" href="{{ui}}/new">New {{humanize aggregate.className case="lower"}}</a>
+  </div>
+  <form
+    role="search"
+    method="get"
+    action="{{ui}}"
+    hx-get="{{ui}}"
+    hx-target="#results"
+    hx-swap="outerHTML"
+    hx-push-url="true"
+    hx-trigger="submit, input changed delay:300ms, search"
+    hx-indicator="#search-indicator"
+  >
+    <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-{{add (size (jsonPath zdl "$.inputs." criteriaName ".fields[*]")) 1}}">
+{{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}{{#each criteria.fields as |field|}}
+      <div>
+        <label class="label mb-1" for="{{field.name}}">{{humanize field.name}}</label>
+        <input type="search" id="{{field.name}}" name="{{field.name}}" value="${FormErrors.text(criteria.get{{capitalize field.name}}())}" class="input w-full" />
+      </div>
+{{~/each}}{{/with}}
+      <div class="flex items-center gap-2">
+        <button type="submit" class="btn">Search</button>
+        <span id="search-indicator" class="htmx-indicator loading loading-spinner" aria-hidden="true"></span>
+      </div>
+    </div>
+    <input type="hidden" name="size" value="${page.getSize()}" />
+    <input type="hidden" name="sort" value="${view.sort()}" />
+    ${results}
+  </form>
+`)
+@endif
+{{~/with}}
+{{!-- List page of a @ui service with a @paginated method: search form and results fragment. Slot: service. Written once. --}}
