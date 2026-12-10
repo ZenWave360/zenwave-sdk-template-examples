@@ -16,6 +16,7 @@ generators:
       - java
       - helpers/backend.js   # port of the SDK BackendApplicationDefaultHelpers
       - helpers/quarkus.js   # Quarkus overrides and when: conditions
+      - helpers/asyncapi-adapters.js   # Java flavour of the AsyncAPI consumer adapters
     options:
       persistence:
         type: string
@@ -37,6 +38,10 @@ generators:
         type: boolean
         default: true
         description: services publish their withEvents events (EventsMapper, producers)
+      implementEventListeners:
+        type: boolean
+        default: false
+        description: generate @listener adapters (EventListeners) and AsyncAPI consumer adapters
       addRelationshipsById:
         type: boolean
         default: false
@@ -187,6 +192,23 @@ generators:
       - slot: allDomainEvents
         template: templates/src/test/java/infrastructure/events/InMemoryEventPublisher.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureEventsPackage}}/InMemoryEventPublisher.java'
+      # --- event listeners (@listener) and AsyncAPI consumer adapters, with implementEventListeners
+      - slot: listenersByApi
+        template: templates/src/main/java/adapters/events/EventListeners.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/{{listenerGroup.className}}.java'
+        when: '{{implementEventListeners}}'
+      - slot: listenersByApi
+        template: templates/src/main/java/adapters/events/EventListenersMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersEventsMappersPackage}}/{{listenerGroup.className}}Mapper.java'
+        when: '{{#if implementEventListeners}}{{#if listenerGroup.mapperBindings}}true{{/if}}{{/if}}'
+      - slot: asyncApiAdapterByApi
+        template: templates/src/main/java/adapters/events/asyncapi/EventsMapper.java.hbs
+        target: '{{asyncapiAdaptersModulePrefix}}src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/EventsMapper.java'
+        when: '{{implementEventListeners}}'
+      - slot: asyncApiAdapterByChannel
+        template: templates/src/main/java/adapters/events/asyncapi/imperative/ConsumerService.java.hbs
+        target: '{{asyncapiAdaptersModulePrefix}}src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/{{consumerServiceName}}.java'
+        when: '{{implementEventListeners}}'
   # AsyncAPI producers and consumers (SmallRye Reactive Messaging), run by the AsyncAPI generator plugin
   # on the asyncapi.yml generated from the ZDL. No extends: the SDK shared/... interfaces are resolved by location.
   asyncapi-quarkus:
