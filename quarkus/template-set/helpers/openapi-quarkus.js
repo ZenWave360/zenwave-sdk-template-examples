@@ -1,15 +1,14 @@
 // Port of OpenAPIControllersQuarkusHelpers and QuarkusHttpTestHelpers (JAX-RS resources and HTTP tests).
 // Options read from the model: openApiModelNamePrefix, openApiModelNameSuffix, openapi (parsed document).
-// zdl.methodParameters(operation, prefix, suffix) returns [type, name] pairs (shape to confirm with the SDK).
 
 function _prefix(options) { return options.data.root.openApiModelNamePrefix || ''; }
 function _suffix(options) { return options.data.root.openApiModelNameSuffix || ''; }
 function _patchMapType(type) { return type === undefined || type === null ? '' : String(type).replace('Map', 'PatchMap'); }
-function _pairType(pair) { return Array.isArray(pair) ? pair[0] : pair.left; }
-function _pairName(pair) { return Array.isArray(pair) ? pair[1] : pair.right; }
-function _params(operation, options) { return zdl.methodParameters(operation, _prefix(options), _suffix(options)); }
+function _pairType(param) { return param.type; }
+function _pairName(param) { return param.name; }
+function _params(operation, options) { return zdl.httpMethodParameters(operation, _prefix(options), _suffix(options)); }
 
-function jaxrsMethodParameters(operation, options) {
+function jaxrsMethodParameters(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
   const raw = {};
   (operation.parameters || []).forEach(p => { raw[p.name] = p; });
   return _params(operation, options).map(pair => {
@@ -24,27 +23,27 @@ function jaxrsMethodParameters(operation, options) {
   }).join(', ');
 }
 
-function returnsResponse(serviceOperation) {
+function returnsResponse(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
   return serviceOperation.returnTypeIsOptional === true
     || serviceOperation.isBinaryDownload === true
     || String(serviceOperation.statusCode) !== '200'
     || serviceOperation.responseSchemaName === undefined || serviceOperation.responseSchemaName === null;
 }
 
-function jaxrsReturnType(serviceOperation) {
+function jaxrsReturnType(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
   return returnsResponse(serviceOperation) ? 'Response' : _patchMapType(String(serviceOperation.responseEntityExpression));
 }
 
-function serviceCall(serviceOperation) {
+function serviceCall(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
   const call = serviceOperation.serviceMethodCall;
   return call ? call.replace('pageOf(page, limit, sort)', 'page, limit') : '';
 }
 
-function httpPath(operation) { return operation['x--path'] || '/'; }
+function httpPath(operation) { if (_onlyOptions(arguments)) operation = this; return operation['x--path'] || '/'; }
 
-function verbAnnotation(httpMethod) { return httpMethod && httpMethod.trim() ? '@' + httpMethod.toUpperCase() : ''; }
+function verbAnnotation(httpMethod) { if (_onlyOptions(arguments)) httpMethod = this; return httpMethod && httpMethod.trim() ? '@' + httpMethod.toUpperCase() : ''; }
 
-function methodParameters(operation, options) {
+function methodParameters(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
   return _params(operation, options).map(pair => _patchMapType(_pairType(pair)) + ' ' + _pairName(pair)).join(', ');
 }
 
@@ -92,7 +91,7 @@ function _instantiate(api, varName, type, prefix, suffix) {
   return t + ' ' + varName + ' = null;';
 }
 
-function asMethodParametersInitializer(operation, options) {
+function asMethodParametersInitializer(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
   const api = options.data.root.openapi;
   return _params(operation, options)
     .map(pair => _instantiate(api, _pairName(pair), _pairType(pair), _prefix(options), _suffix(options)))
@@ -101,24 +100,24 @@ function asMethodParametersInitializer(operation, options) {
 
 // --- HTTP tests (QuarkusHttpTestHelpers)
 
-function newPropertyObject(property, options) {
+function newPropertyObject(property, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) property = this;
   if (property.type === 'array') return 'new java.util.ArrayList<>()';
   if (property.type === 'object') return 'new ' + _prefix(options) + property['x--schema-name'] + _suffix(options) + '()';
   return 'null';
 }
 
-function asMethodParameterValues(operation, options) {
+function asMethodParameterValues(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
   if (operation && typeof operation === 'object') return _params(operation, options).map(_pairName).join(', ');
   return options.fn(operation);  // block form: not used by the Quarkus templates
 }
 
-function asDtoName(schemaName, options) {
+function asDtoName(schemaName, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) schemaName = this;
   return schemaName === undefined || schemaName === null ? null : _prefix(options) + schemaName + _suffix(options);
 }
 
-function queryParams(operation) { return (operation.parameters || []).filter(p => p['in'] === 'query'); }
+function queryParams(operation) { if (_onlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'query'); }
 
-function pathParams(operation) { return (operation.parameters || []).filter(p => p['in'] === 'path'); }
+function pathParams(operation) { if (_onlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'path'); }
 
 // requestExample(schema): JSON example from a JSON schema (SDK JsonSchemaToJsonFaker). Not ported:
 // needs an SDK library function (asked in ../../docs/sdk-request-java-utils.md).

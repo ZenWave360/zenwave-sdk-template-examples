@@ -10,6 +10,12 @@ generators:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
     formatters:
       JAVA: palantir   # same as the BackendApplicationDefault default
+    helpers:
+      - zdl
+      - naming
+      - java
+      - helpers/backend.js   # port of the SDK BackendApplicationDefaultHelpers
+      - helpers/quarkus.js   # Quarkus overrides and when: conditions
     options:
       persistence:
         type: string
@@ -19,6 +25,26 @@ generators:
         type: boolean
         default: false
         description: also generate JMoleculesArchitectureTest
+      idJavaType:
+        type: string
+        default: Long
+        description: Java type of ids (BackendApplicationDefault uses Long for jpa)
+      databaseType:
+        type: string
+        default: postgresql
+        description: id generation partial (generic, postgresql, mysql, mariadb, oracle)
+      includeEmitEventsImplementation:
+        type: boolean
+        default: true
+        description: services publish their withEvents events (EventsMapper, producers)
+      addRelationshipsById:
+        type: boolean
+        default: false
+        description: also map owned ManyToOne/OneToOne relationships between aggregates by id
+      inputDTOSuffix:
+        type: string
+        default: ''
+        description: suffix of input DTO class names in service mappers
     templates:
       # --- single files
       - slot: single
@@ -64,6 +90,44 @@ generators:
       - slot: allServices
         template: templates/src/test/java/config/RepositoriesInMemoryConfig.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.moduleConfigPackage}}/RepositoriesInMemoryConfig.java'
+      - slot: allServices
+        template: templates/src/test/java/config/ServicesInMemoryConfig.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.moduleConfigPackage}}/ServicesInMemoryConfig.java'
+      - slot: allServices
+        template: templates/src/main/java/core/implementation/mappers/EventsMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.coreImplementationMappersPackage}}/EventsMapper.java'
+        when: '{{includeEmitEventsImplementation}}'
+      # --- aggregates and domain events
+      - slot: aggregate
+        template: templates/src/main/java/core/domain/common/Aggregate.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{aggregate.name}}.java'
+      - slot: aggregate
+        template: templates/src/main/java/core/domain/common/AggregateTransitions.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{aggregateTransitionsClassName aggregate}}.java'
+        when: '{{hasAggregateTransitions aggregate}}'
+      - slot: domainEvents
+        template: templates/src/main/java/core/domain/common/DomainEvent.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.domainEventsPackage}}/{{event.name}}.java'
+      # --- inputs, outputs, services
+      - slot: input
+        template: templates/src/main/java/core/inbound/dtos/InputOrOutput.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.inboundDtosPackage}}/{{entity.className}}.java'
+        when: '{{#unless entity.options.inline}}true{{/unless}}'
+      - slot: output
+        template: templates/src/main/java/core/inbound/dtos/InputOrOutput.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.inboundDtosPackage}}/{{entity.className}}.java'
+      - slot: service
+        template: templates/src/main/java/core/inbound/Service.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.inboundPackage}}/{{service.name}}.java'
+      - slot: service
+        template: templates/src/main/java/core/implementation/imperative/ServiceImpl.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.coreImplementationPackage}}/{{service.name}}Impl.java'
+      - slot: service
+        template: templates/src/main/java/core/implementation/mappers/ServiceMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.coreImplementationMappersPackage}}/{{service.name}}Mapper.java'
+      - slot: service
+        template: templates/src/test/java/core/implementation/jpa/imperative/ServiceTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.coreImplementationPackage}}/{{service.name}}Test.java'
       # --- enums
       - slot: enum
         template: templates/src/main/java/core/domain/common/DomainEnum.java.hbs
@@ -75,19 +139,44 @@ generators:
         template: templates/src/main/java/core/domain/common/EventEnum.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.domainEventsPackage}}/{{enum.name}}.java'
         when: '{{#unless enum.options.inline}}true{{/unless}}'
+      # --- entities
+      - slot: entity
+        template: templates/src/main/java/core/domain/jpa/Entity.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{entity.name}}.java'
+        when: '{{#unless entity.options.vo}}{{#unless entity.options.input}}true{{/unless}}{{/unless}}'
+      - slot: entity
+        template: templates/src/main/java/core/domain/common/EntityTransitions.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{entityServiceTransitionsClassName entity}}.java'
+        when: '{{hasEntityServiceTransitionMethods entity}}'
       # --- per aggregate root (an @aggregate or @lifecycle entity, or the root of an `aggregate` declaration)
+      - slot: entity
+        template: templates/src/main/java/core/outbound/jpa/imperative/EntityRepository.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.outboundRepositoryPackage}}/{{entity.className}}Repository.java'
+        when: '{{hasRepository entity}}'
+      - slot: entity
+        template: templates/src/main/java/infrastructure/jpa/imperative/EntityRepositoryImpl.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/{{entity.className}}RepositoryImpl.java'
+        when: '{{hasRepository entity}}'
+      - slot: entity
+        template: templates/src/test/java/infrastructure/jpa/imperative/EntityRepositoryIntegrationTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/{{entity.className}}RepositoryIntegrationTest.java'
+        when: '{{hasRepository entity}}'
+      - slot: entity
+        template: templates/src/test/java/infrastructure/jpa/imperative/inmemory/EntityRepositoryInMemory.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/inmemory/{{entity.className}}RepositoryInMemory.java'
+        when: '{{hasRepository entity}}'
       - slot: entity
         template: templates/src/test/java/infrastructure/jpa/imperative/BaseRepositoryIntegrationTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryCommonPackage}}/BaseRepositoryIntegrationTest.java'
-        when: "{{#unless entity.options.persistence}}{{#if entity.options.aggregate}}true{{else if entity.options.lifecycle}}true{{else if (jsonPath zdl \"$.aggregates[*][?(@.aggregateRoot == '\" entity.name \"')].name\")}}true{{/if}}{{/unless}}"
+        when: '{{hasRepository entity}}'
       - slot: entity
         template: templates/src/test/java/infrastructure/jpa/imperative/inmemory/InMemoryJpaRepository.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/inmemory/InMemoryJpaRepository.java'
-        when: "{{#unless entity.options.persistence}}{{#if entity.options.aggregate}}true{{else if entity.options.lifecycle}}true{{else if (jsonPath zdl \"$.aggregates[*][?(@.aggregateRoot == '\" entity.name \"')].name\")}}true{{/if}}{{/unless}}"
+        when: '{{hasRepository entity}}'
       - slot: entity
         template: templates/src/test/resources/data/jpa/entity/1.json.hbs
         target: 'src/test/resources/data/{{persistence}}/{{entity.name}}/1.json'
-        when: "{{#unless entity.options.embedded}}{{#if entity.options.aggregate}}true{{else if entity.options.lifecycle}}true{{else if (jsonPath zdl \"$.aggregates[*][?(@.aggregateRoot == '\" entity.name \"')].name\")}}true{{/if}}{{/unless}}"
+        when: '{{hasTestData entity}}'
       # --- in-process domain events (CDI)
       - slot: allDomainEvents
         template: templates/src/main/java/core/outbound/events/EventPublisher.java.hbs

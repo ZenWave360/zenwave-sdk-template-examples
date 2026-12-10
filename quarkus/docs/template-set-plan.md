@@ -6,6 +6,14 @@ Working notes. Goal: replace the four Maven template jars (Java `*Templates` and
 
 `../template-set/`, section `backend-quarkus` (`ZdlProjectPlugin`). Migrated (22 templates): auditing (3), enums (domain/input/event + `Enum` partial), `BaseMapper`, `package-info` (2), `TestDataLoader`, `DockerComposeInitializer`, `data.sql`, `ArchitectureTest`, `JMoleculesArchitectureTest`, `RepositoriesInMemoryConfig` (`findAggregates` rewritten as an `#if` chain), `BaseRepositoryIntegrationTest`, `InMemoryJpaRepository`, `1.json`, `EventPublisher`, `DefaultEventPublisher`, `InMemoryEventPublisher`. `skip*` lambdas became `when:` expressions.
 
+**Backend with JS helpers (2026-12-10):** entities, aggregates, transitions, domain events, inputs/outputs, services (interface, implementation, mapper, test), repositories (interface, implementation, integration and in-memory tests), `EventsMapper`, `ServicesInMemoryConfig`, with their partials (62 templates in all). Helpers: SDK libraries `zdl`, `naming`, `java` plus `helpers/backend.js` and `helpers/quarkus.js`; the `skip*` lambdas left are JS conditions (`hasRepository`, `hasTestData`, `hasAggregateTransitions`, `hasEntityServiceTransitionMethods`). Template change: `{{wrapWithMapper _entity method=method}}` (SDK gap 27). Not yet: listeners and AsyncAPI adapters (`adapters/events`), controllers and HTTP tests (OpenAPI).
+
+Known differences with the jar output (accepted, `compare-oracle.sh` reports them):
+- Service and events mappers list their methods in model order; the jar iterates a `HashMap`.
+- The jar writes `// PayOrderInputnull-Order payOrder` in service mappers (`inputDTOSuffix` null concatenated); the set writes `PayOrderInput-Order`.
+
+Open SDK gaps hit here: 25 (a param equal to the context is dropped; worked around in `backend.js`), 26 (the static check flags JS and plugin helpers: 29 false problems), 27 (no outer scope lookup).
+
 `formatters: { JAVA: palantir }` (the `BackendApplicationDefault` default). Test cases: the four `test-resources` models (`order-fulfillment`, `customer-address-relational`, `orders-cross-module-listeners`, `payments-processing`), 53 files, byte-identical to the jar output.
 
 Section `asyncapi-quarkus` (`AsyncAPIGeneratorPlugin`, no `extends`): complete. The SmallRye producer, in-memory producer and consumer, plus the SDK `shared/` producer interface, in-memory context and consumer service interface, by location. The AsyncAPI helpers are registered by the plugin, so nothing waits for JS. Formatter: the plugin default (`spring`), as the jar. Cases: `asyncapi-orders-provider` (e2e `order-fulfillment-quarkus` contract), `asyncapi-test-provider` (with `producerImplementationPackage`), `asyncapi-test-client` (`test-resources` contract), 18 files; DTOs are left out of `expected/` (jsonschema2pojo, not the set). Identical to `SmallRyeTemplates` except `@Generated` dates. Re-running the snapshot test fails on those dates until SDK gap 24 is fixed.
@@ -90,7 +98,7 @@ Source: SDK `BackendApplicationDefaultHelpers` (BAD), `OpenAPIControllersHelpers
 | AsyncAPI | `producerInterfaceName`, `producerClassName`, `producerInMemoryName`, `consumerName`, `consumerServiceInterfaceName`, `methodSuffix`, `runtimeHeadersMap` | AA |
 | Generic, missing in `ZdlProjectPlugin` | `capitalize`, `upper`, `defaultIfEmpty`, `initVisited` | Handlebars `StringHelpers` / engine: check which are registered |
 
-**Ported (2026-12-10), not yet wired:** `template-set/helpers/` has the JS versions, written against the SDK helper-library design (`java.*`, `zdl.*`, `naming.*` opt-in libraries); they wait for the jar and the exact signatures.
+**Ported (2026-12-10), wired in `backend-quarkus` (`openapi-quarkus.js` waits for the controllers):** `template-set/helpers/` has the JS versions, written against the SDK helper-library design (`java.*`, `zdl.*`, `naming.*` opt-in libraries); they wait for the jar and the exact signatures.
 
 - `backend.js`: BAD (87 functions, including the SDK support classes LifecycleSupport, ServiceEventPlanner, MapperSupport, RepositoryIdSupport and CrudMethodSupport, which no library exposes).
 - `quarkus.js`: BAQ overrides (paging `page, size`, `List`/plain return types, natural-id finders). Listed after `backend.js`.
