@@ -73,7 +73,7 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
     @Column(name = "{{snakeCase field.name}}" {{#if field.validations.required}}, nullable = false{{/if}}{{#if field.validations.unique}}, unique = true{{/if}}{{#if field.validations.maxlength}}, length = {{field.validations.maxlength.value}}{{/if}})
     {{~#if field.isEnum}}
         {{~#if (jsonPath zdl 'enums.' field.type '.hasValue')}}
-            @Convert(converter = {{{fieldType field}}}.{{{fieldType field}}}Converter.class)
+            @Convert(converter = {{{java.fieldType field}}}.{{{java.fieldType field}}}Converter.class)
         {{~else}}
             @Enumerated(EnumType.STRING)
         {{/if}}
@@ -82,7 +82,7 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
     {{~#if field.options.transient}} @jakarta.persistence.Transient {{/if}}
     {{~#if field.options.naturalId}} @org.hibernate.annotations.NaturalId {{/if}}
     {{~#if (endsWith field.type 'Blob')}} @Lob {{/if}}
-    private {{{fieldType field}}} {{field.name}} {{#if (and (hasEntityLifecycle ../entity) (eq field.name ../entity.options.lifecycle.field))}}= {{entityLifecycleFieldType ../entity}}.{{../entity.options.lifecycle.initial}}{{else}}{{{fieldTypeInitializer field}}}{{/if}};
+    private {{{java.fieldType field}}} {{field.name}} {{#if (and (hasEntityLifecycle ../entity) (eq field.name ../entity.options.lifecycle.field))}}= {{entityLifecycleFieldType ../entity}}.{{../entity.options.lifecycle.initial}}{{else}}{{{java.fieldTypeInitializer field}}}{{/if}};
 {{/each}}
 
 {{#each entity.relationships as |relationship|}}
@@ -95,7 +95,7 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
   {{~/if}}
     {{{fieldValidationAnnotations relationship}}}
     {{> (partial 'partials/' relationship.type)}}
-    private {{{relationshipFieldType relationship}}} {{relationship.fieldName}} {{{relationshipFieldTypeInitializer relationship}}};
+    private {{{java.relationshipFieldType relationship}}} {{relationship.fieldName}} {{{java.relationshipFieldTypeInitializer relationship}}};
 {{/if~}}
 {{/each}}
 
@@ -118,7 +118,7 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
 {{~#each (jsonPath entity '$.relationships[*][?(@.ownerSide == true)]') as |relationship|}}
     // manage relationships
     {{~#if (eq relationship.type 'OneToOne')}}
-    public {{entity.className}} set{{capitalize relationship.fieldName}}({{{relationshipFieldType relationship}}} {{relationship.fieldName}}) {
+    public {{entity.className}} set{{capitalize relationship.fieldName}}({{{java.relationshipFieldType relationship}}} {{relationship.fieldName}}) {
         this.{{relationship.fieldName}} = {{relationship.fieldName}};
         {{~#if relationship.otherEntityFieldName}}
         if ({{relationship.fieldName}} != null) {
@@ -153,14 +153,14 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
     }
     {{~/if}}
     {{~#if (and (eq relationship.type 'ManyToOne') relationship.otherEntityFieldName)}}
-    public {{entity.className}} set{{capitalize relationship.fieldName}}({{{relationshipFieldType relationship}}} {{relationship.fieldName}}) {
+    public {{entity.className}} set{{capitalize relationship.fieldName}}({{{java.relationshipFieldType relationship}}} {{relationship.fieldName}}) {
         this.{{relationship.fieldName}} = {{relationship.fieldName}};
         if ({{relationship.fieldName}} != null) {
             {{relationship.fieldName}}.get{{capitalize relationship.otherEntityFieldName}}().add(this);
         }
         return this;
     }
-    public {{entity.className}} remove{{capitalize relationship.fieldName}}({{{relationshipFieldType relationship}}} {{relationship.fieldName}}) {
+    public {{entity.className}} remove{{capitalize relationship.fieldName}}({{{java.relationshipFieldType relationship}}} {{relationship.fieldName}}) {
         this.{{relationship.fieldName}} = {{relationship.fieldName}};
         if ({{relationship.fieldName}} != null) {
             {{relationship.fieldName}}.get{{capitalize relationship.otherEntityFieldName}}().remove(this);
@@ -188,11 +188,11 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
 {{/unless~}}
 
 {{#each entity.fields as |field|}}
-    public {{{fieldType field}}} get{{capitalize field.name}}() {
+    public {{{java.fieldType field}}} get{{capitalize field.name}}() {
         return {{field.name}};
     }
 
-    public {{entity.className}} set{{capitalize field.name}}({{{fieldType field}}} {{field.name}}) {
+    public {{entity.className}} set{{capitalize field.name}}({{{java.fieldType field}}} {{field.name}}) {
         this.{{field.name}} = {{field.name}};
         return this;
     }
@@ -209,11 +209,11 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
         return this;
     }
     {{~/if}}
-    public {{{relationshipFieldType relationship}}} get{{capitalize relationship.fieldName}}() {
+    public {{{java.relationshipFieldType relationship}}} get{{capitalize relationship.fieldName}}() {
         return {{relationship.fieldName}};
     }
     {{~#unless (and (endsWith relationship.type 'ToOne') relationship.ownerSide relationship.otherEntityFieldName)}}
-    public {{entity.className}} set{{capitalize relationship.fieldName}}({{{relationshipFieldType relationship}}} {{relationship.fieldName}}) {
+    public {{entity.className}} set{{capitalize relationship.fieldName}}({{{java.relationshipFieldType relationship}}} {{relationship.fieldName}}) {
         this.{{relationship.fieldName}} = {{relationship.fieldName}};
         return this;
     }

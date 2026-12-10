@@ -75,35 +75,9 @@ function _list(value) {
 
 function javaType(field) { if (_onlyOptions(arguments)) field = this; return java.javaType(field); }
 
-function fieldType(field, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) field = this;
-  return java.fieldType(field, _hash(options, 'prefix', ''), _hash(options, 'suffix', ''));
-}
-
-function fieldTypeInitializer(field) { if (_onlyOptions(arguments)) field = this; return java.fieldTypeInitializer(field); }
-
-function relationshipFieldType(relationship, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) relationship = this;
-  return java.relationshipFieldType(relationship, _hash(options, 'prefix', ''), _hash(options, 'suffix', ''));
-}
-
-function relationshipFieldTypeInitializer(relationship) { if (_onlyOptions(arguments)) relationship = this; return java.relationshipFieldTypeInitializer(relationship); }
-
 function populateField(field) { if (_onlyOptions(arguments)) field = this; return java.populateField(field); }
 
 function methodParameterType(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return java.methodParameterType(method, _model(options)); }
-
-function methodParametersSignature() {
-  const [artifactType, method, options] = _artifactArgs.call(this, Array.from(arguments));
-  return java.methodParametersSignature(_idJavaType(options), method, _model(options), artifactType);
-}
-
-function methodParametersCallSignature(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
-  return java.methodParametersCallSignature(method, _model(options));
-}
-
-function returnType() {
-  const [artifactType, method] = _artifactArgs.call(this, Array.from(arguments));
-  return java.methodReturnType(method, artifactType);
-}
 
 function mapperInputSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return java.mapperInputSignature(inputType, _model(options)); }
 
@@ -327,10 +301,6 @@ function lifecycleFieldType(aggregate, options) { options = _options(arguments, 
 
 function hasLifecycle(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this; return lifecycleFieldType(aggregate, options) !== null; }
 
-function hasStateTransitions(aggregate) { if (_onlyOptions(arguments)) aggregate = this;
-  return !!aggregate && Object.values(aggregate.commands || {}).some(c => _hasFrom(c) || _transition(c).to != null);
-}
-
 function transitionMethodName(method) { if (_onlyOptions(arguments)) method = this; return 'ensureCan' + naming.asJavaTypeName(method.name); }
 
 function aggregateTransitionsClassName(aggregate) { if (_onlyOptions(arguments)) aggregate = this; return naming.asJavaTypeName(aggregate.aggregateRoot) + 'AggregateTransitions'; }
@@ -339,8 +309,6 @@ function aggregateTransitionMethods(aggregate, options) { options = _options(arg
   if (!aggregate || !hasLifecycle(aggregate, options)) return [];
   return Object.values(aggregate.commands || {}).filter(_hasFrom);
 }
-
-function hasAggregateTransitionMethods(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this; return aggregateTransitionMethods(aggregate, options).length > 0; }
 
 function _fromStates(method, fieldType) {
   return _list(_transition(method).from).map(state => fieldType + '.' + state).join(', ');
@@ -376,10 +344,6 @@ function entityServiceTransitionMethods(entity, options) { options = _options(ar
 }
 
 function hasEntityServiceTransitionMethods(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this; return entityServiceTransitionMethods(entity, options).length > 0; }
-
-function serviceHasEntityStateTransitions(service) { if (_onlyOptions(arguments)) service = this;
-  return Object.values(service.methods || {}).some(m => _hasFrom(m) || _transition(m).to != null);
-}
 
 // --- Event planning (port of the SDK ServiceEventPlanner)
 
@@ -475,13 +439,6 @@ function wrapWithMapper(entity, options) { options = _options(arguments, options
 
 // --- Misc
 
-function serviceAggregates(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
-  const model = _model(options);
-  return _list(service.aggregates).map(name => _byName(model, name) || {}).filter(a => a.type === 'aggregates');
-}
-
-function commandResultTypeName(command) { if (_onlyOptions(arguments)) command = this; return naming.asJavaTypeName(command.name) + 'Result'; }
-
 function idParamsCallSignature(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const entity = method.naturalId ? _byName(_model(options), method.entity) : null;
   return entity ? zdl.naturalIdFields(entity).map(f => f.name).join(', ') : 'id';
@@ -493,12 +450,6 @@ function isCrudMethod(prefix, options) { options = _options(arguments, options);
   const suffix = String(method.returnTypeIsArray) === 'true' ? entity.classNamePlural : entity.name;
   return method.name === prefix + suffix;  // the SDK also sets method.isCrudMethod; the model is read-only here and no template reads it
 }
-
-function validationPatternJava(pattern) { if (_onlyOptions(arguments)) pattern = this; return String(pattern).split('\\').join(''); }  // the SDK's second replace is a no-op
-
-function fieldPersistenceAnnotations() { return ''; }  // mongodb only; JPA has none
-
-function inputFieldInitializer(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return java.inputFieldInitializer(inputType, _model(options)); }
 
 function _hasEntityOption(entity, names) {
   const options = (entity && entity.options) || {};
@@ -526,7 +477,3 @@ function _ownedRelationships(entity, type) {
 
 function findOwnedOneToManyRelationships(entity) { if (_onlyOptions(arguments)) entity = this; return _ownedRelationships(entity, 'OneToMany'); }
 
-function findOwnedOneToAnyRelationships(entity) { if (_onlyOptions(arguments)) entity = this;
-  const oneToMany = _ownedRelationships(entity, 'OneToMany');
-  return _ownedRelationships(entity, 'OneToOne').filter(r => oneToMany.indexOf(r) < 0);
-}

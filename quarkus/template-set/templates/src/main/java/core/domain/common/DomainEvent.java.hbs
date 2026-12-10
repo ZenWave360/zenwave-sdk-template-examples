@@ -19,7 +19,7 @@ public {{abstractClass event}} class {{event.className}} {{addExtends event}} im
 
 {{#each event.fields as |field|}}
     {{{fieldValidationAnnotations field}}}
-    private {{{fieldType field}}} {{field.name}}{{#if field.isArray}} {{{fieldTypeInitializer field}}}{{/if}};
+    private {{{java.fieldType field}}} {{field.name}}{{#if field.isArray}} {{{java.fieldTypeInitializer field}}}{{/if}};
 {{/each}}
 
 {{#each event.fields as |field|}}
@@ -32,11 +32,11 @@ public {{abstractClass event}} class {{event.className}} {{addExtends event}} im
 {{/each}}
 
 {{#each event.fields as |field|}}
-    public {{{fieldType field}}} get{{capitalize field.name}}() {
+    public {{{java.fieldType field}}} get{{capitalize field.name}}() {
         return {{field.name}};
     }
 
-    public {{event.className}} set{{capitalize field.name}}({{{fieldType field}}} {{field.name}}) {
+    public {{event.className}} set{{capitalize field.name}}({{{java.fieldType field}}} {{field.name}}) {
         this.{{field.name}} = {{field.name}};
         return this;
     }

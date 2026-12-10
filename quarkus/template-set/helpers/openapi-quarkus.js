@@ -326,7 +326,8 @@ function httpTestsModel(operations, options) {
   options = _options(arguments, options);
   if (_onlyOptions(arguments)) operations = this.operations;
   const packages = _testsPackages(options.data.root);
-  const list = operations || [];
+  // a JS array: a list view that came in from Java (subexpression result) is not resolved when returned in an object
+  const list = Array.from(operations || []);
   return {
     serviceName: list.length ? httpTestsName(list) : null,
     operations: list,
@@ -340,7 +341,10 @@ function httpTestsModel(operations, options) {
 function businessFlowOperations(options) {
   const root = _options(arguments, options).data.root;
   const all = root.operations || [];
-  const ids = String(root.businessFlowOperationIds || '').split(',').map(s => s.trim()).filter(s => s);
+  // the SDK splits comma separated option values into a list; a list view or its "[a, b]" string may arrive
+  const value = root.businessFlowOperationIds;
+  const raw = value && typeof value === 'object' ? Array.from(value).join(',') : String(value || '');
+  const ids = raw.replace(/^\[|\]$/g, '').split(',').map(s => s.trim()).filter(s => s);
   if (ids.length === 0) return all;
   return ids.map(id => all.find(o => o.operationId === id)).filter(o => o);
 }

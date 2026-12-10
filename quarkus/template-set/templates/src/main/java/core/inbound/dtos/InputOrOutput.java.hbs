@@ -15,7 +15,7 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
 
 {{#each entity.fields as |field|}}
     {{{fieldValidationAnnotations field}}}
-    private {{{fieldType field}}} {{field.name}} {{{fieldTypeInitializer field}}};
+    private {{{java.fieldType field}}} {{field.name}} {{{java.fieldTypeInitializer field}}};
 {{/each}}
 
 {{#each entity.fields as |field|}}
@@ -28,11 +28,11 @@ public {{abstractClass entity}} class {{entity.className}} {{addExtends entity}}
 {{/each}}
 
 {{#each entity.fields as |field|}}
-    public {{{fieldType field}}} get{{capitalize field.name}}() {
+    public {{{java.fieldType field}}} get{{capitalize field.name}}() {
         return {{field.name}};
     }
 
-    public {{entity.className}} set{{capitalize field.name}}({{{fieldType field}}} {{field.name}}) {
+    public {{entity.className}} set{{capitalize field.name}}({{{java.fieldType field}}} {{field.name}}) {
         this.{{field.name}} = {{field.name}};
         return this;
     }
