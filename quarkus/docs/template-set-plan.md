@@ -6,16 +6,20 @@ Working notes. Goal: replace the four Maven template jars (Java `*Templates` and
 
 `../template-set/`, section `backend-quarkus` (`ZdlProjectPlugin`). Migrated (22 templates): auditing (3), enums (domain/input/event + `Enum` partial), `BaseMapper`, `package-info` (2), `TestDataLoader`, `DockerComposeInitializer`, `data.sql`, `ArchitectureTest`, `JMoleculesArchitectureTest`, `RepositoriesInMemoryConfig` (`findAggregates` rewritten as an `#if` chain), `BaseRepositoryIntegrationTest`, `InMemoryJpaRepository`, `1.json`, `EventPublisher`, `DefaultEventPublisher`, `InMemoryEventPublisher`. `skip*` lambdas became `when:` expressions.
 
-Test cases: the four `test-resources` models (`order-fulfillment`, `customer-address-relational`, `orders-cross-module-listeners`, `payments-processing`), 53 files. `template-set/scripts/compare-oracle.sh` generates the same models with the jar and compares: identical except whitespace and import order (the jar flow formats Java).
+`formatters: { JAVA: palantir }` (the `BackendApplicationDefault` default). Test cases: the four `test-resources` models (`order-fulfillment`, `customer-address-relational`, `orders-cross-module-listeners`, `payments-processing`), 53 files, byte-identical to the jar output.
+
+Section `asyncapi-quarkus` (`AsyncAPIGeneratorPlugin`, no `extends`): complete. The SmallRye producer, in-memory producer and consumer, plus the SDK `shared/` producer interface, in-memory context and consumer service interface, by location. The AsyncAPI helpers are registered by the plugin, so nothing waits for JS. Formatter: the plugin default (`spring`), as the jar. Cases: `asyncapi-orders-provider` (e2e `order-fulfillment-quarkus` contract), `asyncapi-test-provider` (with `producerImplementationPackage`), `asyncapi-test-client` (`test-resources` contract), 18 files; DTOs are left out of `expected/` (jsonschema2pojo, not the set). Identical to `SmallRyeTemplates` except `@Generated` dates. Re-running the snapshot test fails on those dates until SDK gap 24 is fixed.
+
+`template-set/scripts/compare-oracle.sh` regenerates every case with the jars and compares.
 
 ## Why not now
 
 | Blocker | Detail |
 |---|---|
 | Java helpers | The templates call 60 helpers that `ZdlProjectPlugin` does not register (table below). `ZdlProjectTemplates` registers none; only `CustomHandlebarsHelpers` and `StringHelpers` are available. Rewriting them as partials is large and would be thrown away. |
-| AsyncAPI producers and consumers | Own section, run by the AsyncAPI generator plugin once it accepts template sets (owner decision). Same slots and model as today (`producer`, `producerByService`, `consumerByChannel`), so the SmallRye templates move almost as they are; they still need the `AsyncAPIHandlebarsHelpers` helpers (`producerInterfaceName`...). |
+| AsyncAPI producers and consumers | Done: section `asyncapi-quarkus` (see Progress). |
 | OpenAPI slots need `apis` in the ZDL | `openApiByService` / `openApiByOperation` only see `apis { openapi(provider) ... }`. The e2e ZDLs declare none: `openapi.yml` is generated from the ZDL by `ZDLToOpenAPIPlugin` in the same Maven run. Order: `ZDLToOpenAPIPlugin` first, then `ZdlProjectPlugin` with a ZDL that references the generated file. The slot model (`operations`, `zdlMethod`) also differs from `OpenAPIControllersGenerator`'s (`serviceOperations`, request/response DTO names), so controller templates need rewriting, not only moving. |
-| No Java formatter | `ZdlProjectPlugin` runs no formatter. The jar flow formats Java output. Snapshots must be compared after a formatter (spotless/palantir, like Prettier in node-ssr-htmx). |
+| No Java formatter | Done: `formatters: { JAVA: palantir }`. |
 | `skip*` functions | 16 Java lambdas (`skipEntityRepository`, `skipAggregateTransitions`, `skipEntityServiceTransitions`...) become entry `when:` expressions. Most are a `jsonPath` or option check; `skipAggregateTransitions` and `skipEntityServiceTransitions` walk aggregates, commands and services: JS helper candidates. |
 
 ## Oracle
@@ -95,6 +99,8 @@ Found while migrating (2026-12-10):
 - Gap 18: partials do not resolve inside a manifest `when:`; long conditions are repeated.
 - Gap 19: `or`/`and`/`isTruthy` treat an empty list as true; use `{{#if (jsonPath ...)}}true{{/if}}` and `#if`/`else if` chains.
 - Gap 20: set option defaults do not reach the layout interpolation; pass `persistence` explicitly.
+- Gap 24: the check ignores `@Generated` dates only on one line; the `spring` formatter wraps them (AsyncAPI cases).
+- Gaps 21-23: JS helpers (in progress), no listeners slot, OpenAPI slots need `apis`.
 - `assign "root"` inside `#each` did not work (read back wrong); another name did. Not investigated.
 
 From the plan:

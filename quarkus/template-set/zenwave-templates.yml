@@ -98,3 +98,30 @@ generators:
       - slot: allDomainEvents
         template: templates/src/test/java/infrastructure/events/InMemoryEventPublisher.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.infrastructureEventsPackage}}/InMemoryEventPublisher.java'
+  # AsyncAPI producers and consumers (SmallRye Reactive Messaging), run by the AsyncAPI generator plugin
+  # on the asyncapi.yml generated from the ZDL. No extends: the SDK shared/... interfaces are resolved by location.
+  asyncapi-quarkus:
+    plugin: io.zenwave360.sdk.plugins.AsyncAPIGeneratorPlugin
+    options:
+      producerImplementationPackage:
+        type: string
+        description: package of the SmallRye producer implementation (default producerApiPackage)
+    templates:
+      - slot: producer
+        template: shared/producer/mocks/EventsProducerInMemoryContext.java
+        target: 'src/test/java/{{asPackageFolder producerApiPackage}}/EventsProducerInMemoryContext.java'
+      - slot: producerByService
+        template: shared/producer/IProducer.java
+        target: 'src/main/java/{{asPackageFolder producerApiPackage}}/{{producerInterfaceName serviceName operationRoleType}}.java'
+      - slot: producerByService
+        template: asyncapi/smallrye/producer/Producer.java
+        target: 'src/main/java/{{#if producerImplementationPackage}}{{asPackageFolder producerImplementationPackage}}{{else}}{{asPackageFolder producerApiPackage}}{{/if}}/{{producerClassName serviceName operationRoleType}}.java'
+      - slot: producerByService
+        template: asyncapi/smallrye/producer/InMemoryEventsProducer.java
+        target: 'src/test/java/{{asPackageFolder producerApiPackage}}/{{producerInMemoryName serviceName operationRoleType}}.java'
+      - slot: consumerByChannel
+        template: shared/consumer/imperative/IServiceByChannel.java
+        target: 'src/main/java/{{asPackageFolder consumerApiPackage}}/{{consumerServiceInterfaceName (camelCase channelName)}}.java'
+      - slot: consumerByChannel
+        template: asyncapi/smallrye/consumer/imperative/Consumer.java
+        target: 'src/main/java/{{asPackageFolder consumerApiPackage}}/{{consumerName (camelCase channelName)}}.java'
