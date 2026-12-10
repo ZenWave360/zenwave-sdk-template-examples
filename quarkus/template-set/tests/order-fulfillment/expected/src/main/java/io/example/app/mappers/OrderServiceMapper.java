@@ -10,12 +10,6 @@ import org.mapstruct.MappingTarget;
 public interface OrderServiceMapper {
 
     // input mappings
-    // PlaceOrderInput-Order placeOrder
-
-    Order asOrder(PlaceOrderInput input);
-
-    @Mapping(target = "id", ignore = true)
-    Order update(@MappingTarget Order entity, PlaceOrderInput input);
     // PayOrderInput-Order payOrder
 
     Order asOrder(PayOrderInput input);
@@ -28,5 +22,11 @@ public interface OrderServiceMapper {
 
     @Mapping(target = "id", ignore = true)
     Order update(@MappingTarget Order entity, ShipOrderInput input);
+    // PlaceOrderInput-Order placeOrder
+
+    Order asOrder(PlaceOrderInput input);
+
+    @Mapping(target = "id", ignore = true)
+    Order update(@MappingTarget Order entity, PlaceOrderInput input);
     // output mappings
 }

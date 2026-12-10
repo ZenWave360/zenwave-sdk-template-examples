@@ -119,5 +119,228 @@ function queryParams(operation) { if (_onlyOptions(arguments)) operation = this;
 
 function pathParams(operation) { if (_onlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'path'); }
 
-// requestExample(schema): JSON example from a JSON schema (SDK JsonSchemaToJsonFaker). Not ported:
-// needs an SDK library function (asked in ../../docs/sdk-request-java-utils.md).
+// --- requestExample: JSON example of a schema (SDK JsonSchemaToJsonFaker, Jackson pretty printer)
+// The SDK fills it with random faker data (and today's date); this port is deterministic, so snapshots repeat:
+// `example` when present, first enum value, fixed dates, numbers 1 (or the minimum), booleans true,
+// strings `<property>-aaa` (min/max length respected), one array item.
+
+function _exampleValue(name, schema) {
+  if (!schema || !schema.type) return null;
+  switch (schema.type) {
+    case 'string': return _exampleString(name, schema);
+    case 'number': case 'integer': return schema.minimum != null ? Number(schema.minimum) : 1;
+    case 'boolean': return true;
+    case 'array': {
+      const count = schema.minItems != null ? Number(schema.minItems) : 1;
+      const items = [];
+      for (let i = 0; i < Math.max(count, 1); i++) items.push(_exampleValue(name, schema.items));
+      return items;
+    }
+    case 'object': return _exampleObject(name, schema);
+    default: return null;
+  }
+}
+
+function _exampleString(name, schema) {
+  if (schema.example !== undefined) return String(schema.example);
+  if (schema.format === 'date') return '2026-01-01';
+  if (schema.format === 'date-time') return '2026-01-01T00:00:00+0000';
+  if (schema['enum'] && schema['enum'].length) return String(schema['enum'][0]);
+  if (name === 'sort') return 'id:asc';
+  const min = schema['min-length'] != null ? Number(schema['min-length']) : 1;
+  const max = schema['max-length'] != null ? Number(schema['max-length']) : min + 25;
+  let result = name + '-aaa';
+  while (result.length < min) result += ' aaa';
+  return result.length > max ? result.substring(0, max) : result;
+}
+
+function _exampleObject(name, schema) {
+  if (!schema.properties) return _exampleValue(name, schema);
+  const example = {};
+  Object.entries(schema.properties).forEach(([key, property]) => { example[key] = _exampleValue(key, property); });
+  return example;
+}
+
+/** Jackson DefaultPrettyPrinter layout: `"key" : value`, 2 spaces, arrays `[ a, b ]`. */
+function _jacksonJson(value, indent) {
+  const pad = '  '.repeat(indent);
+  if (value === null || value === undefined) return 'null';
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '[ ]';
+    return '[ ' + value.map(v => _jacksonJson(v, indent)).join(', ') + ' ]';
+  }
+  if (typeof value === 'object') {
+    const keys = Object.keys(value);
+    if (keys.length === 0) return '{ }';
+    return '{\n' + keys.map(k => pad + '  ' + JSON.stringify(k) + ' : ' + _jacksonJson(value[k], indent + 1)).join(',\n') + '\n' + pad + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function requestExample(schema) {
+  if (_onlyOptions(arguments)) schema = this;
+  return _jacksonJson(_exampleObject(null, schema || {}), 0);
+}
+
+// --- Controllers model (port of the SDK OpenAPIControllersGenerator.generate, per tag group)
+// The openApiByService slot gives `operations` (OpenAPI operations with x--response, x--request-dto, x--httpVerb...).
+// `{{#with (controllerModel operations)}}` renders the controller templates with the keys the generator computed:
+// serviceName, serviceOperations, mapperRequestDtoEntity, mapperResponseDtoEntity, entitiesServices.
+
+/** Controller class prefix: the normalized tag of the operations (the generator groups by tag), or "Default". */
+function controllerName(operations) {
+  if (_onlyOptions(arguments)) operations = this.operations;
+  const first = (operations || [])[0] || {};
+  return first['x--normalizedTagName'] || 'Default';
+}
+
+/** HTTP tests class prefix: `<Tag>Api`. */
+function httpTestsName(operations) {
+  if (_onlyOptions(arguments)) operations = this.operations;
+  return naming.asJavaTypeName(controllerName(operations)) + 'Api';
+}
+
+function _paramsString(operation, options) {
+  return _params(operation, options).map(p => p.type + ' ' + p.name).join(', ');
+}
+
+function _innerArrayDTO(schema) {
+  const items = schema && (schema.items || (schema.properties && schema.properties.content && schema.properties.content.items));
+  return items ? items['x--schema-name'] || null : null;
+}
+
+function _lastBodyParam(callSignature) {
+  let reqBody = '';
+  callSignature.split(', ').forEach(p => { if (p !== 'id' && p !== 'pageable') reqBody = p; });
+  return reqBody;
+}
+
+function _reqBodyVariableName(method, model) {
+  if (!method) return 'reqBody';
+  const input = (model.inputs || {})[method.parameter];
+  if (input && input.options && input.options.inline) {
+    const signature = java.inputSignature(method.parameter, method, model);
+    const callSignature = signature[signature.length - 1].split(' ')[1];
+    return callSignature.replace(_lastBodyParam(callSignature), 'reqBody');
+  }
+  return 'reqBody';
+}
+
+function _serviceMethodCall(method, operation, model) {
+  if (!method) return operation.operationId + '(input)';
+  let call = java.methodParametersCallSignature(method, model);
+  const paramId = method.paramId ? (zdl.pathParams(method)[0] || 'id') : null;
+  if (operation['x--request-schema']) call = call.replace(_lastBodyParam(call), 'input');
+  if (paramId) call = call.replace('id', paramId);
+  call = call.replace(/^id, /, paramId + ', ');
+  call = call.split('pageable').join('pageOf(page, limit, sort)');
+  return method.name + '(' + call + ')';
+}
+
+function controllerModel(operations, options) {
+  options = _options(arguments, options);
+  if (_onlyOptions(arguments)) operations = this.operations;
+  const root = options.data.root, model = root.zdl, prefix = _prefix(options), suffix = _suffix(options);
+  const serviceOperations = [], requests = {}, responses = {}, services = [];
+  (operations || []).forEach(operation => {
+    const method = zdl.findServiceMethod(operation.operationId, model);
+    if (method && services.indexOf(method.serviceName) < 0) services.push(method.serviceName);
+    const httpVerb = operation['x--httpVerb'];
+    const requestDto = operation['x--request-dto'] || null;
+    const requestDtoName = requestDto ? prefix + requestDto + suffix : null;
+    const inputType = method ? zdl.requestBodyType(method, model) : 'Entity';
+    const response = operation['x--response'] || {};
+    const responseSchemaName = response['x--response-dto'] || null;
+    const responseEntityName = responseSchemaName ? prefix + responseSchemaName + suffix : null;
+    let responseDtoName = responseEntityName;
+    const outputType = method ? method.returnType : null;
+    const isResponseArray = !!(method && method.returnTypeIsArray);
+    const isResponsePaginated = !!(method && method.options && method.options.paginated);
+    const isBinaryDownload = !!(method && method.options && method.options.filedownload != null);
+    if (isResponseArray) {
+      const inner = _innerArrayDTO(response['x--response-schema']);
+      if (inner) responseDtoName = prefix + inner + suffix;
+    }
+    const methodParameters = _paramsString(operation, options);
+    const names = methodParameters ? methodParameters.split(', ').map(p => p.split(' ')[1]) : [];
+    const serviceMethodParameter = method ? java.methodMainParameter(method, model) : 'Entity';
+    const status = response['x--statusCode'];
+    let responseEntityExpression;
+    if (isBinaryDownload) responseEntityExpression = 'Resource';
+    else if (isResponsePaginated) responseEntityExpression = responseEntityName;
+    else if (isResponseArray) responseEntityExpression = 'List<' + responseDtoName + '>';
+    else responseEntityExpression = responseEntityName || 'Void';
+    serviceOperations.push({
+      operationId: operation.operationId, operation: operation, httpMethod: httpVerb, serviceMethod: method,
+      statusCode: status === 'default' ? '200' : status,
+      requestBodySchema: requestDto, requestDtoName: requestDtoName,
+      methodParameters: methodParameters,
+      methodParameterInstances: names.join(', '),
+      methodParameterPlaceholders: names.map(() => '{}').join(', '),
+      reqBodyVariableName: _reqBodyVariableName(method, model),
+      serviceMethodParameter: serviceMethodParameter,
+      serviceMethodCall: _serviceMethodCall(method, operation, model),
+      mappedInputVariable: 'input', inputType: inputType,
+      responseSchemaName: responseSchemaName, responseDtoName: responseDtoName, responseEntityName: responseEntityName,
+      responseEntityExpression: responseEntityExpression,
+      methodReturnType: outputType, methodReturnTypeInstance: outputType ? naming.asInstanceName(outputType) : null,
+      returnTypeIsOptional: !!(method && method.returnTypeIsOptional),
+      isResponseArray: isResponseArray, isResponsePaginated: isResponsePaginated, isBinaryDownload: isBinaryDownload,
+      isMultiPart: !!(operation.requestBody && operation.requestBody.content && operation.requestBody.content['multipart/form-data']),
+    });
+    if (httpVerb === 'patch') {
+      // no mapper for Map input
+    } else if (requestDto && inputType) {
+      requests[requestDtoName + '_' + inputType] = { requestDto: requestDtoName, inputType: inputType, operation: operation };
+    } else if (inputType && serviceMethodParameter && String(serviceMethodParameter).trim()) {
+      requests[methodParameters + '_' + inputType] = { methodParameters: methodParameters, inputType: serviceMethodParameter, operation: operation };
+    }
+    if (responseSchemaName && outputType) {
+      const entry = (array, paginated) => ({ responseDto: responseDtoName, responseEntityName: responseEntityName, outputType: outputType, isResponseArray: array, isResponsePaginated: paginated });
+      responses[responseDtoName + '_' + outputType + '_' + isResponseArray + '_' + isResponsePaginated] = entry(isResponseArray, isResponsePaginated);
+      if (isResponseArray || isResponsePaginated) responses[responseDtoName + '_' + outputType + '_false_false'] = entry(false, false);
+    }
+  });
+  return {
+    serviceName: controllerName(operations),
+    serviceOperations: serviceOperations,
+    mapperRequestDtoEntity: _javaHashOrder(requests),
+    mapperResponseDtoEntity: _javaHashOrder(responses),
+    entitiesServices: services,
+  };
+}
+
+// --- HTTP tests model (port of the SDK SpringWebTestClientGenerator)
+
+/** testsPackage / baseTestClassPackage options, else the generator defaults from the layout. */
+function _testsPackages(root) {
+  const layout = root.layout || {};
+  const testsPackage = root.testsPackage || layout.adaptersWebPackage;
+  const common = layout.adaptersWebCommonPackage;
+  const base = root.baseTestClassPackage || (common && common.indexOf('{{') < 0 ? common : testsPackage);
+  return { testsPackage: testsPackage, baseTestClassPackage: base };
+}
+
+/** `{{#with (httpTestsModel operations)}}`: serviceName (`<Tag>Api`), operations, operationId (single), packages. */
+function httpTestsModel(operations, options) {
+  options = _options(arguments, options);
+  if (_onlyOptions(arguments)) operations = this.operations;
+  const packages = _testsPackages(options.data.root);
+  const list = operations || [];
+  return {
+    serviceName: list.length ? httpTestsName(list) : null,
+    operations: list,
+    operationId: list.length === 1 ? list[0].operationId : null,
+    testsPackage: packages.testsPackage,
+    baseTestClassPackage: packages.baseTestClassPackage,
+  };
+}
+
+/** Operations of the business flow test, in `businessFlowOperationIds` order (comma separated option). */
+function businessFlowOperations(options) {
+  const root = _options(arguments, options).data.root;
+  const all = root.operations || [];
+  const ids = String(root.businessFlowOperationIds || '').split(',').map(s => s.trim()).filter(s => s);
+  if (ids.length === 0) return all;
+  return ids.map(id => all.find(o => o.operationId === id)).filter(o => o);
+}

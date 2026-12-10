@@ -17,6 +17,7 @@ generators:
       - helpers/backend.js   # port of the SDK BackendApplicationDefaultHelpers
       - helpers/quarkus.js   # Quarkus overrides and when: conditions
       - helpers/asyncapi-adapters.js   # Java flavour of the AsyncAPI consumer adapters
+      - helpers/openapi-quarkus.js     # JAX-RS controllers and HTTP tests (controllerModel, httpTestsModel)
     options:
       persistence:
         type: string
@@ -42,6 +43,35 @@ generators:
         type: boolean
         default: false
         description: generate @listener adapters (EventListeners) and AsyncAPI consumer adapters
+      openApiModelPackage:
+        type: string
+        description: package of the OpenAPI DTOs (openapi-generator models), imported by controllers and mappers
+      openApiModelNamePrefix:
+        type: string
+        default: ''
+        description: OpenAPI DTO class name prefix
+      openApiModelNameSuffix:
+        type: string
+        default: ''
+        description: OpenAPI DTO class name suffix (e.g. DTO)
+      includeControllerTests:
+        type: boolean
+        default: true
+        description: generate <Tag>ApiControllerTest (unit test with ServicesInMemoryConfig)
+      testSuffix:
+        type: string
+        default: IntegrationTest
+        description: class name suffix of the HTTP tests per tag
+      requestPayloadType:
+        type: string
+        default: json
+        description: HTTP test request bodies as a JSON text block (json) or a DTO instance (dto)
+      businessFlowTestName:
+        type: string
+        description: class name of the business flow HTTP test (none if empty)
+      businessFlowOperationIds:
+        type: string
+        description: comma separated operationIds of the business flow test, in order
       addRelationshipsById:
         type: boolean
         default: false
@@ -209,6 +239,35 @@ generators:
         template: templates/src/main/java/adapters/events/asyncapi/imperative/ConsumerService.java.hbs
         target: '{{asyncapiAdaptersModulePrefix}}src/main/java/{{asPackageFolder layout.adaptersEventsPackage}}/{{consumerServiceName}}.java'
         when: '{{implementEventListeners}}'
+      # --- JAX-RS controllers and HTTP tests, from the ZDL apis openapi(provider) contract (operations grouped by tag)
+      - slot: openApiByApi
+        template: templates/src/main/java/web/common/PatchMap.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersWebCommonPackage}}/PatchMap.java'
+        when: '{{#if (jsonPath openapi "$.paths[*].patch")}}true{{/if}}'
+      - slot: openApiByApi
+        template: templates/src/main/java/web/mappers/BaseMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersWebMappersCommonPackage}}/BaseMapper.java'
+        when: '{{#unless (eq layout.adaptersWebMappersCommonPackage layout.coreImplementationMappersCommonPackage)}}true{{/unless}}'
+      - slot: openApiByService
+        template: templates/src/main/java/web/mappers/ServiceDTOsMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersWebMappersPackage}}/{{controllerName operations}}DTOsMapper.java'
+      - slot: openApiByService
+        template: templates/src/main/java/web/jaxrs/ServiceApiController.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiController.java'
+      - slot: openApiByService
+        template: templates/src/test/java/web/jaxrs/ServiceApiControllerTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiControllerTest.java'
+        when: '{{includeControllerTests}}'
+      - slot: openApiByService
+        template: templates/src/test/java/web/http/ServiceIT.java.hbs
+        target: 'src/test/java/{{asPackageFolder (jsonPath (httpTestsModel operations) "$.testsPackage")}}/{{httpTestsName operations}}{{testSuffix}}.java'
+      - slot: openApiByApi
+        template: templates/src/test/java/web/http/BaseQuarkusHttpTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder (jsonPath (httpTestsModel operations) "$.baseTestClassPackage")}}/BaseQuarkusHttpTest.java'
+      - slot: openApiByApi
+        template: templates/src/test/java/web/http/BusinessFlowTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder (jsonPath (httpTestsModel operations) "$.testsPackage")}}/{{businessFlowTestName}}.java'
+        when: '{{#if businessFlowTestName}}true{{/if}}'
   # AsyncAPI producers and consumers (SmallRye Reactive Messaging), run by the AsyncAPI generator plugin
   # on the asyncapi.yml generated from the ZDL. No extends: the SDK shared/... interfaces are resolved by location.
   asyncapi-quarkus:

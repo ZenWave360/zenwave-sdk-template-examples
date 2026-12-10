@@ -16,6 +16,25 @@ function _options(args, declared) { const last = args[args.length - 1]; return _
 /** Called from a template with no params left: the first param is the current context. */
 function _onlyOptions(args) { return args.length === 1 && _isOptions(args[0]); }
 
+/**
+ * The object with its keys in java.util.HashMap iteration order (default capacity 16, load factor 0.75).
+ * The SDK Java helpers build some maps with `new HashMap<>()` and templates iterate them: same order, same output.
+ */
+function _javaHashOrder(object, hashKey) {
+  const keys = Object.keys(object);
+  hashKey = hashKey || (key => key);
+  let capacity = 16;
+  while (keys.length > capacity * 0.75) capacity *= 2;
+  const bucket = key => {
+    let h = 0;
+    for (let i = 0; i < key.length; i++) h = (Math.imul(31, h) + key.charCodeAt(i)) | 0;
+    return (h ^ (h >>> 16)) & (capacity - 1);
+  };
+  const result = {};
+  keys.map((key, i) => [bucket(hashKey(key)), i, key]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(e => { result[e[2]] = object[e[2]]; });
+  return result;
+}
+
 function _model(options) { return options.data.root.zdl; }
 
 /** idJavaType option, else the BackendApplicationDefault default: Long for JPA, String otherwise. */
@@ -200,7 +219,7 @@ function listOfPairEventEntity(model, options) { options = _options(arguments, o
       }
     });
   });
-  return Object.values(result);
+  return Object.values(_javaHashOrder(result));
 }
 
 /** `{{includeEmitEventsImplementation service}}`; without params (`when:`), the option alone. */
@@ -412,17 +431,20 @@ function serviceMethodEventPublications(method, options) { options = _options(ar
 // --- Mappers (port of the SDK MapperSupport)
 
 function serviceParameterEntityPairs(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
-  const model = _model(options), suffix = options.data.root.inputDTOSuffix || '', result = {};
+  const model = _model(options), suffix = options.data.root.inputDTOSuffix || '', result = {}, jarKeys = {};
   Object.values(service.methods || {}).forEach(method => {
     const input = _byName(model, method.parameter), entity = (model.entities || {})[method.entity];
     if (!entity) return;
     if (method.options && method.options.patch != null) {
       result['java.util.Map-' + entity.className] = { input: { className: 'Map' }, entity: entity, method: method };
     } else if (input) {
-      result[input.className + (input.type === 'inputs' ? suffix : '') + '-' + entity.className] = { input: input, entity: entity, method: method };
+      const key = input.className + (input.type === 'inputs' ? suffix : '') + '-' + entity.className;
+      result[key] = { input: input, entity: entity, method: method };
+      if (input.type === 'inputs' && !options.data.root.inputDTOSuffix) jarKeys[key] = input.className + 'null-' + entity.className;
     }
   });
-  return result;
+  // ordered as the jar's HashMap, whose keys read `<Input>null-<Entity>` (inputDTOSuffix null concatenated)
+  return _javaHashOrder(result, key => jarKeys[key] || key);
 }
 
 function serviceEntityReturnTypePairs(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
@@ -436,7 +458,7 @@ function serviceEntityReturnTypePairs(service, options) { options = _options(arg
       isPaginated: !!(method.options && method.options.paginated),
     };
   });
-  return result;
+  return _javaHashOrder(result);
 }
 
 /** Return expression of a method: the entity variable, or the service mapper call that converts it. */

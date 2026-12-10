@@ -1,0 +1,8 @@
+plugin: backend-quarkus
+basePackage: io.example.app
+persistence: jpa
+openApiApiPackage: io.example.app.web
+openApiModelPackage: io.example.app.web.model
+openApiModelNameSuffix: DTO
+businessFlowTestName: FromPlaceOrderToCancelIT
+businessFlowOperationIds: placeOrder,getOrder,payOrder,shipOrder,cancelOrder
