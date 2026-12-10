@@ -90,6 +90,19 @@ Source: SDK `BackendApplicationDefaultHelpers` (BAD), `OpenAPIControllersHelpers
 | AsyncAPI | `producerInterfaceName`, `producerClassName`, `producerInMemoryName`, `consumerName`, `consumerServiceInterfaceName`, `methodSuffix`, `runtimeHeadersMap` | AA |
 | Generic, missing in `ZdlProjectPlugin` | `capitalize`, `upper`, `defaultIfEmpty`, `initVisited` | Handlebars `StringHelpers` / engine: check which are registered |
 
+**Ported (2026-12-10), not yet wired:** `template-set/helpers/` has the JS versions, written against the SDK helper-library design (`java.*`, `zdl.*`, `naming.*` opt-in libraries); they wait for the jar and the exact signatures.
+
+- `backend.js`: BAD (87 functions, including the SDK support classes LifecycleSupport, ServiceEventPlanner, MapperSupport, RepositoryIdSupport and CrudMethodSupport, which no library exposes).
+- `quarkus.js`: BAQ overrides (paging `page, size`, `List`/plain return types, natural-id finders). Listed after `backend.js`.
+- `openapi-quarkus.js`: OACQ, OAC `asMethodParameterValues`, SWTC and `QuarkusHttpTestHelpers`.
+- Not ported: `requestExample` (SDK `JsonSchemaToJsonFaker`, needs a library function).
+
+To confirm with the "ready" signal:
+- whether files share one scope (`quarkus.js` uses `_idJavaType` and `_artifactArgs` from `backend.js`);
+- the shape `zdl.methodParameters` returns (pairs are read as `[type, name]` or `{left, right}`);
+- whether library functions return JS arrays (the ports call `.map` and `.filter` on them);
+- the call syntax `java.x` or `java_x`.
+
 Many depend on the processed ZDL model and on `ZDLJavaSignatureUtils` / `ZDLFindUtils`: the JS versions need the same model keys (`aggregateCommandsForMethod`, `method.transition`, `listenerGroup`...), which `ZdlProjectPlugin` must expose too.
 
 ## SDK gaps to report
