@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Compare the set's snapshots (tests/<case>/expected) with the output of the quarkus-backend-application
-# jar (the oracle) for the same models. Whitespace and import order are ignored: the jar flow runs a
-# Java formatter, ZdlProjectPlugin does not.
+# jar (the oracle) for the same models, byte for byte (both run the palantir Java formatter).
 # Usage: scripts/compare-oracle.sh [--build]   (--build: rebuild the jar against the local SDK first)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,8 +12,6 @@ if [ "${1:-}" = "--build" ]; then
   mvn -B -ntp -q -f ../pom.xml install -DskipTests -Dzenwave-sdk.version=$sdk -pl test-resources,quarkus-backend-application -am
 fi
 deps="org.slf4j:slf4j-simple:1.7.36,io.zenwave360.sdk.plugins:backend-application-default:$sdk,io.zenwave360.sdk.plugins:zdl-to-asyncapi:$sdk,org.apache.commons:commons-lang3:3.20.0,io.zenwave360.sdk:quarkus-backend-application:2.10.0-SNAPSHOT"
-
-normalize() { grep -v '^import ' "$1" | tr -d ' \t\r\n'; grep '^import ' "$1" | sort | tr -d ' \t\r\n'; }
 
 status=0
 for case_dir in tests/*/; do
@@ -30,7 +27,7 @@ for case_dir in tests/*/; do
   while IFS= read -r file; do
     count=$((count + 1))
     if [ ! -f "$oracle/$name/$file" ]; then echo "only in set: $name/$file"; status=1; continue; fi
-    if [ "$(normalize "$oracle/$name/$file")" != "$(normalize "$case_dir/expected/$file")" ]; then
+    if ! cmp -s "$oracle/$name/$file" "$case_dir/expected/$file"; then
       echo "differs: $name/$file"; status=1
     fi
   done < <(cd "$case_dir/expected" && find . -type f | sed 's|^\./||')

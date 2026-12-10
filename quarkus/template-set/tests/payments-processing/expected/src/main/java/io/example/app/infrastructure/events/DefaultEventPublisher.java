@@ -7,9 +7,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 @ApplicationScoped
-
 public class DefaultEventPublisher implements EventPublisher {
-
 
     private final Event<PaymentDeclined> paymentDeclined;
 
@@ -17,26 +15,18 @@ public class DefaultEventPublisher implements EventPublisher {
 
     private final Event<PaymentVoided> paymentVoided;
 
-
     @Inject
     public DefaultEventPublisher(
-
-        Event<PaymentDeclined> paymentDeclined,
-
-        Event<PaymentAuthorized> paymentAuthorized,
-
-        Event<PaymentVoided> paymentVoided
-
-    ) {
+            Event<PaymentDeclined> paymentDeclined,
+            Event<PaymentAuthorized> paymentAuthorized,
+            Event<PaymentVoided> paymentVoided) {
 
         this.paymentDeclined = paymentDeclined;
 
         this.paymentAuthorized = paymentAuthorized;
 
         this.paymentVoided = paymentVoided;
-
     }
-
 
     @Override
     public void onPaymentDeclined(PaymentDeclined event) {
@@ -52,5 +42,4 @@ public class DefaultEventPublisher implements EventPublisher {
     public void onPaymentVoided(PaymentVoided event) {
         paymentVoided.fire(event);
     }
-
 }

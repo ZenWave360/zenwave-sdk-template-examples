@@ -1,4 +1,5 @@
 package io.example.app.domain;
+
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.util.Arrays;
@@ -7,7 +8,6 @@ import java.util.Arrays;
  * Enum for OrderStatus.
  */
 public enum OrderStatus {
-    
     PLACED(1),
     PAID(2),
     SHIPPED(3),
@@ -25,8 +25,11 @@ public enum OrderStatus {
 
     public static OrderStatus fromValue(Integer value) {
         return Arrays.stream(OrderStatus.values())
-                .filter(e -> e.value.equals(value)).findFirst().orElse(null);
+                .filter(e -> e.value.equals(value))
+                .findFirst()
+                .orElse(null);
     }
+
     @Converter
     static class OrderStatusConverter implements AttributeConverter<OrderStatus, Integer> {
 
@@ -43,7 +46,5 @@ public enum OrderStatus {
         public OrderStatus convertToEntityAttribute(Integer dbData) {
             return OrderStatus.fromValue(dbData);
         }
-
     }
 }
-

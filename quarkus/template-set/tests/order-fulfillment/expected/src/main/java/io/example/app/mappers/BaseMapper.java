@@ -1,11 +1,10 @@
 package io.example.app.mappers;
 
-import org.mapstruct.Mapper;
-
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import org.mapstruct.Mapper;
 
 @Mapper(componentModel = "cdi")
 public interface BaseMapper {

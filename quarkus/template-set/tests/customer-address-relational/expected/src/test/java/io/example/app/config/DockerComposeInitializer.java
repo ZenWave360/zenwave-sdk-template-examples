@@ -8,7 +8,6 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.DockerClientFactory;
@@ -22,25 +21,26 @@ public class DockerComposeInitializer {
     /**
      * Use this annotation to activate TestContainers in your test.
      */
-    public @interface EnableDockerCompose {
-    }
+    public @interface EnableDockerCompose {}
 
-    private record Service(String name, int port, String envVar, String envValueTemplate) {
-    }
+    private record Service(String name, int port, String envVar, String envValueTemplate) {}
 
     private static final String DOCKER_COMPOSE_FILE = "./docker-compose.yml";
     private static final List<Service> SERVICES = List.of(
             new Service("postgresql", 5432, "DATASOURCE_URL", "jdbc:postgresql://%s:%s/app"),
-            new Service("kafka", 9092, "KAFKA_BOOTSTRAP_SERVERS", "%s:%s")
-    );
+            new Service("kafka", 9092, "KAFKA_BOOTSTRAP_SERVERS", "%s:%s"));
 
     public static final String HOST = DockerClientFactory.instance().dockerHostIpAddress();
-    public static final ComposeContainer container = new ComposeContainer(new File(DOCKER_COMPOSE_FILE)).withEnv("HOST", HOST);
+    public static final ComposeContainer container =
+            new ComposeContainer(new File(DOCKER_COMPOSE_FILE)).withEnv("HOST", HOST);
 
     static {
         for (var service : SERVICES) {
             if ("schema-registry".equals(service.name())) {
-                container.withExposedService(service.name(), service.port(), Wait.forHttp("/subjects").forStatusCode(200));
+                container.withExposedService(
+                        service.name(),
+                        service.port(),
+                        Wait.forHttp("/subjects").forStatusCode(200));
             } else {
                 container.withExposedService(service.name(), service.port(), Wait.forListeningPort());
             }
@@ -53,7 +53,8 @@ public class DockerComposeInitializer {
         if (isDockerComposeRunningAllServices(SERVICES)) {
             log.info("Docker Compose Containers are running from local docker-compose. Skipping TestContainers...");
         } else {
-            log.info("Docker Compose Containers are not running from local docker-compose. Starting from TestContainers...");
+            log.info(
+                    "Docker Compose Containers are not running from local docker-compose. Starting from TestContainers...");
             if (isContainerRunning) {
                 log.info("Docker Compose Containers are already running from TestContainers. Skipping...");
             } else {
@@ -80,7 +81,8 @@ public class DockerComposeInitializer {
         }
         return Stream.of("docker-compose", "docker-compose.exe").anyMatch(cmd -> {
             try {
-                return getDockerComposeRunningServices(cmd, "-f", DOCKER_COMPOSE_FILE, "ps", "--services").containsAll(serviceNames);
+                return getDockerComposeRunningServices(cmd, "-f", DOCKER_COMPOSE_FILE, "ps", "--services")
+                        .containsAll(serviceNames);
             } catch (IOException | InterruptedException e) {
                 return false;
             }

@@ -8,5 +8,4 @@ import io.quarkus.test.junit.QuarkusTest;
  */
 @QuarkusTest
 @TestTransaction
-public abstract class BaseRepositoryIntegrationTest {
-}
+public abstract class BaseRepositoryIntegrationTest {}

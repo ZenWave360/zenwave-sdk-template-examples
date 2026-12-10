@@ -1,9 +1,8 @@
 package io.example.app.infrastructure.events;
 
-import io.example.app.core.domain.events.*;
 import io.example.app.core.domain.*;
+import io.example.app.core.domain.events.*;
 import io.example.app.core.outbound.events.EventPublisher;
-
 import java.util.ArrayList;
 import java.util.List;
 

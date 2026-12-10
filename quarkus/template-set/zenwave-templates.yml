@@ -8,6 +8,8 @@ requires:
 generators:
   backend-quarkus:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    formatters:
+      JAVA: palantir   # same as the BackendApplicationDefault default
     options:
       persistence:
         type: string
