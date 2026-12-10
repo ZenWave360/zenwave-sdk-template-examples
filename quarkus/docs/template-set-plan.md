@@ -1,13 +1,19 @@
 # Quarkus: plan for the template set
 
-Working notes. Goal: replace the four Maven template jars (Java `*Templates` and `*Helpers` classes) with one template set run by `ZdlProjectPlugin`, like the other examples. Owner decision (2026-12-10): prepare now, convert when JS helpers land.
+Working notes. Goal: replace the four Maven template jars (Java `*Templates` and `*Helpers` classes) with one template set run by `ZdlProjectPlugin`, like the other examples. Owner decisions (2026-12-10): prepare now and migrate what does not need Java helpers; the rest when JS helpers land. Templates that depend on AsyncAPI do not go to `ZdlProjectPlugin`: they get their own section run by the AsyncAPI generator plugin, which is being adapted to accept template sets.
+
+## Progress
+
+`../template-set/`, section `backend-quarkus` (`ZdlProjectPlugin`). Migrated (22 templates): auditing (3), enums (domain/input/event + `Enum` partial), `BaseMapper`, `package-info` (2), `TestDataLoader`, `DockerComposeInitializer`, `data.sql`, `ArchitectureTest`, `JMoleculesArchitectureTest`, `RepositoriesInMemoryConfig` (`findAggregates` rewritten as an `#if` chain), `BaseRepositoryIntegrationTest`, `InMemoryJpaRepository`, `1.json`, `EventPublisher`, `DefaultEventPublisher`, `InMemoryEventPublisher`. `skip*` lambdas became `when:` expressions.
+
+Test cases: the four `test-resources` models (`order-fulfillment`, `customer-address-relational`, `orders-cross-module-listeners`, `payments-processing`), 53 files. `template-set/scripts/compare-oracle.sh` generates the same models with the jar and compares: identical except whitespace and import order (the jar flow formats Java).
 
 ## Why not now
 
 | Blocker | Detail |
 |---|---|
 | Java helpers | The templates call 60 helpers that `ZdlProjectPlugin` does not register (table below). `ZdlProjectTemplates` registers none; only `CustomHandlebarsHelpers` and `StringHelpers` are available. Rewriting them as partials is large and would be thrown away. |
-| AsyncAPI producers and consumers | Today `AsyncAPIGenerator` reads `asyncapi.yml` (generated from the ZDL by `ZDLToAsyncAPIPlugin`) and renders `producerByService` / `consumerByChannel`. `ZdlProjectPlugin` has `asyncApiAdapterByApi` / `asyncApiAdapterByChannel` (consumer adapters) only: no producer slots. Producers could come from ZDL `@asyncapi` events (`domainEvents`/`allDomainEvents` slots) instead, with templates rewritten against the ZDL model. |
+| AsyncAPI producers and consumers | Own section, run by the AsyncAPI generator plugin once it accepts template sets (owner decision). Same slots and model as today (`producer`, `producerByService`, `consumerByChannel`), so the SmallRye templates move almost as they are; they still need the `AsyncAPIHandlebarsHelpers` helpers (`producerInterfaceName`...). |
 | OpenAPI slots need `apis` in the ZDL | `openApiByService` / `openApiByOperation` only see `apis { openapi(provider) ... }`. The e2e ZDLs declare none: `openapi.yml` is generated from the ZDL by `ZDLToOpenAPIPlugin` in the same Maven run. Order: `ZDLToOpenAPIPlugin` first, then `ZdlProjectPlugin` with a ZDL that references the generated file. The slot model (`operations`, `zdlMethod`) also differs from `OpenAPIControllersGenerator`'s (`serviceOperations`, request/response DTO names), so controller templates need rewriting, not only moving. |
 | No Java formatter | `ZdlProjectPlugin` runs no formatter. The jar flow formats Java output. Snapshots must be compared after a formatter (spotless/palantir, like Prettier in node-ssr-htmx). |
 | `skip*` functions | 16 Java lambdas (`skipEntityRepository`, `skipAggregateTransitions`, `skipEntityServiceTransitions`...) become entry `when:` expressions. Most are a `jsonPath` or option check; `skipAggregateTransitions` and `skipEntityServiceTransitions` walk aggregates, commands and services: JS helper candidates. |
@@ -83,6 +89,16 @@ Source: SDK `BackendApplicationDefaultHelpers` (BAD), `OpenAPIControllersHelpers
 Many depend on the processed ZDL model and on `ZDLJavaSignatureUtils` / `ZDLFindUtils`: the JS versions need the same model keys (`aggregateCommandsForMethod`, `method.transition`, `listenerGroup`...), which `ZdlProjectPlugin` must expose too.
 
 ## SDK gaps to report
+
+Found while migrating (2026-12-10):
+
+- Gap 18: partials do not resolve inside a manifest `when:`; long conditions are repeated.
+- Gap 19: `or`/`and`/`isTruthy` treat an empty list as true; use `{{#if (jsonPath ...)}}true{{/if}}` and `#if`/`else if` chains.
+- Gap 20: set option defaults do not reach the layout interpolation; pass `persistence` explicitly.
+- `assign "root"` inside `#each` did not work (read back wrong); another name did. Not investigated.
+
+From the plan:
+
 
 - `ZdlProjectPlugin` has no slot for `listenersByApi` (internal `@listener` bindings) nor for AsyncAPI producers.
 - Java (or any) formatter option for `ZdlProjectPlugin`, or a documented post-generation step.

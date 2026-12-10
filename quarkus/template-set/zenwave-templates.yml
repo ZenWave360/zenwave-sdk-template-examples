@@ -1,0 +1,98 @@
+name: backend-quarkus
+description: >-
+  Quarkus backend (imperative Java, JPA with EntityManager, CDI, MapStruct) from a ZDL model.
+  Work in progress: templates are migrated from the quarkus-backend-application jar as they stop
+  depending on Java helpers (see ../docs/template-set-plan.md).
+requires:
+  zenwave-sdk: '>=2.11'
+generators:
+  backend-quarkus:
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    options:
+      persistence:
+        type: string
+        default: jpa
+        description: only jpa is supported
+      useJMolecules:
+        type: boolean
+        default: false
+        description: also generate JMoleculesArchitectureTest
+    templates:
+      # --- single files
+      - slot: single
+        template: templates/src/main/java/core/domain/common/Auditable.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesCommonPackage}}/Auditable.java'
+        when: '{{#if (jsonPath zdl "$.entities[*].options.auditing")}}true{{/if}}'
+      - slot: single
+        template: templates/src/main/java/core/domain/common/AuditorProvider.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesCommonPackage}}/AuditorProvider.java'
+        when: '{{#if (jsonPath zdl "$.entities[*].options.auditing")}}true{{/if}}'
+      - slot: single
+        template: templates/src/main/java/core/domain/common/AuditingEntityListener.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesCommonPackage}}/AuditingEntityListener.java'
+        when: '{{#if (jsonPath zdl "$.entities[*].options.auditing")}}true{{/if}}'
+      - slot: single
+        template: templates/src/main/java/core/implementation/mappers/BaseMapper.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.coreImplementationMappersCommonPackage}}/BaseMapper.java'
+      - slot: single
+        template: templates/src/main/java/core/inbound/dtos/package-info.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.inboundDtosPackage}}/package-info.java'
+      - slot: single
+        template: templates/src/main/java/infrastructure/package-info.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.infrastructurePackage}}/package-info.java'
+        when: '{{#unless (eq layout.moduleBasePackage layout.infrastructurePackage)}}true{{/unless}}'
+      - slot: single
+        template: templates/src/test/java/config/TestDataLoader-jpa.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.configPackage}}/TestDataLoader.java'
+      - slot: single
+        template: templates/src/test/java/config/DockerComposeInitializer-jpa.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.configPackage}}/DockerComposeInitializer.java'
+      - slot: single
+        template: templates/src/test/resources/data.sql.hbs
+        target: src/test/resources/data.sql
+        when: '{{eq persistence "jpa"}}'
+      - slot: single
+        template: templates/src/test/java/ArchitectureTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.moduleBasePackage}}/ArchitectureTest.java'
+        when: '{{#if zdl.config.layout}}{{#if (eq zdl.config.layout "CleanHexagonalProjectLayout")}}true{{/if}}{{else}}true{{/if}}'  # default layout
+      - slot: single
+        template: templates/src/test/java/JMoleculesArchitectureTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.moduleBasePackage}}/JMoleculesArchitectureTest.java'
+        when: '{{useJMolecules}}'
+      - slot: allServices
+        template: templates/src/test/java/config/RepositoriesInMemoryConfig.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.moduleConfigPackage}}/RepositoriesInMemoryConfig.java'
+      # --- enums
+      - slot: enum
+        template: templates/src/main/java/core/domain/common/DomainEnum.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.entitiesPackage}}/{{enum.name}}.java'
+      - slot: inputEnum
+        template: templates/src/main/java/core/domain/common/InputEnum.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.inboundDtosPackage}}/{{enum.name}}.java'
+      - slot: eventEnum
+        template: templates/src/main/java/core/domain/common/EventEnum.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.domainEventsPackage}}/{{enum.name}}.java'
+        when: '{{#unless enum.options.inline}}true{{/unless}}'
+      # --- per aggregate root (an @aggregate or @lifecycle entity, or the root of an `aggregate` declaration)
+      - slot: entity
+        template: templates/src/test/java/infrastructure/jpa/imperative/BaseRepositoryIntegrationTest.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryCommonPackage}}/BaseRepositoryIntegrationTest.java'
+        when: "{{#unless entity.options.persistence}}{{#if entity.options.aggregate}}true{{else if entity.options.lifecycle}}true{{else if (jsonPath zdl \"$.aggregates[*][?(@.aggregateRoot == '\" entity.name \"')].name\")}}true{{/if}}{{/unless}}"
+      - slot: entity
+        template: templates/src/test/java/infrastructure/jpa/imperative/inmemory/InMemoryJpaRepository.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.infrastructureRepositoryPackage}}/inmemory/InMemoryJpaRepository.java'
+        when: "{{#unless entity.options.persistence}}{{#if entity.options.aggregate}}true{{else if entity.options.lifecycle}}true{{else if (jsonPath zdl \"$.aggregates[*][?(@.aggregateRoot == '\" entity.name \"')].name\")}}true{{/if}}{{/unless}}"
+      - slot: entity
+        template: templates/src/test/resources/data/jpa/entity/1.json.hbs
+        target: 'src/test/resources/data/{{persistence}}/{{entity.name}}/1.json'
+        when: "{{#unless entity.options.embedded}}{{#if entity.options.aggregate}}true{{else if entity.options.lifecycle}}true{{else if (jsonPath zdl \"$.aggregates[*][?(@.aggregateRoot == '\" entity.name \"')].name\")}}true{{/if}}{{/unless}}"
+      # --- in-process domain events (CDI)
+      - slot: allDomainEvents
+        template: templates/src/main/java/core/outbound/events/EventPublisher.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.outboundEventsPackage}}/EventPublisher.java'
+      - slot: allDomainEvents
+        template: templates/src/main/java/infrastructure/events/DefaultEventPublisher.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.infrastructureEventsPackage}}/DefaultEventPublisher.java'
+      - slot: allDomainEvents
+        template: templates/src/test/java/infrastructure/events/InMemoryEventPublisher.java.hbs
+        target: 'src/test/java/{{asPackageFolder layout.infrastructureEventsPackage}}/InMemoryEventPublisher.java'

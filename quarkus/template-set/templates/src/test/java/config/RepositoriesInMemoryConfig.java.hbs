@@ -1,0 +1,16 @@
+package {{layout.moduleConfigPackage}};
+
+import {{layout.outboundRepositoryPackage}}.*;
+import {{layout.infrastructureRepositoryPackage}}.inmemory.*;
+
+public class RepositoriesInMemoryConfig {
+
+{{~#each zdl.entities as |entity|}}{{assign "repositoryRoot" false}}{{#if entity.options.aggregate}}{{assign "repositoryRoot" true}}{{else if entity.options.lifecycle}}{{assign "repositoryRoot" true}}{{else if (jsonPath zdl "$.aggregates[*][?(@.aggregateRoot == '" entity.name "')].name")}}{{assign "repositoryRoot" true}}{{/if}}{{#if repositoryRoot}}
+    protected final {{entity.className}}RepositoryInMemory {{entity.instanceName}}Repository = new {{entity.className}}RepositoryInMemory();
+
+    public {{entity.className}}RepositoryInMemory {{entity.instanceName}}Repository() {
+        return {{entity.instanceName}}Repository;
+    }
+{{~/if}}{{/each}}
+
+}
