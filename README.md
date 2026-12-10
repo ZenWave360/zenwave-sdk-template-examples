@@ -8,6 +8,7 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | [node-ssr-htmx](node-ssr-htmx/) | TypeScript, Fastify, server-rendered TSX (Preact) + htmx, Tailwind/daisyUI, Prisma, Kafka/Avro | template set, verified |
 | [springmvc](springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | template set, verified |
 | [springmvc-jte](springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | template set, verified |
+| [springmvc-compose](springmvc-compose/) | Kotlin Compose HTML (SSR + hydrated islands) on the same Java backend; experimental | parked: library not published |
 | [quarkus](quarkus/) | Java, Quarkus | Maven template jars with Java helpers; to be converted to a template set |
 
 Planned: possibly .NET.
