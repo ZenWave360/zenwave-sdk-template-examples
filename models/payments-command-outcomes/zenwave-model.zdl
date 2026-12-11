@@ -6,6 +6,13 @@
 config {
     title "Payments Command Outcomes"
     basePackage "io.zenwave360.example.payments"
+    persistence jpa
+    databaseType postgresql
+
+    // match the openapi-generator-maven-plugin of archetypes/spring-boot (springmvc sets)
+    openApiApiPackage "{{basePackage}}.adapters.web"
+    openApiModelPackage "{{basePackage}}.adapters.web.model"
+    openApiModelNameSuffix "DTO"
 }
 
 @aggregate
