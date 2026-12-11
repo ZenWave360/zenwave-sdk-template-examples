@@ -27,6 +27,7 @@
     </header>
     <div class="mx-auto max-w-5xl p-6">
       <div th:if="${message}" role="status" class="alert alert-success mb-4" th:text="${message}">Saved</div>
+      <div th:if="${error}" role="alert" class="alert alert-error mb-4" th:text="${error}">Not allowed</div>
       <main th:replace="${main}">Content</main>
     </div>
   </body>

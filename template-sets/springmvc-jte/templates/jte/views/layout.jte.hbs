@@ -31,6 +31,9 @@
       @if(layout.message() != null)
         <div role="status" class="alert alert-success mb-4">${layout.message()}</div>
       @endif
+      @if(layout.error() != null)
+        <div role="alert" class="alert alert-error mb-4">${layout.error()}</div>
+      @endif
       <main id="main">${content}</main>
     </div>
   </body>

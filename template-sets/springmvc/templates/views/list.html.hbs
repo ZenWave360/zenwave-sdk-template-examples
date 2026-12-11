@@ -1,5 +1,5 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
-{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assignRoot "criteriaName" method.parameter}}{{/if}}{{/each}}
+{{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
+{{~assignRoot "criteriaName" plan.criteria}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
 {{~assignRoot "ui" service.options.ui}}{{assignRoot "row" aggregate.instanceName}}
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}{{#unless linkField}}{{assignRoot "linkField" field.name}}{{/unless}}{{/if}}{{/each~}}
@@ -12,20 +12,25 @@
     <main id="main">
       <div class="mb-4 flex items-center justify-between">
         <h1 class="text-2xl font-bold">{{humanize aggregate.classNamePlural}}</h1>
-        <a class="btn btn-primary" th:href="@{ {{~ui}}/new}">New {{humanize aggregate.className case="lower"}}</a>
+{{~#if plan.create}}
+        <a class="btn btn-primary" th:href="@{ {{~ui}}/new}">{{plan.create.createLabel}}</a>
+{{~/if}}
       </div>
       <form
         role="search"
         method="get"
         th:action="@{ {{~ui~}} }"
+{{~#if criteriaName}}
         th:object="${criteria}"
+{{~/if}}
         th:hx-get="@{ {{~ui~}} }"
         hx-target="#results"
         hx-swap="outerHTML"
         hx-push-url="true"
-        hx-trigger="submit, input changed delay:300ms, search"
+        hx-trigger="submit{{#if criteriaName}}, input changed delay:300ms, search{{/if}}"
         hx-indicator="#search-indicator"
       >
+{{~#if criteriaName}}
         <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-{{add (size (jsonPath zdl "$.inputs." criteriaName ".fields[*]")) 1}}">
 {{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}{{#each criteria.fields as |field|}}
           <div>
@@ -38,6 +43,7 @@
             <span id="search-indicator" class="htmx-indicator loading loading-spinner" aria-hidden="true"></span>
           </div>
         </div>
+{{~/if}}
         <input type="hidden" name="size" th:value="${page.size}" />
         <input type="hidden" name="sort" th:if="${param.sort != null}" th:value="${param.sort[0]}" />
 
@@ -49,6 +55,9 @@
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
                 <th scope="col">{{humanize field.name}}</th>
 {{~/if}}{{/each}}
+{{~#if plan.hasStatus}}
+                <th scope="col">{{humanize plan.statusField}}</th>
+{{~/if}}
               </tr>
             </thead>
             <tbody>
@@ -59,6 +68,9 @@
 {{~else}}
                 <td th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</td>
 {{~/if}}{{/if}}{{/each}}
+{{~#if plan.hasStatus}}
+                <td><span class="badge badge-outline" th:text="${ {{~row}}.{{plan.statusField~}} }">{{plan.statusField}}</span></td>
+{{~/if}}
               </tr>
             </tbody>
           </table>

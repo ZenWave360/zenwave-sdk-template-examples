@@ -26,7 +26,7 @@ jbang zw -p ZdlProjectPlugin \
 mvn verify
 ```
 
-Controller, mapper and views are written once: edit them freely, regeneration keeps them. `<A>Form.java`, `<A>Views.java` and the runtime files follow the model and are regenerated.
+Controller, mapper and views are written once: edit them freely, regeneration keeps them. `<A>Form.java`, `<Input>Form.java`, `<A>Views.java` and the runtime files follow the model and are regenerated. Non-CRUD methods and their routes: [`springmvc` ARCHITECTURE](../springmvc/ARCHITECTURE.md#how-it-works).
 
 ## Work on the templates
 

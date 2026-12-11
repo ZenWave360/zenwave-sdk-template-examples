@@ -13,5 +13,5 @@
         if (remove != null && remove >= 0 && remove < form.get{{capitalize collection}}().size()) {
             form.get{{capitalize collection}}().remove(remove.intValue());
         }
-        return formView(model, form, null, null, "{{collection}}");
+        return formView(model, form, null, null, null, "{{collection}}");
     }

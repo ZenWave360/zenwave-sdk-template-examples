@@ -14,6 +14,7 @@ public class LayoutModelAdvice {
     public LayoutModel layout(HttpServletRequest request) {
         var flash = RequestContextUtils.getInputFlashMap(request);
         var message = flash == null ? null : (String) flash.get("message");
-        return new LayoutModel(message, (CsrfToken) request.getAttribute(CsrfToken.class.getName()));
+        var error = flash == null ? null : (String) flash.get("error");
+        return new LayoutModel(message, error, (CsrfToken) request.getAttribute(CsrfToken.class.getName()));
     }
 }

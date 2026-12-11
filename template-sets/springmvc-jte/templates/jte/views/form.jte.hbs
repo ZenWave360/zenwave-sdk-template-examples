@@ -1,7 +1,6 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
+{{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~assignRoot "ui" service.options.ui}}
-{{~assignRoot "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+{{~assignRoot "ui" plan.ui}}{{assignRoot "entityLabel" plan.entityLabel~}}
 @import {{layout.adaptersPackage}}.ui.{{aggregate.className}}Views
 @import {{layout.adaptersPackage}}.ui.LayoutModel
 @param LayoutModel layout
@@ -9,16 +8,16 @@
 @param String fragment = null
 !{var form = view.form();}
 !{var errors = view.errors();}
-!{var title = view.isNew() ? "New {{entityLabel}}" : "Edit {{entityLabel}}";}
-!{var action = view.isNew() ? "{{ui}}" : "{{ui}}/" + view.id();}
-{{#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+!{var title = view.isNew() ? "New {{entityLabel}}" : "{{#if plan.update}}Edit {{entityLabel}}{{else}}{{capitalize entityLabel}}{{/if}}";}
+!{var action = view.isNew() ? "{{ui}}" : {{#if plan.update}}{{{plan.update.jteUrl}}}{{else}}"{{ui}}"{{/if}};}
+{{#each (uiFields aggregate) as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
 {{~> templates/jte/partials/fieldset collection=field.name rowType=field.type fields=embedded.fields maxItems=field.validations.maxlength.value}}
 {{/with}}{{/if}}{{/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 {{~> templates/jte/partials/fieldset collection=rel.fieldName rowType=rel.otherEntityName fields=owned.fields maxItems=rel.validations.maxlength.value}}
 {{/with}}{{/if}}{{/each}}
 {{~assignRoot "first" true}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json~}}
+{{~#each (uiFields aggregate) as |field|}}{{#if field.options.json~}}
 @{{#if first}}if{{else}}elseif{{/if}}("{{field.name}}".equals(fragment))
 ${ {{~field.name~}} }{{assignRoot "first" false}}
 {{/if}}{{/each}}
@@ -29,38 +28,72 @@ ${ {{~rel.fieldName~}} }{{assignRoot "first" false}}
 {{~#unless first~}}
 @else
 {{/unless~}}
-@template.layout(layout = layout, title = title, content = @`<div class="mb-4 flex items-center justify-between">
+@template.layout(layout = layout, title = title, content = @`<div class="mb-4 flex items-center gap-3">
     <h1 class="text-2xl font-bold">${title}</h1>
-    @if(!view.isNew())
-      <form action="${action}" method="post" hx-confirm="Delete this {{entityLabel}}?">
-        @template.components.csrf(layout = layout)
-        <input type="hidden" name="_method" value="delete" />
-        <button type="submit" class="btn btn-error btn-outline">Delete</button>
-      </form>
+{{~#if plan.hasStatus}}
+    @if(view.status() != null)
+      <span class="badge badge-outline badge-lg" data-testid="status">${view.status()}</span>
     @endif
+{{~/if}}
   </div>
 
-  <form id="{{aggregate.instanceName}}Form" action="${action}" method="post" class="card bg-base-100 p-6 shadow-sm">
+  <form id="{{plan.form}}" action="${action}" method="post" class="card bg-base-100 p-6 shadow-sm">
     @template.components.csrf(layout = layout)
+{{~#if plan.update}}{{#unless (eq plan.update.verb "POST")}}
     @if(!view.isNew())
-      <input type="hidden" name="_method" value="put" />
+      <input type="hidden" name="_method" value="{{lower plan.update.verb}}" />
     @endif
+{{~/unless}}{{/if}}
     @template.components.errorSummary(errors = errors)
 
-{{#each aggregate.fields as |field|}}{{#unless field.options.json}}{{> templates/jte/partials/control field=field pad="    "}}
+    <fieldset class="contents"{{#unless plan.update}} disabled="${!view.isNew()}"{{/unless}}>
+{{#each (uiFields aggregate) as |field|}}{{#unless field.options.json}}{{> templates/jte/partials/control field=field pad="      "}}
 {{/unless}}{{/each}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}    ${ {{~field.name~}} }
+{{~#each (uiFields aggregate) as |field|}}{{#if field.options.json}}      ${ {{~field.name~}} }
 {{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}    ${ {{~rel.fieldName~}} }
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}      ${ {{~rel.fieldName~}} }
 {{/if}}{{/each}}
+    </fieldset>
     <div class="mt-4 flex gap-2">
+{{~#if plan.update}}
       <button type="submit" class="btn btn-primary">Save</button>
-      <a class="btn btn-ghost" href="{{ui}}">Cancel</a>
+{{~else if plan.createsWithForm}}
+      @if(view.isNew())
+        <button type="submit" class="btn btn-primary">Save</button>
+      @endif
+{{~/if}}
+      <a class="btn btn-ghost" href="{{ui}}">{{#if plan.editableForm}}Cancel{{else}}Back{{/if}}</a>
     </div>
   </form>
+{{~#if plan.actions}}
+
+  @if(!view.isNew())
+    <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Actions">
+{{~#each plan.actions as |m|}}
+{{~#if m.jteIf}}
+      @if({{{m.jteIf}}})
+{{~/if}}
+{{~#if m.input}}
+        <a class="btn btn-outline" data-testid="{{m.name}}" href="${ {{~{m.jteUrl}~}} }">{{m.label}}</a>
+{{~else}}
+        <form action="${ {{~{m.jteUrl}~}} }" method="post" hx-confirm="{{m.confirm}}">
+          @template.components.csrf(layout = layout)
+{{~#unless (eq m.verb "POST")}}
+          <input type="hidden" name="_method" value="{{lower m.verb}}" />
+{{~/unless}}
+          <button type="submit" class="btn {{#if m.danger}}btn-error {{/if}}btn-outline" data-testid="{{m.name}}">{{m.label}}</button>
+        </form>
+{{~/if}}
+{{~#if m.jteIf}}
+      @endif
+{{~/if}}
+{{~/each}}
+    </div>
+  @endif
+{{~/if}}
 `)
 {{#unless first~}}
 @endif
 {{/unless}}
 {{~/with~}}
-{{!-- Create/edit page of a @ui service: scalar controls, one fragment per collection. Slot: service. Written once. --}}
+{{!-- Page of a @ui service's aggregate: scalar controls, one fragment per collection, status badge and actions. Slot: service. Written once. --}}

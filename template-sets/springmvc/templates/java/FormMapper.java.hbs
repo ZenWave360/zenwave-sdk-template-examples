@@ -1,10 +1,16 @@
 {{~assign "aggregateName" service.aggregates.[0]}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}{{#each embedded.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{else}}{{> templates/partials/java-scan field=field}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{/if}}{{/each~}}
+{{~#each (uiFields aggregate) as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}{{#each embedded.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{else}}{{> templates/partials/java-scan field=field}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{/if}}{{/each}}
+{{~assignRoot "plan" (uiPlan service zdl)}}
+{{~#each plan.inputs as |input|}}{{#with (jsonPath zdl "$.inputs." input) as |inp|}}{{#each inp.fields as |nested|}}{{> templates/partials/java-scan field=nested}}{{/each}}{{/with}}{{/each~}}
 package {{layout.adaptersPackage}}.ui;
 
 import {{layout.entitiesPackage}}.{{aggregate.className}};
+{{~#each plan.updateInputs as |input|}}
+import {{layout.inboundDtosPackage}}.{{input}};{{/each}}
+{{~#each plan.inputs as |input|}}
+import {{layout.inboundDtosPackage}}.{{input}};{{/each}}
 {{~#if useInstant}}
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -25,6 +31,14 @@ public interface {{aggregate.className}}FormMapper {
     {{aggregate.className}}Form toForm({{aggregate.className}} {{aggregate.instanceName}});
 
     {{aggregate.className}} toInput({{aggregate.className}}Form form);
+{{~#each plan.updateInputs as |input|}}
+
+    {{input}} to{{input}}({{aggregate.className}}Form form);
+{{~/each}}
+{{~#each plan.inputs as |input|}}
+
+    {{input}} to{{input}}({{input}}Form form);
+{{~/each}}
 {{~#if useInstant}}
 
     /** `datetime-local` controls have no zone: form values are UTC. */

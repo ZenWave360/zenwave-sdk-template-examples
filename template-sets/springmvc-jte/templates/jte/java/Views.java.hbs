@@ -1,37 +1,42 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
-{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assignRoot "searchMethod" method.name}}{{assignRoot "criteriaName" method.parameter}}{{/if}}{{/each}}
+{{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}{{assignRoot "hasEnums" true}}{{/if}}{{/each~}}
 package {{layout.adaptersPackage}}.ui;
-{{#if searchMethod}}
+{{#if plan.list}}
 import {{layout.entitiesPackage}}.{{aggregate.className}};{{/if}}
-{{~#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}
-import {{layout.entitiesPackage}}.{{e.name}};{{/if}}{{/each}}
-{{~#if searchMethod}}
-import {{layout.inboundDtosPackage}}.{{criteriaName}};{{/if}}
-{{~#if hasEnums}}
+{{~#each (uiEnumNames service zdl) as |e|}}
+import {{layout.entitiesPackage}}.{{e}};
+{{~/each}}
+{{~#if plan.criteria}}
+import {{layout.inboundDtosPackage}}.{{plan.criteria}};{{/if}}
+{{~#if (uiEnumNames service zdl)}}
 import java.util.List;{{/if}}
-{{~#if searchMethod}}
+{{~#if plan.list}}
 import org.springframework.data.domain.Page;{{/if}}
 
 /** Typed models of the {{aggregate.className}} views: one record per jte page, model attribute {@code view}. */
 public final class {{aggregate.className}}Views {
 
     private {{aggregate.className}}Views() {}
-{{~#if searchMethod}}
+{{~#if plan.list}}
 
-    /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}List.jte}: search criteria, one page of results, current sort. */
-    public record ListView({{criteriaName}} criteria, Page<{{aggregate.className}}> page, String sort) {}
+    /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}List.jte}: {{#if plan.criteria}}search criteria, {{/if}}one page of results, current sort. */
+    public record ListView({{#if plan.criteria}}{{plan.criteria}} criteria, {{/if}}Page<{{aggregate.className}}> page, String sort) {}
 {{~/if}}
 
-    /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}Form.jte}: the form, its errors and the select options. */
+    /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}Form.jte}: the form, its errors{{#if plan.hasStatus}}, the {{humanize plan.statusField case="lower"}}{{/if}} and the select options. */
     public record FormView(
-            {{aggregate.className}}Form form, Long id, FormErrors errors{{#each zdl.enums as |e|}}{{> templates/partials/enum-scan e=e aggregate=aggregate}}{{#if enumUsed}}, List<{{e.name}}> {{uncapFirst e.name}}Options{{/if}}{{/each}}) {
+            {{aggregate.className}}Form form, Long id, FormErrors errors, String status{{#each (uiEnumNames service zdl) as |e|}}, List<{{e}}> {{uncapFirst e}}Options{{/each}}) {
 
         public boolean isNew() {
             return id == null;
         }
     }
+{{~#each plan.inputs as |input|}}
+
+    /** {@code {{aggregate.instanceNamePlural}}/{{uncapFirst input}}Form.jte}: the form of {@code {{input~}} }, its errors and the select options. */
+    public record {{input}}View(
+            {{input}}Form form, Long id, FormErrors errors{{#with (jsonPath zdl "$.inputs." input) as |inp|}}{{#each (uiInputEnums inp) as |e|}}, List<{{e}}> {{uncapFirst e}}Options{{/each}}{{/with}}) {}
+{{~/each}}
 }
 {{~/with}}
 {{!-- Typed jte view models of a @ui service. Slot: service. Regenerated. --}}

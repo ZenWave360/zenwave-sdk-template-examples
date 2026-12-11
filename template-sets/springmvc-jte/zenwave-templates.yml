@@ -7,6 +7,9 @@ requires:
 # Form objects, form mappers and their partials come from the Thymeleaf set (same forms, other views).
 include:
   - ../springmvc
+# JS helpers (what each method of a @ui service becomes): from the Thymeleaf set
+helpers:
+  - helpers/ui.js
 generators:
   backend-springmvc-jte:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -15,6 +18,10 @@ generators:
         template: templates/java/Form.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Form.java'
         when: '{{service.options.ui}}'
+      - slot: input
+        template: templates/java/InputForm.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{entity.name}}Form.java'
+        when: '{{uiIsCommandInput entity.name zdl}}'
       - slot: service
         template: templates/java/FormMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}FormMapper.java'
@@ -38,6 +45,11 @@ generators:
         template: templates/jte/views/list.jte.hbs
         target: 'src/main/jte/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.jte'
         when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: input
+        template: templates/jte/views/input-form.jte.hbs
+        target: 'src/main/jte/{{uiInputView entity.name zdl}}.jte'
+        when: '{{uiIsCommandInput entity.name zdl}}'
         overwrite: false
       - slot: allServices
         template: templates/jte/views/layout.jte.hbs

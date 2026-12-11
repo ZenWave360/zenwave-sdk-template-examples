@@ -22,12 +22,14 @@ A server-side UI on top of the standard ZenWave Spring backend, generated from a
 ```
 src/main/java/<basePackage>/adapters/ui/
   <A>Controller.java      one per @ui service
-  <A>Form.java            form object with nested row forms, Bean Validation from the ZDL
+  <A>Form.java            form object of the aggregate with nested row forms, Bean Validation from the ZDL
+  <Input>Form.java        form object of each command input (`subscribe(SubscribeInput)`, `pauseSubscription(id, PauseInput)`)
   <A>FormMapper.java      MapStruct, form <-> service input
 src/main/resources/templates/
   layout.html             head, nav (one link per @ui service), flash, logout, hx-boost, CSRF hx-headers
   <as>/<a>List.html       search form + results fragment + pager
-  <as>/<a>Form.html       create/edit form, one fieldset fragment per collection
+  <as>/<a>Form.html       the aggregate form (create, edit or read-only), status badge, action buttons; one fieldset fragment per collection
+  <as>/<input>Form.html   page of a command input (create, action)
   fragments/forms.html, fragments/pagination.html, error/404.html
 src/main/frontend/app.css
 ```
@@ -36,21 +38,34 @@ src/main/frontend/app.css
 
 ## How it works
 
-- **Routes from the service.** HTTP annotations only classify methods; UI paths come from `@ui(path)`. `@paginated` → `GET <path>` search (the results fragment when `HX-Target: results`); `GET <path>/new`; aggregate parameter without id → `POST <path>` create; with id → `PUT <path>/{id}` update; id with a return → `GET <path>/{id}` edit page (empty `Optional` → 404); id without a return → `DELETE <path>/{id}`. Success redirects with a flash message.
+- **Each method is a query or a command** (`helpers/ui.js`, `uiPlan`). Without an HTTP annotation, no input and a return → `GET`, anything else → `POST`; `@get`, `@post`, `@put`, `@patch`, `@delete` override verb and path (`PUT`/`PATCH`/`DELETE` only with the annotation, sent as `_method` from the HTML form). A method with `@transition` is a command even without input (`resumeSubscription(id)`). Routes are under `@ui(path)`:
+
+| Method | Route |
+|---|---|
+| `@paginated` or list return | `GET <path>`: search form when it has a criteria input, plain list without input (`listSubscriptions()`); the results fragment when `HX-Target: results` |
+| get by id (id, no input, optional or aggregate return, no `@transition`) | `GET <path>/{id}`: always the form, no separate detail page (empty `Optional` → 404) |
+| no id, input, returns the aggregate | create: `GET <path>/new` + `POST <path>`; the form is `<A>Form` when the input is the aggregate, else `<Input>Form` |
+| id, input is the aggregate or the name starts with `update` | update: the Save button of the form page; `POST <path>/{id}` or the annotated verb and path |
+| id + input (`pauseSubscription(id, PauseInput)`) | action: button on the form page opening `GET <path>/{id}/<action>` (page with the input form), `POST` the same path |
+| id, no input (`resumeSubscription(id)`, delete) | action: button with `hx-confirm`, `POST <path>/{id}/<action>` (or the annotated verb and path) |
+
+  `<action>` is the path suffix of the HTTP annotation, else the method name without the entity name in kebab-case (`pauseSubscription` → `pause`).
+- **The form page** shows the `@lifecycle` field as a status badge (it is not a control, only transitions change it) and, below the form, the action buttons: one shows only when the current status is in the `from` of its `@transition` (no `@transition`: always). Without an update method the form has no Save button and its fields are disabled (`<fieldset disabled>`).
+- **Post/Redirect/Get.** A command that returns the aggregate redirects to `GET <path>/{id}`; one that returns nothing (delete), to the list. Flash message on success (`message`). Validation errors re-render the form (200). An `IllegalStateException` from the service (a transition the state does not allow) redirects to the form page with an error flash (`error`).
 - **Fragment by `HX-Target`, not `HX-Request`**: with `hx-boost` every navigation sends `HX-Request`.
 - **Form object, not the entity.** Binding the entity fails on `Set` collections and would expose id, version, audit fields and back-references. `<A>Form` holds the scalar fields and one `List` of row forms per `@json` array or owned one-to-many.
 - **Rows on the server.** Add/remove buttons post the form to `<path>/form/<collection>?add` or `?remove=<i>`; the handler binds without validation and returns the fieldset fragment. "Add" is hidden at the collection `maxlength`; `minlength` is checked on submit.
 - **Validation errors** re-render the full form (200); htmx swaps the body under `hx-boost`. No HTML `pattern` attribute (browsers compile it with the `v` flag); the server-side `@Pattern` checks it.
-- **Without JavaScript** navigation, search, create, update and delete work; row add/remove needs htmx.
+- **Without JavaScript** navigation, search, create, update, actions and delete work (the confirmation is htmx `hx-confirm`, so without JavaScript it is skipped); row add/remove needs htmx.
 - **Coexistence with REST.** Same service bean; REST under `/api` in `adapters.web`, UI in `adapters.ui`; two security chains; `WebExceptionsTranslator` scoped to `adapters.web`.
 
 ## Generated, runtime, extension points
 
 | Kind | Files | On regeneration |
 |---|---|---|
-| Generated | `<A>Form.java` | overwritten: follows ZDL fields and validations |
+| Generated | `<A>Form.java`, `<Input>Form.java` | overwritten: follow ZDL fields and validations |
 | Runtime | `app.css`, `fragments/forms.html`, `fragments/pagination.html`, `error/404.html` | overwritten; `raw: true`, copied as is |
-| Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.html`, `<as>/<a>Form.html`, `layout.html` | written once (`overwrite: false`) |
+| Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.html`, `<as>/<a>Form.html`, `<as>/<input>Form.html`, `layout.html` | written once (`overwrite: false`) |
 | Not generated | backend (ZenWave Java generator), project files and the UI security chain (setup steps below), tests | — |
 
 A new ZDL field reaches `<A>Form` and its validation, but not the views or the mapper, which the developer owns after the first generation.
@@ -67,15 +82,17 @@ Not generated: applied once to a ZenWave Spring project (they are in `archetypes
 
 ## Template inventory
 
-Section `backend-springmvc` in `zenwave-templates.yml`, run by `ZdlProjectPlugin` (no base templates, no options). Packages come from the ZDL `layout`: `{{layout.adaptersPackage}}.ui`, enums from `entitiesPackage`, service from `inboundPackage`, criteria from `inboundDtosPackage`.
+Section `backend-springmvc` in `zenwave-templates.yml`, run by `ZdlProjectPlugin` (no base templates, no options). `helpers/ui.js` (JS helpers: `uiPlan`, `uiFields`, `uiEnumNames`, `uiOwner`, `uiIsCommandInput`, `uiInputView`, `uiInputEnums`) decides what each method becomes; the templates only print the plan. Packages come from the ZDL `layout`: `{{layout.adaptersPackage}}.ui`, enums from `entitiesPackage`, service from `inboundPackage`, criteria from `inboundDtosPackage`.
 
 | Template (`templates/`) | Slot | Target |
 |---|---|---|
 | `java/Form.java` | service (`@ui`) | `adapters/ui/<A>Form.java` |
+| `java/InputForm.java` | input (command inputs of `@ui` services) | `adapters/ui/<Input>Form.java` |
 | `java/FormMapper.java` | service (`@ui`) | `adapters/ui/<A>FormMapper.java` (extension) |
 | `java/Controller.java` | service (`@ui`) | `adapters/ui/<A>Controller.java` (extension) |
 | `views/list.html` | service (`@ui`) | `templates/<as>/<a>List.html` (extension) |
 | `views/form.html` | service (`@ui`) | `templates/<as>/<a>Form.html` (extension) |
+| `views/input-form.html` | input (command inputs) | `templates/<as>/<input>Form.html` (extension) |
 | `views/layout.html` | allServices | `templates/layout.html` (extension) |
 | `runtime/**` | single | same path |
 
@@ -98,7 +115,9 @@ Control by field type (`partials/control-kind.hbs`): `@widget` wins; enum → se
 
 ## Limits
 
-- Covers what the reference shows: one `@aggregate` per `@ui` service, CRUD plus one `@paginated` search with a criteria input, `@json` arrays and owned one-to-many as rows. Methods of other shapes get no handler.
+- Covers: one `@aggregate` per `@ui` service; CRUD, one list (`@paginated` search with a criteria input, or a list without input), commands with or without input on one aggregate (`@lifecycle`, `@transition`), `@json` arrays and owned one-to-many as rows (only on the aggregate form). Methods of other shapes get no handler: commands without id other than create (`importCustomers(Input)`), a second get-by-id query, inputs that are not an `input` or the aggregate (an `@json` collection in a command input).
+- A method is a get-by-id query when it has an id, no input, no `@transition` and returns the aggregate as `Optional` or its name starts with `get`/`find`/`read`/`load`/`show` (or has `@get`); else it is a command.
+- The list shows the `String` fields and the status; the other fields are on the form page.
 - Row identity is not kept: owned rows are replaced on update (same as the REST adapter).
 - Session expiry during an htmx request swaps the login page into the target.
 - The source `CustomerServiceImpl.searchCustomers` ignores the criteria, so the search form filters nothing until the developer implements it.

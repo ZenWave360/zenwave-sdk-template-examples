@@ -1,0 +1,300 @@
+// UI plan of a @ui service: what each service method becomes (list, get, create, update, action),
+// with verb, path, form and guards. Shared by springmvc and springmvc-jte (this file is looked up
+// through `include`). See ARCHITECTURE.md ("How it works").
+
+function _words(name) {
+  return String(name).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+}
+
+function _capital(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function _uncap(text) {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+function _kebab(name) {
+  return String(name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+// the HTTP annotation of a method: { verb: 'GET', path: '/{id}' | null } or null
+function _http(method) {
+  const options = method.options;
+  if (!options) {
+    return null;
+  }
+  const verbs = ['get', 'post', 'put', 'patch', 'delete'];
+  for (let i = 0; i < verbs.length; i++) {
+    const value = options[verbs[i]];
+    if (value !== undefined && value !== null && value !== false) {
+      const path = typeof value === 'string' ? value : (typeof value === 'object' ? value.path : null);
+      return { verb: verbs[i].toUpperCase(), path: path ? String(path) : null };
+    }
+  }
+  return null;
+}
+
+// <action> of a route: the REST path suffix, else the method name without the entity name, kebab-case
+function _actionName(method, aggregateName, http) {
+  if (http && http.path) {
+    const segments = http.path.split('/').filter(function (s) { return s && !/^\{.*\}$/.test(s); });
+    if (segments.length > 0) {
+      return segments.join('-');
+    }
+  }
+  const stripped = String(method.name).replace(aggregateName, '');
+  return _kebab(stripped || method.name);
+}
+
+function _states(method) {
+  const from = method.transition ? method.transition.from : null;
+  if (from === null || from === undefined) {
+    return [];
+  }
+  if (typeof from === 'string') {
+    return [from];
+  }
+  return Array.from(from).map(String);
+}
+
+function _plan(service, zdl) {
+  const aggregateName = service.aggregates[0];
+  const aggregate = zdl.entities[aggregateName];
+  const ui = String(service.options.ui);
+  const instance = String(aggregate.instanceName);
+  const idVar = instance + 'Id';
+  const entityLabel = _words(aggregate.className);
+  const lifecycle = aggregate.options ? aggregate.options.lifecycle : null;
+  const statusField = lifecycle && lifecycle.field ? String(lifecycle.field) : null;
+  const plan = {
+    ui: ui, aggregate: aggregateName, instance: instance, idVar: idVar, entityLabel: entityLabel,
+    views: String(aggregate.instanceNamePlural), form: instance + 'Form',
+    statusField: statusField, hasStatus: statusField !== null,
+    methods: [], actions: [], inputs: [], updateInputs: [],
+    list: null, get: null, create: null, update: null, criteria: null,
+  };
+  const methods = Object.values(service.methods);
+  for (let i = 0; i < methods.length; i++) {
+    const m = methods[i];
+    const http = _http(m);
+    const hasId = !!m.paramId;
+    const input = m.parameter ? String(m.parameter) : null;
+    const returnsAggregate = m.returnType === aggregateName && !m.returnTypeIsArray;
+    const hasTransition = !!(m.transition && (m.transition.from || m.transition.to));
+    const isInput = input !== null && input !== aggregateName && zdl.inputs[input] !== undefined && zdl.inputs[input] !== null;
+    const item = {
+      name: String(m.name), kind: 'skip', hasId: hasId, input: input, returnsAggregate: returnsAggregate,
+      orElse: !!m.returnTypeIsOptional, from: _states(m), verb: 'POST', path: '', action: '',
+    };
+    const paginated = !!(m.options && m.options.paginated);
+    if (paginated || m.returnTypeIsArray) {
+      item.kind = 'list';
+      item.paginated = paginated;
+      item.path = '';
+      item.verb = 'GET';
+    } else if (!hasId && input !== null && returnsAggregate && (input === aggregateName || isInput)) {
+      item.kind = 'create';
+      item.verb = 'POST';
+      item.path = '';
+    } else if (hasId && input !== null && !hasTransition && (input === aggregateName || /^update/.test(item.name)) && (input === aggregateName || isInput)) {
+      item.kind = 'update';
+      item.verb = http && http.verb !== 'GET' && http.verb !== 'DELETE' ? http.verb : 'POST';
+      item.path = http && http.path ? http.path : '/{id}';
+    } else if (hasId && input === null && !hasTransition && (!http || http.verb === 'GET') && (!plan.get)
+        && (m.returnTypeIsOptional || (http && http.verb === 'GET') || /^(get|find|read|load|show)/.test(item.name))
+        && m.returnType) {
+      item.kind = 'get';
+      item.verb = 'GET';
+      item.path = '/{id}';
+    } else if (hasId && (input === null || isInput || input === aggregateName)) {
+      item.kind = 'action';
+      item.verb = http && http.verb !== 'GET' ? http.verb : 'POST';
+      item.action = _actionName(m, aggregateName, http);
+      item.path = http && http.path ? http.path : '/{id}/' + item.action;
+    }
+    if (item.kind === 'skip') {
+      plan.methods.push(item);
+      continue;
+    }
+    const stripped = String(m.name).replace(aggregateName, '');
+    const word = _words(stripped || m.name);
+    item.label = _capital(word);
+    item.mapping = _capital(item.verb.toLowerCase()) + 'Mapping';
+    item.hxMethod = item.verb.toLowerCase();
+    item.mapper = 'toInput';
+    item.formClass = '';
+    item.formAttr = '';
+    item.formView = '';
+    if (input !== null && (item.kind === 'create' || item.kind === 'update' || item.kind === 'action')) {
+      if (input === aggregateName) {
+        item.formClass = aggregateName + 'Form';
+        item.formAttr = plan.form;
+        item.formView = plan.views + '/' + plan.form;
+      } else if (item.kind === 'update') {
+        item.formClass = aggregateName + 'Form';
+        item.formAttr = plan.form;
+        item.formView = plan.views + '/' + plan.form;
+        item.mapper = 'to' + input;
+        if (plan.updateInputs.indexOf(input) < 0) {
+          plan.updateInputs.push(input);
+        }
+      } else {
+        item.formClass = input + 'Form';
+        item.formAttr = _uncap(input) + 'Form';
+        item.formView = plan.views + '/' + item.formAttr;
+        item.mapper = 'to' + input;
+        if (plan.inputs.indexOf(input) < 0) {
+          plan.inputs.push(input);
+        }
+      }
+    }
+    // redirect after success: the form page when the command returns the aggregate, else the list
+    item.redirectsToForm = item.returnsAggregate;
+    // flash message
+    if (item.kind === 'create') {
+      item.flash = /^create/.test(item.name) ? _capital(entityLabel) + ' created' : _capital(_words(m.name)) + ': done';
+      item.createLabel = /^create/.test(item.name) ? 'New ' + entityLabel : item.label;
+    } else if (item.kind === 'update') {
+      item.flash = _capital(entityLabel) + ' saved';
+    } else if (item.verb === 'DELETE' || /^delete/.test(item.name)) {
+      item.flash = _capital(entityLabel) + ' deleted';
+    } else {
+      item.flash = _capital(_words(m.name)) + ': done';
+    }
+    item.confirm = item.label + ' this ' + entityLabel + '?';
+    item.danger = item.verb === 'DELETE' || /^(delete|remove|cancel)/.test(item.name);
+    // Thymeleaf / jte conditions: the action shows only in the `from` states of its @transition
+    const states = item.from;
+    item.thIf = '';
+    item.jteIf = '';
+    if (item.kind === 'action' && states.length > 0 && statusField) {
+      item.thIf = '${status != null and (' + states.map(function (s) { return "status == '" + s + "'"; }).join(' or ') + ')}';
+      item.jteIf = 'view.status() != null && (' + states.map(function (s) { return 'view.status().equals("' + s + '")'; }).join(' || ') + ')';
+    }
+    // URL of the target with the id of the form page
+    item.thUrl = '@{' + ui + item.path + (hasId ? '(id=${' + idVar + '})' : '') + '}';
+    item.jteUrl = '"' + ui + item.path.replace('{id}', '" + view.id() + "') + '"';
+    item.jteUrl = item.jteUrl.endsWith(' + ""') ? item.jteUrl.slice(0, -5) : item.jteUrl;
+    plan.methods.push(item);
+    if (item.kind === 'action') {
+      plan.actions.push(item);
+    } else if (item.kind === 'list') {
+      if (!plan.list) {
+        plan.list = item;
+        plan.criteria = input;
+      }
+    } else if (!plan[item.kind]) {
+      plan[item.kind] = item;
+    }
+  }
+  plan.methods.forEach(function (m) {
+    if (m.kind !== 'skip') {
+      // where Cancel of its page goes: the form page when there is one for this id
+      const back = !!plan.get && m.hasId;
+      m.thBack = back ? '@{' + ui + '/{id}(id=${' + idVar + '})}' : '@{' + ui + '}';
+      m.jteBack = back ? '"' + ui + '/" + view.id()' : '"' + ui + '"';
+    }
+  });
+  const all = plan.methods.filter(function (m) { return m.kind !== 'skip'; });
+  const hasFormMethod = all.some(function (m) { return m.kind === 'create' || m.kind === 'update' || (m.kind === 'action' && m.input); });
+  const verbs = {};
+  all.forEach(function (m) { if (m.kind !== 'list') { verbs[m.verb] = true; } });
+  plan.uses = {
+    valid: hasFormMethod,
+    pathVariable: all.some(function (m) { return m.hasId; }),
+    post: !!verbs.POST || all.some(function (m) { return m.kind === 'action' && m.input; }) ,
+    put: !!verbs.PUT, patch: !!verbs.PATCH, delete: !!verbs.DELETE,
+    redirect: all.some(function (m) { return m.kind !== 'list' && m.kind !== 'get'; }),
+    notFound: all.some(function (m) { return m.orElse || m.kind === 'get'; }),
+    binding: hasFormMethod,
+  };
+  // the entity form is editable when it creates (aggregate input) or updates
+  plan.createsWithForm = !!(plan.create && plan.create.input === aggregateName);
+  plan.editableForm = plan.createsWithForm || !!plan.update;
+  plan.hasCommands = all.some(function (m) { return m.kind === 'create' || m.kind === 'update' || m.kind === 'action'; });
+  return plan;
+}
+
+function uiPlan(service, zdl) {
+  return _plan(service, zdl);
+}
+
+// fields of the aggregate form: everything but the @lifecycle field (shown as a badge, changed by transitions)
+function uiFields(aggregate) {
+  const lifecycle = aggregate.options ? aggregate.options.lifecycle : null;
+  const skip = lifecycle && lifecycle.field ? String(lifecycle.field) : null;
+  return Object.values(aggregate.fields).filter(function (f) { return f.name !== skip; });
+}
+
+// enums used by the controls of a service: aggregate form, rows and the inputs of its commands
+function uiEnumNames(service, zdl) {
+  const aggregate = zdl.entities[service.aggregates[0]];
+  const found = [];
+  function scan(fields) {
+    Object.values(fields).forEach(function (f) {
+      if (f.isEnum && found.indexOf(String(f.type)) < 0) {
+        found.push(String(f.type));
+      }
+    });
+  }
+  uiFields(aggregate).forEach(function (f) {
+    if (f.options && f.options.json) {
+      scan(zdl.entities[f.type].fields);
+    } else if (f.isEnum && found.indexOf(String(f.type)) < 0) {
+      found.push(String(f.type));
+    }
+  });
+  Array.from(aggregate.relationships || []).forEach(function (r) {
+    if (r.ownerSide) {
+      scan(zdl.entities[r.otherEntityName].fields);
+    }
+  });
+  _plan(service, zdl).inputs.forEach(function (name) { scan(zdl.inputs[name].fields); });
+  return found;
+}
+
+function _uiServices(zdl) {
+  return Object.values(zdl.services).filter(function (s) { return s.options && s.options.ui; });
+}
+
+// { plan, method } of the @ui service whose create/action method takes the input, or null
+function _owner(inputName, zdl) {
+  const services = _uiServices(zdl);
+  for (let i = 0; i < services.length; i++) {
+    const plan = _plan(services[i], zdl);
+    if (plan.inputs.indexOf(String(inputName)) >= 0) {
+      const method = plan.methods.filter(function (m) { return m.input === String(inputName) && (m.kind === 'create' || m.kind === 'action'); })[0];
+      return { plan: plan, method: method };
+    }
+  }
+  return null;
+}
+
+// true when a @ui command takes the input: it gets a form object and a page
+function uiIsCommandInput(inputName, zdl) {
+  return _owner(inputName, zdl) !== null;
+}
+
+// views folder + page name of the input form: customers/pauseInputForm
+function uiInputView(inputName, zdl) {
+  const owner = _owner(inputName, zdl);
+  return owner ? owner.method.formView : '';
+}
+
+// what the page of an input form needs: the plan of its service and the command method
+function uiOwner(inputName, zdl) {
+  const owner = _owner(inputName, zdl);
+  return owner ? { plan: owner.plan, m: owner.method } : null;
+}
+
+// enums of the fields of an input (no duplicates)
+function uiInputEnums(entity) {
+  const found = [];
+  Object.values(entity.fields).forEach(function (f) {
+    if (f.isEnum && found.indexOf(String(f.type)) < 0) {
+      found.push(String(f.type));
+    }
+  });
+  return found;
+}

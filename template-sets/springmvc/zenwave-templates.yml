@@ -4,6 +4,9 @@ description: >-
   ZenWave Spring Boot backend generated separately.
 requires:
   zenwave-sdk: '>=2.11'
+# JS helpers: what each method of a @ui service becomes (list, get, create, update, action)
+helpers:
+  - helpers/ui.js
 generators:
   backend-springmvc:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -12,6 +15,10 @@ generators:
         template: templates/java/Form.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Form.java'
         when: '{{service.options.ui}}'
+      - slot: input
+        template: templates/java/InputForm.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{entity.name}}Form.java'
+        when: '{{uiIsCommandInput entity.name zdl}}'
       - slot: service
         template: templates/java/FormMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}FormMapper.java'
@@ -31,6 +38,11 @@ generators:
         template: templates/views/list.html.hbs
         target: 'src/main/resources/templates/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.html'
         when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: input
+        template: templates/views/input-form.html.hbs
+        target: 'src/main/resources/templates/{{uiInputView entity.name zdl}}.html'
+        when: '{{uiIsCommandInput entity.name zdl}}'
         overwrite: false
       - slot: allServices
         template: templates/views/layout.html.hbs

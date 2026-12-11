@@ -1,6 +1,6 @@
 # springmvc-jte: architecture
 
-The `springmvc` UI with jte views. Same scope (UI layer only, backend from the ZenWave Java generator), same routes, form objects, server-side rows, htmx attributes, security chains and limits: see [`../springmvc/ARCHITECTURE.md`](../springmvc/ARCHITECTURE.md#how-it-works). This page covers what differs.
+The `springmvc` UI with jte views. Same scope (UI layer only, backend from the ZenWave Java generator), same routes (list, form page, create, update, actions with and without input, status badge and buttons by `@transition`, Post/Redirect/Get; `helpers/ui.js` is shared through `include`), form objects, server-side rows, htmx attributes, security chains and limits: see [`../springmvc/ARCHITECTURE.md`](../springmvc/ARCHITECTURE.md#how-it-works). This page covers what differs.
 
 ## Stack
 
@@ -18,14 +18,16 @@ src/main/java/<basePackage>/adapters/ui/
   <A>Controller.java      one per @ui service; puts a typed view record in the model
   <A>Form.java            form object (same as springmvc)
   <A>FormMapper.java      MapStruct, form <-> service input (same as springmvc)
-  <A>Views.java           records ListView, FormView: the @param of each page
+  <Input>Form.java        form object of each command input (same as springmvc)
+  <A>Views.java           records ListView, FormView, <Input>View: the @param of each page
   FormErrors.java         BindingResult for templates: has/message/summary/id/value
   LayoutModel.java        flash message + CSRF token
   LayoutModelAdvice.java  adds LayoutModel as "layout" to every UI request
 src/main/jte/
   layout.jte              head, nav (one link per @ui service), flash, logout, hx-boost, CSRF hx-headers
   <as>/<a>List.jte        search form + results fragment + pager
-  <as>/<a>Form.jte        create/edit form, one fragment per collection
+  <as>/<a>Form.jte        the aggregate form (create, edit or read-only), status badge, action buttons; one fragment per collection
+  <as>/<input>Form.jte    page of a command input (create, action)
   components/             input, textarea, select, checkbox, fieldError, errorSummary, pager, csrf
 src/main/resources/static/error/404.html
 src/main/frontend/app.css
@@ -42,9 +44,9 @@ src/main/frontend/app.css
 
 | Kind | Files | On regeneration |
 |---|---|---|
-| Generated | `<A>Form.java`, `<A>Views.java` | overwritten: follow the ZDL |
-| Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
-| Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.jte`, `<as>/<a>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
+| Generated | `<A>Form.java`, `<Input>Form.java`, `<A>Views.java` | overwritten: follow the ZDL |
+| Runtime | `FormErrors`, `LayoutModel` (message, error, CSRF), `LayoutModelAdvice`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
+| Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.jte`, `<as>/<a>Form.jte`, `<as>/<input>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
 | Not generated | backend, project files and the UI security chain (setup steps), tests | — |
 
 A new ZDL field reaches `<A>Form`; the form view still compiles, and the field shows up only when the developer adds a control to `<a>Form.jte`. A removed or renamed field breaks the template build at the line that uses it.
@@ -67,9 +69,11 @@ Section `backend-springmvc-jte`, `ZdlProjectPlugin`, `include: ../springmvc`.
 | Template (`templates/`) | From | Slot | Target |
 |---|---|---|---|
 | `java/Form.java`, `java/FormMapper.java` | springmvc (include) | service (`@ui`) | `adapters/ui/<A>Form.java`, `<A>FormMapper.java` (extension) |
+| `java/InputForm.java` | springmvc (include) | input | `adapters/ui/<Input>Form.java` |
 | `jte/java/Views.java` | this set | service (`@ui`) | `adapters/ui/<A>Views.java` |
 | `jte/java/Controller.java` | this set | service (`@ui`) | `adapters/ui/<A>Controller.java` (extension) |
 | `jte/views/list.jte`, `jte/views/form.jte` | this set | service (`@ui`) | `jte/<as>/<a>List.jte`, `<a>Form.jte` (extension) |
+| `jte/views/input-form.jte` | this set | input | `jte/<as>/<input>Form.jte` (extension) |
 | `jte/views/layout.jte` | this set | allServices | `jte/layout.jte` (extension) |
 | `runtime/**` | this set | allServices / single | same path |
 

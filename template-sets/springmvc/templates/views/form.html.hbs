@@ -1,46 +1,69 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
+{{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~assignRoot "form" (concat aggregate.instanceName "Form")}}{{assignRoot "ui" service.options.ui}}{{assignRoot "idVar" (concat aggregate.instanceName "Id")}}
-{{~assignRoot "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+{{~assignRoot "form" plan.form}}{{assignRoot "ui" plan.ui}}{{assignRoot "idVar" plan.idVar}}{{assignRoot "entityLabel" plan.entityLabel~}}
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
   <head>
-    <title th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{humanize aggregate.className}}</title>
+    <title th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : '{{#if plan.update}}Edit {{entityLabel}}{{else}}{{capitalize entityLabel}}{{/if}}'">{{humanize aggregate.className}}</title>
   </head>
   <body>
     <main id="main">
-      <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-2xl font-bold" th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}'">{{humanize aggregate.className}}</h1>
-        <form th:if="${ {{~idVar}} != null}" th:action="@{ {{~ui}}/{id}(id=${ {{~idVar~}} })}" method="post" hx-confirm="Delete this {{entityLabel}}?">
-          <input type="hidden" name="_method" value="delete" />
-          <button type="submit" class="btn btn-error btn-outline">Delete</button>
-        </form>
+      <div class="mb-4 flex items-center gap-3">
+        <h1 class="text-2xl font-bold" th:text="${ {{~idVar}} == null} ? 'New {{entityLabel}}' : '{{#if plan.update}}Edit {{entityLabel}}{{else}}{{capitalize entityLabel}}{{/if}}'">{{humanize aggregate.className}}</h1>
+{{~#if plan.hasStatus}}
+        <span th:if="${status != null}" class="badge badge-outline badge-lg" data-testid="status" th:text="${status}">ACTIVE</span>
+{{~/if}}
       </div>
 
       <form
         id="{{form}}"
         th:object="${ {{~form~}} }"
-        th:action="${ {{~idVar}} == null} ? @{ {{~ui~}} } : @{ {{~ui}}/{id}(id=${ {{~idVar~}} })}"
+        th:action="{{#if plan.update}}${ {{~idVar}} == null} ? @{ {{~ui~}} } : @{ {{~ui}}{{plan.update.path}}(id=${ {{~idVar~}} })}{{else}}@{ {{~ui~}} }{{/if}}"
         method="post"
         class="card bg-base-100 p-6 shadow-sm"
       >
-        <input th:if="${ {{~idVar}} != null}" type="hidden" name="_method" value="put" />
+{{~#if plan.update}}{{#unless (eq plan.update.verb "POST")}}
+        <input th:if="${ {{~idVar}} != null}" type="hidden" name="_method" value="{{lower plan.update.verb}}" />
+{{~/unless}}{{/if}}
         <div th:replace="~{fragments/forms :: errorSummary}"></div>
-{{#each aggregate.fields as |field|}}{{#unless field.options.json}}{{> templates/partials/control field=field pad="        "}}{{/unless}}{{/each}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+        <fieldset class="contents"{{#unless plan.update}} th:disabled="${ {{~idVar}} != null}"{{/unless}}>
+{{#each (uiFields aggregate) as |field|}}{{#unless field.options.json}}{{> templates/partials/control field=field pad="          "}}{{/unless}}{{/each}}
+{{~#each (uiFields aggregate) as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
 {{~> templates/partials/fieldset collection=field.name rowType=field.type fields=embedded.fields maxItems=field.validations.maxlength.value}}
 {{~/with}}{{/if}}{{/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 {{~> templates/partials/fieldset collection=rel.fieldName rowType=rel.otherEntityName fields=owned.fields maxItems=rel.validations.maxlength.value}}
 {{~/with}}{{/if}}{{/each}}
+        </fieldset>
 
         <div class="mt-4 flex gap-2">
+{{~#if plan.update}}
           <button type="submit" class="btn btn-primary">Save</button>
-          <a class="btn btn-ghost" th:href="@{ {{~ui~}} }">Cancel</a>
+{{~else if plan.createsWithForm}}
+          <button th:if="${ {{~idVar}} == null}" type="submit" class="btn btn-primary">Save</button>
+{{~/if}}
+          <a class="btn btn-ghost" th:href="@{ {{~ui~}} }">{{#if plan.editableForm}}Cancel{{else}}Back{{/if}}</a>
         </div>
       </form>
+{{~#if plan.actions}}
+
+      <div th:if="${ {{~idVar}} != null}" class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Actions">
+{{~#each plan.actions as |m|}}
+{{~#if m.input}}
+        <a{{#if m.thIf}} th:if="{{{m.thIf}}}"{{/if}} class="btn btn-outline" data-testid="{{m.name}}" th:href="{{{m.thUrl}}}">{{m.label}}</a>
+{{~else}}
+        <form{{#if m.thIf}} th:if="{{{m.thIf}}}"{{/if}} th:action="{{{m.thUrl}}}" method="post" hx-confirm="{{m.confirm}}">
+{{~#unless (eq m.verb "POST")}}
+          <input type="hidden" name="_method" value="{{lower m.verb}}" />
+{{~/unless}}
+          <button type="submit" class="btn {{#if m.danger}}btn-error {{/if}}btn-outline" data-testid="{{m.name}}">{{m.label}}</button>
+        </form>
+{{~/if}}
+{{~/each}}
+      </div>
+{{~/if}}
     </main>
   </body>
 </html>
 {{~/with}}
-{{!-- Create/edit page of a @ui service: scalar controls, one fieldset fragment per collection. Slot: service. Written once. --}}
+{{!-- Page of a @ui service's aggregate: scalar controls, one fieldset fragment per collection, status badge and actions. Slot: service. Written once. --}}

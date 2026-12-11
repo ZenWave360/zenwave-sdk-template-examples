@@ -1,0 +1,39 @@
+{{!-- Form object of a command input of a @ui service (create or action): fields and Bean Validation from the ZDL. Slot: input. --}}{{~#each entity.fields as |field|}}{{> templates/partials/java-scan field=field}}{{/each~}}
+package {{layout.adaptersPackage}}.ui;
+{{#each (uiInputEnums entity) as |e|}}
+import {{layout.entitiesPackage}}.{{e}};
+{{~/each}}
+{{~#if useDecimalMax}}
+import jakarta.validation.constraints.DecimalMax;{{/if}}
+{{~#if useDecimalMin}}
+import jakarta.validation.constraints.DecimalMin;{{/if}}
+{{~#if useMax}}
+import jakarta.validation.constraints.Max;{{/if}}
+{{~#if useMin}}
+import jakarta.validation.constraints.Min;{{/if}}
+{{~#if useNotBlank}}
+import jakarta.validation.constraints.NotBlank;{{/if}}
+{{~#if useNotNull}}
+import jakarta.validation.constraints.NotNull;{{/if}}
+{{~#if usePattern}}
+import jakarta.validation.constraints.Pattern;{{/if}}
+{{~#if useSize}}
+import jakarta.validation.constraints.Size;{{/if}}
+{{~#if useBigDecimal}}
+import java.math.BigDecimal;{{/if}}
+{{~#if useLocalDate}}
+import java.time.LocalDate;{{/if}}
+{{~#if useLocalDateTime}}
+import java.time.LocalDateTime;{{/if}}
+{{~#if useDateTimeFormat}}
+import org.springframework.format.annotation.DateTimeFormat;{{/if}}
+
+/** Form object for {@code {{entity.className~}} }, the input of a {@code @ui} command: the fields a user fills in, with the ZDL validations. */
+@lombok.Getter
+@lombok.Setter
+public class {{entity.className}}Form {
+{{~#each entity.fields as |field|}}
+{{> templates/partials/java-constraints field=field pad="    "}}
+    private {{> templates/partials/java-type field=field}} {{field.name}};
+{{~/each}}
+}

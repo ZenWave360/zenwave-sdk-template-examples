@@ -1,0 +1,36 @@
+{{~#with (uiOwner entity.name zdl) as |o|}}
+{{~assignRoot "plan" o.plan}}{{assignRoot "m" o.m}}{{assignRoot "formAttr" o.m.formAttr}}
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
+  <head>
+    <title>{{m.label}} {{plan.entityLabel}}</title>
+  </head>
+  <body>
+    <main id="main">
+      <div class="mb-4">
+        <h1 class="text-2xl font-bold">{{m.label}} {{plan.entityLabel}}</h1>
+      </div>
+
+      <form
+        id="{{formAttr}}"
+        th:object="${ {{~formAttr~}} }"
+        th:action="{{{m.thUrl}}}"
+        method="post"
+        class="card bg-base-100 p-6 shadow-sm"
+      >
+{{~#unless (eq m.verb "POST")}}
+        <input type="hidden" name="_method" value="{{lower m.verb}}" />
+{{~/unless}}
+        <div th:replace="~{fragments/forms :: errorSummary}"></div>
+{{#each entity.fields as |field|}}{{> templates/partials/control field=field pad="        "}}{{/each}}
+
+        <div class="mt-4 flex gap-2">
+          <button type="submit" class="btn btn-primary">{{m.label}}</button>
+          <a class="btn btn-ghost" th:href="{{{m.thBack}}}">Back</a>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>
+{{~/with}}
+{{!-- Page of the form of a command input (create or action) of a @ui service. Slot: input. Written once. --}}

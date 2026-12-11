@@ -26,7 +26,9 @@ jbang zw -p ZdlProjectPlugin \
 mvn verify
 ```
 
-Controller, mapper and views are written once: edit them freely, regeneration keeps them. `<A>Form.java` follows the model and is regenerated.
+Controller, mapper and views are written once: edit them freely, regeneration keeps them. `<A>Form.java` and `<Input>Form.java` follow the model and are regenerated.
+
+Non-CRUD methods (`subscribe`, `pauseSubscription(id, PauseInput)`, `resumeSubscription(id)`) get pages and action buttons shown by `@transition`: see "How it works" in [ARCHITECTURE.md](ARCHITECTURE.md#how-it-works). Example: `models/subscriptions`.
 
 ## Work on the templates
 
