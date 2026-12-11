@@ -1,6 +1,6 @@
 # Refactor plan: generate, clean, showcase
 
-Agreed on 2026-12-11. Not implemented yet.
+Agreed and implemented on 2026-12-11.
 
 ## Layout
 
@@ -54,13 +54,13 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 
 ## UI for non-CRUD methods (agreed)
 
-- Each method of a `@ui` service is a query or a command. No HTTP annotation: no input and a return → `GET`; anything else → `POST`. `@get`, `@post`, `@put`, `@delete` override the verb and the path; `PUT`/`DELETE` only with the annotation.
+- Each method of a `@ui` service is a query or a command. No HTTP annotation: no input and a return → `GET`; anything else, or a method with `@transition`, → `POST`. `@get`, `@post`, `@put`, `@delete` override the verb and the path; `PUT`/`DELETE` only with the annotation.
 - Routes: list `GET <path>`; form page `GET <path>/{id}` (always the form, no separate detail page) with the state and the action buttons allowed by the transitions; without an update method the form has no Save and its fields are disabled; create `GET <path>/new` + `POST <path>`; action with input `GET`+`POST <path>/{id}/<action>`; action without input: button with confirmation, `POST <path>/{id}/<action>`. `<action>` is the REST path suffix, else the method name without the entity name, kebab-case (`pauseSubscription` → `pause`).
 - `@transition(from)`: a button shows only in its `from` states. The `@lifecycle` field shows as a status badge.
 - Post/Redirect/Get: a command that returns the aggregate redirects to `GET <path>/{id}`; one that returns nothing, to the list. Validation errors re-render the form; a rejected transition redirects to the form page with an error flash.
 
-## Blocked by
+## Status
 
-The UI sets only cover CRUD-shaped services. `subscriptions` needs actions, transitions by state and Post/Redirect/Get after commands (UI for non-CRUD methods), to be designed first. The Node sets also read `openapi.yml`/`asyncapi.yml` from the model: `subscriptions` needs them (generated with ZDLToOpenAPI/ZDLToAsyncAPI, or by the set's `generate()`).
+Done: scripts, `_generate.config`, UI for non-CRUD methods in springmvc, springmvc-jte and node-ssr-htmx (contracts generated from the ZDL when a model has none), showcase. SDK gaps 34-39 recorded. Pages compile but were not rendered.
 
-The website page "Full-Stack Self-Contained Systems" cites `scripts/test.sh`: update it after the refactor.
+The website page "Full-Stack Self-Contained Systems" was updated (uncommitted, for review).
