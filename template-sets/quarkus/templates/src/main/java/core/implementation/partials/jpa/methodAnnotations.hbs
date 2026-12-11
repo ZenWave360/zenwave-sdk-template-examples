@@ -1,1 +1,4 @@
-{{! method annotations }}
+{{! method annotations: spec:dsl-kotlin/command-outcomes#co-r12, commit errors do not roll back }}
+{{~#if method.commitOn}}
+    @Transactional(dontRollbackOn = { {{#joinWithTemplate (commitOnExceptions method) delimiter=", " as |exception|}}{{exception}}.class{{/joinWithTemplate}} })
+{{~/if}}

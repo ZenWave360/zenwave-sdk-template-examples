@@ -62,7 +62,7 @@ public class {{serviceName}}ApiController {
     {{~#if requestBodySchema}}
     @Consumes(MediaType.APPLICATION_JSON)
     {{~/if}}
-    {{~#unless isBinaryDownload}}
+    {{~#unless (or isBinaryDownload isBlobResponse)}}
     @Produces(MediaType.APPLICATION_JSON)
     {{~/unless}}
     public {{jaxrsReturnType operation}} {{operationId}}({{{jaxrsMethodParameters operation.operation}}}) {
@@ -77,6 +77,26 @@ public class {{serviceName}}ApiController {
         {{TODO}}{{asInstanceName serviceMethod.serviceName}}.{{serviceCall operation}};
         byte[] bytes = new byte[0];
         return Response.status({{statusCode}}).type(MediaType.APPLICATION_OCTET_STREAM).entity(bytes).build();
+    {{~else if isBlobResponse}}
+        var bytes = {{TODO}}{{asInstanceName serviceMethod.serviceName}}.{{serviceCall operation}};
+        {{~#if returnTypeIsOptional}}
+        if (bytes == null) {
+            return Response.status(404).build();
+        }
+        {{~/if}}
+        return Response.status({{statusCode}})
+                .type(MediaType.APPLICATION_OCTET_STREAM)
+                .header("Content-Disposition", "inline") // or attachment; filename=example.pdf
+                .entity(bytes)
+                .build();
+    {{~else if isPrimitiveResponse}}
+        var result = {{TODO}}{{asInstanceName serviceMethod.serviceName}}.{{serviceCall operation}};
+        {{~#if returnTypeIsOptional}}
+        if (result == null) {
+            return Response.status(404).build();
+        }
+        {{~/if}}
+        return Response.status({{statusCode}}).entity(result).build();
     {{~else if isResponsePaginated}}
         var {{asInstanceName methodReturnType}}List = {{TODO}}{{asInstanceName serviceMethod.serviceName}}.{{serviceCall operation}};
         return mapper.as{{responseEntityName}}({{asInstanceName methodReturnType}}List);

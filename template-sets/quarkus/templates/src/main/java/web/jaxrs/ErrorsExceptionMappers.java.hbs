@@ -1,0 +1,39 @@
+package {{layout.adaptersWebPackage}};
+
+import {{layout.inboundErrorsPackage}}.*;
+
+import jakarta.ws.rs.core.Response;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+/**
+ * Maps the errors of the service methods to their HTTP status as Problem Details (RFC 9457,
+ * <code>application/problem+json</code>): <code>title</code> and <code>error</code> are the error name,
+ * <code>detail</code> the exception message, and <code>data</code> the error output when it has one.
+ *
+ * <p>WARNING: no priority set. With another {@code @ServerExceptionMapper} or {@code ExceptionMapper} for
+ * {@code RuntimeException} (or a superclass of these exceptions) in the project, set a priority to choose which one wins.</p>
+ */
+public class ErrorsExceptionMappers {
+{{#each (errorHandlers operations) as |error|}}
+
+    @ServerExceptionMapper
+    public Response handle{{error.exceptionName}}({{error.exceptionName}} e) {
+        return problem({{error.status}}, "{{error.name}}", e.getMessage(), {{#if error.output}}e.getError(){{else}}null{{/if}});
+    }
+{{/each}}
+
+    protected Response problem(int status, String error, String detail, Object data) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", "about:blank");
+        body.put("title", error);
+        body.put("status", status);
+        body.put("detail", detail);
+        body.put("error", error);
+        if (data != null) {
+            body.put("data", data);
+        }
+        return Response.status(status).type("application/problem+json").entity(body).build();
+    }
+}

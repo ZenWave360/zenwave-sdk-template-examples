@@ -168,6 +168,10 @@ generators:
       - slot: output
         template: templates/src/main/java/core/inbound/dtos/InputOrOutput.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.inboundDtosPackage}}/{{entity.className}}.java'
+      # spec:dsl-kotlin/command-outcomes#co-r12: one exception per distinct error, beside the inbound port
+      - slot: error
+        template: templates/src/main/java/core/inbound/errors/ErrorException.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.inboundErrorsPackage}}/{{error.exceptionName}}.java'
       - slot: service
         template: templates/src/main/java/core/inbound/Service.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.inboundPackage}}/{{service.name}}.java'
@@ -287,6 +291,11 @@ generators:
       - slot: openApiByService
         template: templates/src/main/java/web/jaxrs/ServiceApiController.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiController.java'
+      # spec:dsl-kotlin/command-outcomes#co-r15: Problem Details per error, only when the operations have errors
+      - slot: openApiByApi
+        template: templates/src/main/java/web/jaxrs/ErrorsExceptionMappers.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersWebPackage}}/ErrorsExceptionMappers.java'
+        when: '{{hasErrorHandlers operations}}'
       - slot: openApiByService
         template: templates/src/test/java/web/jaxrs/ServiceApiControllerTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiControllerTest.java'

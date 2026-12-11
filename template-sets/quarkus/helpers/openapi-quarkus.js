@@ -26,6 +26,7 @@ function jaxrsMethodParameters(operation, options) { options = _options(argument
 function returnsResponse(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
   return serviceOperation.returnTypeIsOptional === true
     || serviceOperation.isBinaryDownload === true
+    || serviceOperation.isBlobResponse === true || serviceOperation.isPrimitiveResponse === true // spec:dsl-kotlin/command-outcomes#co-r13
     || String(serviceOperation.statusCode) !== '200'
     || serviceOperation.responseSchemaName === undefined || serviceOperation.responseSchemaName === null;
 }
@@ -237,6 +238,44 @@ function _serviceMethodCall(method, operation, model) {
   return method.name + '(' + call + ')';
 }
 
+// Port of ZDLCommandResultUtils.isBlobReturnType: a single Blob, AnyBlob or ImageBlob return (binary download).
+function _isBlobReturnType(method) {
+  return !!method && ['Blob', 'AnyBlob', 'ImageBlob'].indexOf(method.returnType) >= 0 && !method.returnTypeIsArray;
+}
+
+// Port of ZDLCommandResultUtils.errorHttpStatus: @post(errors: { VoidFailed: 409 }) on the method HTTP annotation, else 422.
+function _errorHttpStatus(method, errorName) {
+  const http = zdl.httpOption(method);
+  const status = http && http.httpOptions && http.httpOptions.errors ? http.httpOptions.errors[errorName] : null;
+  const n = parseInt(String(status === null || status === undefined ? '' : status).trim(), 10);
+  return isNaN(n) ? 422 : n;
+}
+
+// spec:dsl-kotlin/command-outcomes#co-r15. Port of OpenAPIControllersGenerator.errorHandlers: distinct errors of the
+// ZDL methods behind the operations, [{name, output, exceptionName, outputEntity, status}]; the first method sets the status.
+function errorHandlers(operations, options) {
+  options = _options(arguments, options);
+  if (_onlyOptions(arguments)) operations = this.operations;
+  const model = options.data.root.zdl, errors = {}, list = [];
+  (operations || []).forEach(operation => {
+    const method = zdl.findServiceMethod(operation.operationId, model);
+    if (!method) return;
+    zdl.methodErrors(method).forEach(error => {
+      if (errors[error.name]) return;
+      const e = { name: error.name, output: error.output, exceptionName: error.exceptionName,
+        outputEntity: error.output ? (model.outputs || {})[error.name] || null : null, status: _errorHttpStatus(method, error.name) };
+      errors[error.name] = e; list.push(e);
+    });
+  });
+  return list;
+}
+
+function hasErrorHandlers(operations, options) {
+  options = _options(arguments, options);
+  if (_onlyOptions(arguments)) operations = this.operations;
+  return errorHandlers(operations, options).length > 0;
+}
+
 function controllerModel(operations, options) {
   options = _options(arguments, options);
   if (_onlyOptions(arguments)) operations = this.operations;
@@ -265,6 +304,9 @@ function controllerModel(operations, options) {
     const names = methodParameters ? methodParameters.split(', ').map(p => p.split(' ')[1]) : [];
     const serviceMethodParameter = method ? java.methodMainParameter(method, model) : 'Entity';
     const status = response['x--statusCode'];
+    // spec:dsl-kotlin/command-outcomes#co-r13: a standard field type is the response body as is, no mapper
+    const isBlobResponse = _isBlobReturnType(method);
+    const isPrimitiveResponse = !isBlobResponse && !!method && zdl.isPrimitiveReturnType(method, model);
     let responseEntityExpression;
     if (isBinaryDownload) responseEntityExpression = 'Resource';
     else if (isResponsePaginated) responseEntityExpression = responseEntityName;
@@ -286,6 +328,7 @@ function controllerModel(operations, options) {
       methodReturnType: outputType, methodReturnTypeInstance: outputType ? naming.asInstanceName(outputType) : null,
       returnTypeIsOptional: !!(method && method.returnTypeIsOptional),
       isResponseArray: isResponseArray, isResponsePaginated: isResponsePaginated, isBinaryDownload: isBinaryDownload,
+      isBlobResponse: isBlobResponse, isPrimitiveResponse: isPrimitiveResponse,
       isMultiPart: !!(operation.requestBody && operation.requestBody.content && operation.requestBody.content['multipart/form-data']),
     });
     if (httpVerb === 'patch') {
