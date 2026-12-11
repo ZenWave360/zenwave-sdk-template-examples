@@ -42,7 +42,7 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 | node-ssr-htmx | customer, subscriptions |
 | springmvc | customer, ui-controls, subscriptions |
 | springmvc-jte | customer, ui-controls, subscriptions |
-| quarkus | order-fulfillment, orders-cross-module-listeners |
+| quarkus | order-fulfillment |
 
 ## Showcase
 
@@ -50,7 +50,14 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 |---|---|
 | springmvc-jte | subscriptions |
 | node-ssr-htmx | subscriptions |
-| quarkus | orders-cross-module-listeners (modular monolith: orders and payments), if the set supports two modules; else order-fulfillment and a gap |
+| quarkus | order-fulfillment (lifecycle, transitions, natural id, events). Modular monolith (two ZDLs) later |
+
+## UI for non-CRUD methods (agreed)
+
+- Each method of a `@ui` service is a query or a command. No HTTP annotation: no input and a return → `GET`; anything else → `POST`. `@get`, `@post`, `@put`, `@delete` override the verb and the path; `PUT`/`DELETE` only with the annotation.
+- Routes: list `GET <path>`; form page `GET <path>/{id}` (always the editable form, no read-only detail page) with the state and the action buttons; create `GET <path>/new` + `POST <path>`; action with input `GET`+`POST <path>/{id}/<action>`; action without input: button with confirmation, `POST <path>/{id}/<action>`. `<action>` is the REST path suffix, else the method name without the entity name, kebab-case (`pauseSubscription` → `pause`).
+- `@transition(from)`: a button shows only in its `from` states. The `@lifecycle` field shows as a status badge.
+- Post/Redirect/Get: a command that returns the aggregate redirects to `GET <path>/{id}`; one that returns nothing, to the list. Validation errors re-render the form; a rejected transition redirects to the form page with an error flash.
 
 ## Blocked by
 
