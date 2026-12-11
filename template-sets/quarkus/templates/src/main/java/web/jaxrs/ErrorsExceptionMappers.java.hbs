@@ -16,7 +16,7 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
  * {@code RuntimeException} (or a superclass of these exceptions) in the project, set a priority to choose which one wins.</p>
  */
 public class ErrorsExceptionMappers {
-{{#each (zdl.errorHandlers operations zdl) as |error|}}
+{{#each (zdl.errorHandlers zdl operations) as |error|}}
 
     @ServerExceptionMapper
     public Response handle{{error.exceptionName}}({{error.exceptionName}} e) {
