@@ -54,7 +54,7 @@ tests/unit, tests/integration, tests/support
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | domain types and events, enums, repository port and Prisma repository, transactional service definition, DTOs, routes, publisher, `schema.prisma`, initial migration, `app.ts`, `main.ts`, `config.ts`, project files | overwritten |
-| Runtime | `src/infrastructure/**`, `scripts/vitest.mjs`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; `raw: true` entries, copied as is |
+| Runtime | `src/infrastructure/**`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; `raw: true` entries, copied as is |
 | Extension points | `src/<a>/application/<service>.ts` (command bodies), `src/<a>/domain/<a>-invariants.ts`, `src/<a>/persistence/<a>-search.ts` | written once (`overwrite: false`) |
 | Not generated | contract files (from `ZDLToOpenAPIPlugin` / `ZDLToAsyncAPIPlugin`), behavioural and integration tests | — |
 
@@ -65,7 +65,7 @@ Section `backend-typescript` in `zenwave-templates.yml`, run by `ZdlProjectPlugi
 | Template (`templates/`) | Slot | Target |
 |---|---|---|
 | `runtime/**` | single | same path |
-| `project/{package.json,tsconfig.json,eslint.config.js,...}` | single | project root |
+| `project/{README.md,schema.prisma,migration.sql,config.ts,app.ts,main.ts}` | single | project root (build and tooling files: `archetypes/node`) |
 | `project/schema.prisma`, `project/migration.sql` | single | `prisma/` |
 | `project/{app,main,config}.ts` | single | `src/` |
 | `tests/infra.ts` | single | `tests/support/infra.ts` |
@@ -91,7 +91,7 @@ Options: `packageName` (required: npm name and Kafka client id) and `basePath` (
 - **Search is SQL** with bound `ILIKE` patterns, because criteria can match members of JSON arrays.
 - **Publish after commit, no outbox**, by design of this example (see Delivery limits).
 - **Prisma 7** with the driver adapter; connection string in `prisma.config.ts`.
-- **Windows:** `npm test` runs `scripts/vitest.mjs`, which relaunches Vitest with an uppercase drive letter (a lowercase one makes every suite fail).
+- **Windows:** `npm test` runs `scripts/vitest.mjs` (archetype), which relaunches Vitest with an uppercase drive letter (a lowercase one makes every suite fail).
 
 ## Limits
 

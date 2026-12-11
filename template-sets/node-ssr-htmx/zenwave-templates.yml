@@ -36,24 +36,12 @@ generators:
       - { slot: single, template: templates/runtime/src/infrastructure/web/layout.tsx, target: src/infrastructure/web/layout.tsx, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/security-headers.ts, target: src/infrastructure/web/security-headers.ts, raw: true }
       - { slot: single, template: templates/runtime/src/styles/app.css, target: src/styles/app.css, raw: true }
-      - { slot: single, template: templates/runtime/scripts/dev.mjs, target: scripts/dev.mjs, raw: true }
-      - { slot: single, template: templates/runtime/scripts/vitest.mjs, target: scripts/vitest.mjs, raw: true }
-      - { slot: single, template: templates/runtime/playwright.config.ts, target: playwright.config.ts, raw: true }
       - { slot: single, template: templates/runtime/tests/e2e/global-setup.ts, target: tests/e2e/global-setup.ts, raw: true }
       - { slot: single, template: templates/runtime/tests/support/global-setup.ts, target: tests/support/global-setup.ts, raw: true }
       - { slot: single, template: templates/runtime/tests/unit/define-service.test.ts, target: tests/unit/define-service.test.ts, raw: true }
-      - { slot: single, template: templates/runtime/docker-compose.yml, target: docker-compose.yml, raw: true }
-      - { slot: single, template: templates/runtime/eslint.config.js, target: eslint.config.js, raw: true }
-      - { slot: single, template: templates/runtime/prisma.config.ts, target: prisma.config.ts, raw: true }
       - { slot: single, template: templates/runtime/prisma/migrations/migration_lock.toml, target: prisma/migrations/migration_lock.toml, raw: true }
-      - { slot: single, template: templates/runtime/tsconfig.json, target: tsconfig.json, raw: true }
-      - { slot: single, template: templates/runtime/vitest.config.ts, target: vitest.config.ts, raw: true }
-      - { slot: single, template: templates/runtime/gitignore, target: .gitignore, raw: true }
-      - { slot: single, template: templates/runtime/prettierignore, target: .prettierignore, raw: true }
-      - { slot: single, template: templates/runtime/prettierrc.json, target: .prettierrc.json, raw: true }
 
       # --- project: composition and model-driven config
-      - { slot: single, template: templates/project/package.json.hbs, target: package.json }
       - { slot: single, template: templates/project/README.md.hbs, target: README.md }
       - { slot: single, template: templates/project/schema.prisma.hbs, target: prisma/schema.prisma }
       - { slot: single, template: templates/project/migration.sql.hbs, target: prisma/migrations/20241208000000_init/migration.sql }

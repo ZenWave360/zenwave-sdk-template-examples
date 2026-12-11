@@ -62,8 +62,8 @@ tests/unit, tests/integration, tests/e2e, tests/support
 
 | Kind | Files | On regeneration |
 |---|---|---|
-| Generated | `package.json`, `README.md`, prisma schema and migration, `src/{app,main,config,navigation}.ts`, `tests/support/infra.ts`, per aggregate the domain/persistence/publisher files, per service `define-<s>.ts`, per `@ui` service `<a>-form.ts` | overwritten |
-| Runtime | `src/infrastructure/**`, `src/styles/app.css`, `scripts/{dev,vitest}.mjs`, Playwright config and setups, `tests/unit/define-service.test.ts`, project files with nothing model-specific (`tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `docker-compose.yml`, `prisma.config.ts`, dotfiles) | overwritten; `raw: true`, copied as is |
+| Generated | `README.md`, prisma schema and migration, `src/{app,main,config,navigation}.ts`, `tests/support/infra.ts`, per aggregate the domain/persistence/publisher files, per service `define-<s>.ts`, per `@ui` service `<a>-form.ts` | overwritten |
+| Runtime | `src/infrastructure/**`, `src/styles/app.css`, Playwright setups, `tests/unit/define-service.test.ts` (build and tooling files, `package.json` and `scripts/` live in `archetypes/node`) | overwritten; `raw: true`, copied as is |
 | Extension points | per `@ui` service `<a>-routes.tsx`, `views/<a>-list.tsx`, `views/<a>-form.tsx`; service, invariants and search as in nodejs-rest-api | written once (`overwrite: false`) |
 | Not generated | AsyncAPI/Avro contracts in `specs/`, behavioural tests (`tests/unit`, `tests/integration`, `tests/e2e`) | — |
 
@@ -74,7 +74,7 @@ Section `backend-node-ssr-htmx` in `zenwave-templates.yml`, run by `ZdlProjectPl
 | Template (`templates/`) | Slot | Target |
 |---|---|---|
 | `runtime/**` | single | same path (dotfiles stored without the dot) |
-| `project/package.json`, `project/README.md` | single | project root |
+| `project/README.md` | single | project root |
 | `project/schema.prisma`, `project/migration.sql` (shared) | single | `prisma/` |
 | `project/config.ts` (shared), `project/{app,main}.ts` | single | `src/` |
 | `web/navigation.ts` | single | `src/navigation.ts` |

@@ -45,10 +45,6 @@ generators:
         target: src/infrastructure/transactions/transaction-manager.ts
         raw: true
       - slot: single
-        template: templates/runtime/scripts/vitest.mjs
-        target: scripts/vitest.mjs
-        raw: true
-      - slot: single
         template: templates/runtime/tests/support/global-setup.ts
         target: tests/support/global-setup.ts
         raw: true
@@ -57,34 +53,7 @@ generators:
         target: tests/unit/define-service.test.ts
         raw: true
 
-      # --- project: build, lint, test and container config, composition
-      - slot: single
-        template: templates/project/package.json.hbs
-        target: package.json
-      - slot: single
-        template: templates/project/tsconfig.json.hbs
-        target: tsconfig.json
-      - slot: single
-        template: templates/project/eslint.config.js.hbs
-        target: eslint.config.js
-      - slot: single
-        template: templates/project/prettierrc.json.hbs
-        target: .prettierrc.json
-      - slot: single
-        template: templates/project/prettierignore.hbs
-        target: .prettierignore
-      - slot: single
-        template: templates/project/gitignore.hbs
-        target: .gitignore
-      - slot: single
-        template: templates/project/vitest.config.ts.hbs
-        target: vitest.config.ts
-      - slot: single
-        template: templates/project/prisma.config.ts.hbs
-        target: prisma.config.ts
-      - slot: single
-        template: templates/project/docker-compose.yml.hbs
-        target: docker-compose.yml
+      # --- project: composition and model-driven files (build and tooling config: archetypes/node)
       - slot: single
         template: templates/project/README.md.hbs
         target: README.md
