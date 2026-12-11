@@ -8,7 +8,7 @@ template-sets/springmvc-jte/   zenwave-templates.yml, templates/, README.md, ARC
 
 ## Requirements
 
-ZenWave SDK 2.11 or later (alias `zw` in the repo root `jbang-catalog.json`), jbang, Java 25 (a JDK: jte development mode compiles templates at runtime), Maven, Docker for the integration tests. The set includes `../springmvc/template-set`: keep both folders together.
+ZenWave SDK 2.11 or later (alias `zw` in the repo root `jbang-catalog.json`), jbang, Java 25 (a JDK: jte development mode compiles templates at runtime), Maven, Docker for the integration tests. The set includes `../springmvc`: keep both folders together.
 
 ## Use it
 
