@@ -21,7 +21,7 @@ showcase/                                 committed permutations
 - Each project goes to `<target>/<set>-<model>/`.
 - `generate.sh`: copy the archetype, generate with the set, then compile (test-compile). The build per archetype (Maven for spring-boot and quarkus, npm for node) lives in `generate.sh`, not in `_generate.config`. Keep it easy to read.
 - `clean.sh` without parameters removes everything in the target; with parameters, only that set (and model) in that target.
-- No `.git` is created anywhere. When the target is inside this repo (`showcase/`), the scripts commit to this repo, so each step is its own diff:
+- No `.git` is created anywhere. When the target is inside this repo (`showcase/`), the scripts commit to this repo with a plain `git commit` (signing is up to the user's git config), so each step is its own diff:
   1. clean: one commit (old project removed)
   2. archetype copied: one commit
   3. generated with the set: one commit
@@ -42,7 +42,7 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 | node-ssr-htmx | customer, subscriptions |
 | springmvc | customer, ui-controls, subscriptions |
 | springmvc-jte | customer, ui-controls, subscriptions |
-| quarkus | order-fulfillment |
+| quarkus | order-fulfillment, orders-cross-module-listeners |
 
 ## Showcase
 
@@ -55,7 +55,7 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 ## UI for non-CRUD methods (agreed)
 
 - Each method of a `@ui` service is a query or a command. No HTTP annotation: no input and a return → `GET`; anything else → `POST`. `@get`, `@post`, `@put`, `@delete` override the verb and the path; `PUT`/`DELETE` only with the annotation.
-- Routes: list `GET <path>`; form page `GET <path>/{id}` (always the editable form, no read-only detail page) with the state and the action buttons; create `GET <path>/new` + `POST <path>`; action with input `GET`+`POST <path>/{id}/<action>`; action without input: button with confirmation, `POST <path>/{id}/<action>`. `<action>` is the REST path suffix, else the method name without the entity name, kebab-case (`pauseSubscription` → `pause`).
+- Routes: list `GET <path>`; form page `GET <path>/{id}` (always the form, no separate detail page) with the state and the action buttons allowed by the transitions; without an update method the form has no Save and its fields are disabled; create `GET <path>/new` + `POST <path>`; action with input `GET`+`POST <path>/{id}/<action>`; action without input: button with confirmation, `POST <path>/{id}/<action>`. `<action>` is the REST path suffix, else the method name without the entity name, kebab-case (`pauseSubscription` → `pause`).
 - `@transition(from)`: a button shows only in its `from` states. The `@lifecycle` field shows as a status badge.
 - Post/Redirect/Get: a command that returns the aggregate redirects to `GET <path>/{id}`; one that returns nothing, to the list. Validation errors re-render the form; a rejected transition redirects to the form page with an error flash.
 
