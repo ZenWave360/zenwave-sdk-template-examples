@@ -1,7 +1,7 @@
-/** Stored as the ZDL values:{{#each enum.values as |member|}} {{member.name}}({{member.value}}){{#unless @last}},{{/unless}}{{/each}}. */
+/** Stored as the ZDL values (the position when a member has none):{{#each enum.values as |member|}} {{member.name}}({{#if member.value}}{{member.value}}{{else}}{{@index}}{{/if}}){{#unless @last}},{{/unless}}{{/each}}. */
 export const {{enum.name}} = {
 {{~#each enum.values as |member|}}
-  {{member.name}}: {{member.value}},
+  {{member.name}}: {{#if member.value}}{{member.value}}{{else}}{{@index}}{{/if}},
 {{~/each}}
 } as const;
 

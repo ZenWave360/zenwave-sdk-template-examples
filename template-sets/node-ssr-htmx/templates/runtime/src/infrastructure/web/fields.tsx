@@ -33,9 +33,13 @@ type FieldProps = {
   value: string;
   errors: FieldErrors;
   required?: boolean;
+  disabled?: boolean;
 };
 
-export function TextField(props: FieldProps & { maxLength?: number; pattern?: string }) {
+/** `type`: `text` (default), `date` or `number`. */
+export function TextField(
+  props: FieldProps & { maxLength?: number; pattern?: string; type?: 'text' | 'date' | 'number' },
+) {
   const id = fieldId(props.name);
   const error = props.errors[props.name];
   return (
@@ -46,9 +50,11 @@ export function TextField(props: FieldProps & { maxLength?: number; pattern?: st
       <input
         id={id}
         name={props.name}
-        type="text"
+        // Preact types `type` as a union of attribute sets; the cast keeps one input element
+        type={(props.type ?? 'text') as 'text'}
         value={props.value}
         required={props.required}
+        disabled={props.disabled}
         maxLength={props.maxLength}
         pattern={props.pattern}
         class={error ? 'input input-error w-full' : 'input w-full'}
@@ -78,6 +84,7 @@ export function SelectField(
         id={id}
         name={props.name}
         required={props.required}
+        disabled={props.disabled}
         class={error ? 'select select-error w-full' : 'select w-full'}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
@@ -95,6 +102,51 @@ export function SelectField(
         </p>
       )}
     </div>
+  );
+}
+
+export function TextAreaField(props: FieldProps & { maxLength?: number }) {
+  const id = fieldId(props.name);
+  const error = props.errors[props.name];
+  return (
+    <div class="mb-3">
+      <label class="label mb-1" for={id}>
+        {props.label}
+      </label>
+      <textarea
+        id={id}
+        name={props.name}
+        required={props.required}
+        disabled={props.disabled}
+        maxLength={props.maxLength}
+        rows={4}
+        class={error ? 'textarea textarea-error w-full' : 'textarea w-full'}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      >
+        {props.value}
+      </textarea>
+      {error && (
+        <p id={`${id}-error`} class="mt-1 text-sm text-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** `PENDING_PAYMENT` -> `Pending payment`. */
+export function stateLabel(state: string): string {
+  const words = state.toLowerCase().replaceAll('_', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The @lifecycle state of an aggregate. */
+export function StatusBadge(props: { state: string }) {
+  return (
+    <span class="badge badge-primary badge-lg" data-testid="status">
+      {stateLabel(props.state)}
+    </span>
   );
 }
 

@@ -1,13 +1,13 @@
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+{{~#if (hasEvents zdl)}}{{#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
 import { create{{aggregate.className}}EventPublisher } from './{{aggregate.kebabCase}}/adapters/messaging/{{aggregate.kebabCase}}-event-publisher.js';
-{{~/with}}{{/each}}
+{{~/with}}{{/each}}{{/if}}
 import { createPrismaClient } from './infrastructure/database/prisma.js';
 
 const config = loadConfig();
 const prisma = createPrismaClient(config.databaseUrl);
-{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+{{~#if (hasEvents zdl)}}{{#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
 const publisher = create{{aggregate.className}}EventPublisher({
   brokers: config.kafkaBrokers,
   clientId: '{{packageName}}',
@@ -17,10 +17,13 @@ const publisher = create{{aggregate.className}}EventPublisher({
 {{~/with}}{{/each}}
 
 await publisher.start();
+{{~/if}}
 const app = await buildApp({
   config,
   prisma,
+{{~#if (hasEvents zdl)}}
   publish: (events) => publisher.publish(events),
+{{~/if}}
 });
 
 let closing = false;
@@ -30,7 +33,9 @@ async function shutdown(): Promise<void> {
   }
   closing = true;
   await app.close();
+{{~#if (hasEvents zdl)}}
   await publisher.stop();
+{{~/if}}
   await prisma.$disconnect();
 }
 

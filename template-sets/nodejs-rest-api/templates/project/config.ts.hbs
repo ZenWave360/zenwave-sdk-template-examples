@@ -1,4 +1,4 @@
-{{~#each zdl.events as |event|}}{{#if event.options.asyncapi.topic}}{{assign "topic" event.options.asyncapi.topic}}{{/if}}{{/each~}}
+{{~#each zdl.events as |event|}}{{#if event.options.asyncapi.topic}}{{assign "topic" event.options.asyncapi.topic}}{{/if}}{{/each}}{{#unless topic}}{{assign "topic" "events"}}{{/unless~}}
 export type AppConfig = {
   host: string;
   port: number;

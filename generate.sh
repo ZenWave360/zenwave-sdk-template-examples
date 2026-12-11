@@ -42,7 +42,7 @@ zw() { # run the CLI in a folder; fail on generation errors, show warnings other
 commit() { # $1 folder, $2 message: commit the folder if this repo tracks it (not gitignored)
   case "$1" in "$ROOT"/*) ;; *) return 0 ;; esac
   git -C "$ROOT" check-ignore -q "$1" && return 0
-  git -C "$ROOT" add -A -- "$1"
+  git -C "$ROOT" add -A -- "$1" 2> >(grep -v "CRLF will be replaced" >&2)
   git -C "$ROOT" diff --cached --quiet -- "$1" || git -C "$ROOT" commit -q -m "$2" -- "$1"
 }
 

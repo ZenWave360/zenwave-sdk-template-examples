@@ -1,0 +1,285 @@
+// What the UI generates for a @ui service: routes, forms and actions, derived from the shape of its
+// methods (methodRole, transitionFrom: helpers/model.js of nodejs-rest-api).
+//
+// Each method is a query or a command. A query has no input, returns something and is not a
+// @transition; it answers GET. Every other method is a command and answers POST. @get, @post, @put
+// and @delete override the verb and the path suffix of a command.
+
+function _kebab(name) {
+  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+function _humanize(name) {
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function _http(method) {
+  const http = zdl.httpOption(method);
+  return http ? { verb: http.httpMethod, path: http.httpOptions && http.httpOptions.path ? String(http.httpOptions.path) : '' } : null;
+}
+
+/** `pauseSubscription` -> `pause`; the REST path suffix (`/{id}/pause` -> `pause`) wins when there is one. */
+function _actionName(method, aggregate, http) {
+  if (http && http.path) {
+    const suffix = http.path.replace(/^\/\{id\}/, '').replace(/^\/+/, '');
+    if (suffix) return suffix;
+  }
+  const bare = method.name.replace(aggregate, '').replace(aggregate.charAt(0).toLowerCase() + aggregate.slice(1), '');
+  return _kebab(bare || method.name);
+}
+
+function _capitalize(name) {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+function _isQuery(method, http) {
+  if (http) return http.verb === 'get';
+  return !method.parameter && !!method.returnType && !method.transition;
+}
+
+function uiModel(service, options) {
+  const model = options.data.root.zdl;
+  const aggregate = service.aggregates[0];
+  const entity = model.entities[aggregate];
+  const result = {
+    ui: service.options.ui,
+    aggregate: aggregate,
+    list: null,
+    get: null,
+    create: null,
+    update: null,
+    delete: null,
+    actions: [],
+    forms: [],
+    inputs: [],
+    lifecycle: entity.lifecycle ? { field: entity.lifecycle.field, type: entity.fields[entity.lifecycle.field].type, initial: entity.lifecycle.initial } : null,
+  };
+  const addInput = function (name) {
+    if (name && name !== aggregate && model.inputs[name] && result.inputs.indexOf(name) < 0) result.inputs.push(name);
+  };
+  Object.values(service.methods).forEach(function (method) {
+    const role = methodRole(method, service);
+    const http = _http(method);
+    const name = method.name;
+    if (role === 'list') {
+      if (!result.list) result.list = { method: name, criteria: method.parameter || '' };
+    } else if (role === 'get') {
+      if (!result.get) result.get = { method: name };
+    } else if (role === 'create') {
+      if (!result.create) {
+        result.create = { method: name, input: method.parameter, onAggregate: method.parameter === aggregate };
+        if (method.parameter !== aggregate) {
+          addInput(method.parameter);
+          result.forms.push({ method: name, className: _capitalize(name), input: method.parameter, kind: 'create', action: '', label: _humanize(name) });
+        }
+      }
+    } else if (role === 'update') {
+      if (!result.update) {
+        result.update = { method: name, input: method.parameter, onAggregate: method.parameter === aggregate, verb: http ? http.verb : 'post', fields: [] };
+        if (method.parameter !== aggregate) {
+          addInput(method.parameter);
+          result.update.fields = Object.values(model.inputs[method.parameter].fields).map(function (f) { return f.name; });
+        }
+      }
+    } else if (role === 'delete') {
+      if (!result.delete) result.delete = { method: name, verb: http ? http.verb : 'post' };
+    } else if (role === 'action' && !_isQuery(method, http)) {
+      const action = _actionName(method, aggregate, http);
+      const verb = http ? http.verb : 'post';
+      result.actions.push({
+        method: name,
+        className: _capitalize(name),
+        action: action,
+        label: _humanize(action),
+        title: _humanize(name),
+        verb: verb,
+        extraVerb: verb === 'post' ? '' : verb,
+        input: method.parameter || '',
+        returnsAggregate: method.returnType === aggregate,
+        from: transitionFrom(method),
+        to: method.transition && method.transition.to ? method.transition.to : '',
+      });
+      if (method.parameter) {
+        addInput(method.parameter);
+        result.forms.push({ method: name, className: _capitalize(name), input: method.parameter, kind: 'action', action: action, label: _humanize(name) });
+      }
+    }
+  });
+  const createOnAggregate = !!(result.create && result.create.onAggregate);
+  const aggSend = createOnAggregate || !!result.update;
+  result.flags = {
+    readAgg: createOnAggregate || !!(result.update && result.update.onAggregate),
+    emptyAgg: createOnAggregate,
+    aggSend: aggSend,
+    aggPage: !!result.get || aggSend,
+    toForm: !!result.get,
+    conflict: !!result.update || result.actions.length > 0,
+    actions: result.actions.length > 0,
+    forms: result.forms.length > 0,
+    actionGuard: !!result.get && result.actions.some(function (action) { return !!action.input; }),
+    validates: !!result.create || !!result.update || result.forms.length > 0,
+    noErrors: !!result.get || !!result.create || !!result.update || result.forms.length > 0,
+    html: !!result.list || aggSend || result.forms.length > 0,
+    commands: !!result.create || !!result.update || !!result.delete || result.actions.length > 0,
+  };
+  return result;
+}
+
+/** True if the aggregate form has controls the user can change (the service has an update method). */
+function isEditable(field, ui) {
+  if (!ui.update) return false;
+  if (ui.update.onAggregate) return true;
+  return ui.update.fields.indexOf(field.name) >= 0;
+}
+
+/** Enum types of the form fields (aggregate fields, owned entities, inputs of the forms), with what each needs. */
+function formEnums(ui, options) {
+  const model = options.data.root.zdl;
+  const result = [];
+  const add = function (field, withName) {
+    if (!field.isEnum) return;
+    const found = result.filter(function (e) { return e.name === field.type; })[0];
+    if (found) {
+      found.withName = found.withName || withName;
+    } else {
+      result.push({ name: field.type, lower: field.type.charAt(0).toLowerCase() + field.type.slice(1), withName: withName });
+    }
+  };
+  const entity = model.entities[ui.aggregate];
+  Object.values(entity.fields).forEach(function (f) { add(f, true); });
+  Object.values(entity.relationships || []).forEach(function (rel) {
+    if (rel.ownerSide && model.entities[rel.otherEntityName]) {
+      Object.values(model.entities[rel.otherEntityName].fields).forEach(function (f) { add(f, true); });
+    }
+  });
+  ui.inputs.forEach(function (input) {
+    Object.values(model.inputs[input].fields).forEach(function (f) { add(f, false); });
+  });
+  return result;
+}
+
+/** Control for a field: 'select', 'date', 'number', 'textarea' or 'text'. */
+function controlKind(field) {
+  if (field.isEnum) return 'select';
+  if (field.type === 'LocalDate') return 'date';
+  if (field.type === 'Integer' || field.type === 'Long') return 'number';
+  if (field.options && field.options.widget === 'textarea') return 'textarea';
+  return 'text';
+}
+
+/** Scalar fields of the aggregate shown in the list, as columns. */
+function listColumns(entity) {
+  return Object.values(entity.fields).filter(function (f) {
+    return !f.isArray && !f.isEntity && !(f.options && f.options.json);
+  });
+}
+
+function _lower(name) {
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+function _required(field) {
+  return !!(field.validations && field.validations.required);
+}
+
+/** Expression for the form state (a string) of a field of the aggregate, read from `ref`. */
+function formValueExpr(field, ref) {
+  const required = _required(field);
+  if (field.isEnum) {
+    return required ? _lower(field.type) + 'Name(' + ref + ')' : ref + " == null ? '' : " + _lower(field.type) + 'Name(' + ref + ')';
+  }
+  if (field.type === 'LocalDate') return required ? ref : ref + " ?? ''";
+  if (field.type === 'Integer' || field.type === 'Long') {
+    return required ? 'String(' + ref + ')' : ref + " == null ? '' : String(" + ref + ')';
+  }
+  return ref;
+}
+
+/** Expression for the domain value of a field, converted from the form state `form.<name>`; may push issues. */
+function writeValueExpr(field, entity, options) {
+  const model = options.data.root.zdl;
+  const required = _required(field);
+  const ref = 'form.' + field.name;
+  if (field.isEnum) {
+    const members = Object.values(model.enums[field.type].values).map(function (m) { return m.name; });
+    if (entity && entity.lifecycle && entity.lifecycle.field === field.name) {
+      return _lower(field.type) + 'FromName(' + ref + ') ?? ' + field.type + '.' + entity.lifecycle.initial;
+    }
+    const names = members.length > 1 ? members.slice(0, -1).join(', ') + ' or ' + members[members.length - 1] : members[0];
+    const call = 'parseEnum(issues, \'' + field.name + '\', ' + ref + ', ' + _lower(field.type) + 'FromName, \'' + names + '\', ' + required + ')';
+    return call + ' ?? ' + (required ? field.type + '.' + members[0] : 'null');
+  }
+  if (field.type === 'LocalDate') {
+    const call = "parseDate(issues, '" + field.name + "', " + ref + ')';
+    return required ? call + " ?? ''" : call;
+  }
+  if (field.type === 'Integer' || field.type === 'Long') {
+    const call = "parseNumber(issues, '" + field.name + "', " + ref + ')';
+    return required ? call + ' ?? 0' : call;
+  }
+  return ref;
+}
+
+/** form-data.ts functions the scalar fields of the aggregate form and the input forms need. */
+function formParsers(ui, options) {
+  const model = options.data.root.zdl;
+  const entity = model.entities[ui.aggregate];
+  const used = [];
+  const add = function (name) { if (used.indexOf(name) < 0) used.push(name); };
+  const check = function (field, skipLifecycle) {
+    if (field.isArray || field.isEntity || (field.options && field.options.json)) return;
+    if (skipLifecycle && entity.lifecycle && entity.lifecycle.field === field.name) return;
+    if (field.isEnum) add('parseEnum');
+    if (field.type === 'LocalDate') add('parseDate');
+    if (field.type === 'Integer' || field.type === 'Long') add('parseNumber');
+  };
+  Object.values(entity.fields).forEach(function (f) { check(f, true); });
+  ui.inputs.forEach(function (input) {
+    Object.values(model.inputs[input].fields).forEach(function (f) { check(f, false); });
+  });
+  return used.sort();
+}
+
+/** Enum types of the columns of the list (aggregate scalar fields), once each. */
+function listEnums(entity) {
+  const names = [];
+  listColumns(entity).forEach(function (f) {
+    if (f.isEnum && names.indexOf(f.type) < 0) names.push(f.type);
+  });
+  return names;
+}
+
+/** fields.tsx components the form view uses, as a sorted list of names. */
+function formComponents(ui, options) {
+  const model = options.data.root.zdl;
+  const entity = model.entities[ui.aggregate];
+  const used = [];
+  const add = function (name) { if (used.indexOf(name) < 0) used.push(name); };
+  const component = function (field) {
+    const kind = controlKind(field);
+    add(kind === 'select' ? 'SelectField' : kind === 'textarea' ? 'TextAreaField' : 'TextField');
+  };
+  Object.values(entity.fields).forEach(function (field) {
+    if (entity.lifecycle && entity.lifecycle.field === field.name) return;
+    if (field.options && field.options.json) {
+      Object.values(model.entities[field.type].fields).forEach(component);
+    } else if (!field.isArray && !field.isEntity) {
+      component(field);
+    }
+  });
+  Object.values(entity.relationships || []).forEach(function (rel) {
+    if (rel.ownerSide && model.entities[rel.otherEntityName]) {
+      Object.values(model.entities[rel.otherEntityName].fields).forEach(component);
+    }
+  });
+  ui.inputs.forEach(function (input) {
+    Object.values(model.inputs[input].fields).forEach(component);
+  });
+  return used.sort();
+}
+
+/** `disabled` expression of a field of the aggregate form: fields the update method does not change are disabled once the entity exists. */
+function disabledExpr(field, ui) {
+  return isEditable(field, ui) ? '' : 'props.id != null';
+}

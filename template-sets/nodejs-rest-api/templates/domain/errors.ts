@@ -20,6 +20,14 @@ export class ConflictError extends Error {
   }
 }
 
+/** A lifecycle transition that the current state does not allow (the @transition `from` states). */
+export class InvalidTransitionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidTransitionError';
+  }
+}
+
 export class EventPublishError extends Error {
   override readonly cause: unknown;
 

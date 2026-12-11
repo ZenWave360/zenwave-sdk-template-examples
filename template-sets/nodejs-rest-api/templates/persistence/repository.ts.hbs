@@ -1,4 +1,4 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{/if}}{{/each}}{{/if}}{{/each~}}
+{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}{{/each}}{{/if}}{{/each~}}
 import { Prisma } from '@prisma/client';
 import type {
   {{entity.className}}Repository,
@@ -7,9 +7,9 @@ import type {
 } from '../application/{{entity.kebabCase}}-repository.js';
 import type { {{#each entity.fields as |field|}}{{#if field.options.json}}{{field.type}}, {{/if}}{{/each}}{{entity.className}}{{#if paginated}}, Page, PageRequest{{/if}}{{#each entity.relationships as |rel|}}{{#if rel.ownerSide}}, {{rel.otherEntityName}}{{/if}}{{/each}} } from '../domain/{{entity.kebabCase}}.js';
 import { ConflictError } from '../domain/errors.js';
-{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
-import { is{{field.type}} } from '../domain/{{kebabCase field.type}}.js';
-{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+{{~#each (fieldEnums entity zdl) as |enumName|}}
+import { is{{enumName}} } from '../domain/{{kebabCase enumName}}.js';
+{{~/each}}
 import type {
   DbClient,
   TransactionManager,
@@ -18,6 +18,7 @@ import type {
 import { search{{entity.classNamePlural}} } from './{{entity.kebabCase}}-search.js';
 {{~/if}}
 
+{{~#if (hasOwned entity)}}
 const {{entity.instanceName}}Include = {
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: { orderBy: { id: 'asc' as const } },
@@ -25,6 +26,9 @@ const {{entity.instanceName}}Include = {
 };
 
 type {{entity.className}}Row = Prisma.{{entity.className}}GetPayload<{ include: typeof {{entity.instanceName}}Include }>;
+{{~else}}
+type {{entity.className}}Row = Prisma.{{entity.className}}GetPayload<object>;
+{{~/if}}
 
 export function create{{entity.className}}Repository(transactions: TransactionManager): {{entity.className}}Repository {
   return {
@@ -41,9 +45,9 @@ export function create{{entity.className}}Repository(transactions: TransactionMa
       return delete{{entity.className}}(transactions.client(), id);
     },
 {{~#if paginated}}
-    async search(criteria, page) {
+    async search({{#if criteriaName}}criteria, {{/if}}page) {
       const db = transactions.client();
-      const found = await search{{entity.classNamePlural}}(db, criteria, page);
+      const found = await search{{entity.classNamePlural}}(db, {{#if criteriaName}}criteria, {{/if}}page);
       return toPage(await find{{entity.classNamePlural}}(db, found.ids), found.total, page);
     },
 {{~/if}}
@@ -54,7 +58,7 @@ async function insert{{entity.className}}(db: DbClient, input: New{{entity.class
   const created = await db.{{entity.instanceName}}.create({
     data: {
 {{~#each entity.fields as |field|}}
-      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else}}input.{{field.name}}{{/if}},
+      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}toDbDate(input.{{field.name}}){{else}}input.{{field.name}} == null ? null : toDbDate(input.{{field.name}}){{/if}}{{else}}input.{{field.name}}{{/if}},
 {{~/each}}
       version: 0,
 {{~#if entity.options.auditing}}
@@ -80,7 +84,9 @@ async function insert{{entity.className}}(db: DbClient, input: New{{entity.class
       },
 {{~/with}}{{/if}}{{/each}}
     },
+{{~#if (hasOwned entity)}}
     include: {{entity.instanceName}}Include,
+{{~/if}}
   });
   return to{{entity.className}}(created);
 }
@@ -88,7 +94,9 @@ async function insert{{entity.className}}(db: DbClient, input: New{{entity.class
 async function find{{entity.className}}(db: DbClient, id: number): Promise<{{entity.className}} | null> {
   const row = await db.{{entity.instanceName}}.findUnique({
     where: { id: BigInt(id) },
+{{~#if (hasOwned entity)}}
     include: {{entity.instanceName}}Include,
+{{~/if}}
   });
   return row ? to{{entity.className}}(row) : null;
 }
@@ -98,7 +106,7 @@ async function update{{entity.className}}(db: DbClient, input: {{entity.classNam
     where: { id: BigInt(input.id), version: input.expectedVersion },
     data: {
 {{~#each entity.fields as |field|}}
-      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else}}input.{{field.name}}{{/if}},
+      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}toDbDate(input.{{field.name}}){{else}}input.{{field.name}} == null ? null : toDbDate(input.{{field.name}}){{/if}}{{else}}input.{{field.name}}{{/if}},
 {{~/each}}
       version: { increment: 1 },
 {{~#if entity.options.auditing}}
@@ -160,7 +168,9 @@ async function update{{entity.className}}(db: DbClient, input: {{entity.classNam
 
   const row = await db.{{entity.instanceName}}.findUniqueOrThrow({
     where: { id: BigInt(input.id) },
+{{~#if (hasOwned entity)}}
     include: {{entity.instanceName}}Include,
+{{~/if}}
   });
   return to{{entity.className}}(row);
 }
@@ -177,7 +187,9 @@ async function find{{entity.classNamePlural}}(db: DbClient, ids: bigint[]): Prom
   }
   const rows = await db.{{entity.instanceName}}.findMany({
     where: { id: { in: ids } },
+{{~#if (hasOwned entity)}}
     include: {{entity.instanceName}}Include,
+{{~/if}}
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
   return ids.flatMap((id) => {
@@ -206,11 +218,16 @@ function {{field.name}}ToJson(value: {{embedded.className}}[] | null): Prisma.In
 {{~/with}}{{/if}}{{/each}}
 
 function to{{entity.className}}(row: {{entity.className}}Row): {{entity.className}} {
+{{~#each entity.fields as |field|}}{{#if field.isEnum}}
+  if ({{#unless field.validations.required}}row.{{field.name}} != null && {{/unless}}!is{{field.type}}(row.{{field.name}})) {
+    throw new Error(`unknown {{entity.instanceName}} {{field.name}} {{{concat "${row." field.name "}"}}}`);
+  }
+{{~/if}}{{/each}}
   return {
     id: asId(row.id),
     version: row.version,
 {{~#each entity.fields as |field|}}
-    {{field.name}}: {{#if field.options.json}}read{{capitalize field.name}}(row.{{field.name}}){{else}}row.{{field.name}}{{/if}},
+    {{field.name}}: {{#if field.options.json}}read{{capitalize field.name}}(row.{{field.name}}){{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}fromDbDate(row.{{field.name}}){{else}}row.{{field.name}} == null ? null : fromDbDate(row.{{field.name}}){{/if}}{{else}}row.{{field.name}}{{/if}},
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
     {{rel.fieldName}}: row.{{rel.fieldName}}.map(to{{rel.otherEntityName}}),
@@ -267,6 +284,17 @@ function read{{capitalize field.name}}(value: Prisma.JsonValue): {{embedded.clas
   });
 }
 {{~/with}}{{/if}}{{/each}}
+{{~#if (hasFieldOfType entity "LocalDate")}}
+
+/** `yyyy-mm-dd` to a DATE column value (UTC midnight). */
+function toDbDate(value: string): Date {
+  return new Date(`${value}T00:00:00.000Z`);
+}
+
+function fromDbDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+{{~/if}}
 
 function asId(value: bigint): number {
   const id = Number(value);

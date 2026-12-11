@@ -4,6 +4,8 @@ description: >-
   No Java templates are inherited.
 requires:
   zenwave-sdk: '>=2.11'
+helpers:
+  - helpers/model.js   # methodRole, lifecycle and input queries (also used by sets that include this one)
 generators:
   backend-typescript:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -147,7 +149,7 @@ generators:
       - slot: entity
         template: templates/adapters/publisher.ts.hbs
         target: 'src/{{entity.kebabCase}}/adapters/messaging/{{entity.kebabCase}}-event-publisher.ts'
-        when: '{{entity.options.aggregate}}'
+        when: '{{#if (hasEvents zdl)}}{{entity.options.aggregate}}{{/if}}'
 
       # --- per enum: ZDL values (stored as integers)
       - slot: enum

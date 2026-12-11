@@ -1,33 +1,41 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
-{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}
-{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~#with (uiModel service) as |m|}}{{#with (jsonPath zdl "$.entities." m.aggregate) as |aggregate|}}{{assign "lastCollection" ""}}
 {{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assign "lastCollection" field.name}}{{/if}}{{/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assign "lastCollection" rel.fieldName}}{{/if}}{{/each~}}
 import type {
   {{aggregate.className}},
-{{~#if paginated}}
-  {{criteriaName}},
+{{~#if m.list.criteria}}
+  {{m.list.criteria}},
 {{~/if}}
   {{aggregate.className}}Write,
-{{~#if paginated}}
+{{~#if m.list}}
   PageRequest,
   Sort,
   SortDirection,
   SortField,
 {{~/if}}
+{{~#each m.inputs as |inputName|}}
+  {{inputName}},
+{{~/each}}
 } from '../../domain/{{aggregate.kebabCase}}.js';
 import { DomainError, type FieldIssue } from '../../domain/errors.js';
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
+{{~#each (formEnums m) as |e|}}
 import {
-  {{field.type}},
-  {{uncapFirst field.type}}FromName,
-  {{uncapFirst field.type}}Name,
-} from '../../domain/{{kebabCase field.type}}.js';
-{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+  {{e.name}},
+  {{e.lower}}FromName,
+{{~#if e.withName}}
+  {{e.lower}}Name,
+{{~/if}}
+} from '../../domain/{{kebabCase e.name}}.js';
+{{~/each}}
 import {
-  unflatten,
+{{~#if lastCollection}}
   type FormObject,
+{{~/if}}
   type FormValue,
+{{~#each (formParsers m) as |parser|}}
+  {{parser}},
+{{~/each}}
+  unflatten,
 } from '../../../infrastructure/web/form-data.js';
 
 /** Form controls and their HTML constraints, from the ZDL validations. */
@@ -164,7 +172,7 @@ export function to{{aggregate.className}}Form({{aggregate.instanceName}}: {{aggr
 {{~#if field.options.json}}
     {{field.name}}: ({{aggregate.instanceName}}.{{field.name}} ?? []).map(({{uncapFirst field.type}}) => ({ ...{{uncapFirst field.type}} })),
 {{~else}}
-    {{field.name}}: {{aggregate.instanceName}}.{{field.name}},
+    {{field.name}}: {{{formValueExpr field (concat aggregate.instanceName "." field.name)}}},
 {{~/if}}
 {{~/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
@@ -197,7 +205,7 @@ export function to{{aggregate.className}}Write(form: {{aggregate.className}}Form
 {{~#if field.options.json}}
     {{field.name}}: form.{{field.name}}.map(({{uncapFirst field.type}}) => ({ ...{{uncapFirst field.type}} })),
 {{~else}}
-    {{field.name}}: form.{{field.name}},
+    {{field.name}}: {{{writeValueExpr field aggregate}}},
 {{~/if}}
 {{~/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
@@ -232,6 +240,8 @@ export function to{{aggregate.className}}Write(form: {{aggregate.className}}Form
   return write;
 }
 
+{{~#if lastCollection}}
+
 /** Add an empty row to, or remove row `index` from, a collection of the form. */
 export function change{{aggregate.className}}FormRows(
   form: {{aggregate.className}}Form,
@@ -259,19 +269,22 @@ export function change{{aggregate.className}}FormRows(
   }
 {{~/if}}{{/if}}{{/each}}
 }
-{{~#if paginated}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~/if}}
+{{~#if m.list}}
 
 /** Search form state, as read from the list page query string. */
 export type {{aggregate.className}}SearchForm = {
-{{~#each criteria.fields as |field|}}
+{{~#if m.list.criteria}}{{#with (jsonPath zdl "$.inputs." m.list.criteria) as |criteria|}}{{#each criteria.fields as |field|}}
   {{field.name}}: string;
-{{~/each}}
+{{~/each}}{{/with}}{{/if}}
   page: string;
   limit: string;
   sort: string;
 };
 
-const SEARCH_KEYS = [{{#each criteria.fields as |field|}}'{{field.name}}', {{/each}}'page', 'limit', 'sort'] as const;
+const SEARCH_KEYS = [
+{{~#if m.list.criteria}}{{#with (jsonPath zdl "$.inputs." m.list.criteria) as |criteria|}}{{#each criteria.fields as |field|}}'{{field.name}}', {{/each}}{{/with}}{{/if~}}
+'page', 'limit', 'sort'] as const;
 
 export function read{{aggregate.className}}Search(query: unknown): {{aggregate.className}}SearchForm {
   const values = (query ?? {}) as Record<string, unknown>;
@@ -281,14 +294,16 @@ export function read{{aggregate.className}}Search(query: unknown): {{aggregate.c
   }
   return form;
 }
+{{~#if m.list.criteria}}
 
-export function to{{criteria.className}}(form: {{aggregate.className}}SearchForm): {{criteria.className}} {
+export function to{{m.list.criteria}}(form: {{aggregate.className}}SearchForm): {{m.list.criteria}} {
   return {
-{{~#each criteria.fields as |field|}}
+{{~#with (jsonPath zdl "$.inputs." m.list.criteria) as |criteria|}}{{#each criteria.fields as |field|}}
     {{field.name}}: blankToNull(form.{{field.name}}),
-{{~/each}}
+{{~/each}}{{/with}}
   };
 }
+{{~/if}}
 
 export function toPageRequest(form: {{aggregate.className}}SearchForm): PageRequest {
   return {
@@ -317,9 +332,71 @@ export function {{aggregate.instanceName}}SearchHref(
     }
   }
   const query = params.toString();
-  return query === '' ? '{{service.options.ui}}' : `{{service.options.ui}}?${query}`;
+  return query === '' ? '{{m.ui}}' : `{{m.ui}}?${query}`;
 }
-{{~/with}}{{/if}}
+{{~/if}}
+
+{{~#each m.inputs as |inputName|}}{{#with (jsonPath zdl "$.inputs." inputName) as |input|}}
+
+/** Form controls of {{input.className}}, with their HTML constraints. */
+export const {{input.instanceName}}Fields = {
+{{~#each input.fields as |field|}}
+  {{field.name}}: {{> templates/partials/field-meta field=field}},
+{{~/each}}
+} as const;
+
+export type {{input.className}}Form = {
+{{~#each input.fields as |field|}}
+  {{field.name}}: string;
+{{~/each}}
+};
+
+export function empty{{input.className}}Form(): {{input.className}}Form {
+  return {
+{{~#each input.fields as |field|}}
+    {{field.name}}: '',
+{{~/each}}
+  };
+}
+
+export function read{{input.className}}Form(body: unknown): {{input.className}}Form {
+  const form = unflatten(body);
+  return {
+{{~#each input.fields as |field|}}
+    {{field.name}}: text(form.{{field.name}}),
+{{~/each}}
+  };
+}
+
+/** Map form state to {{input.className}}. Values that cannot be converted are reported as issues; the domain validates the rest. */
+export function to{{input.className}}(form: {{input.className}}Form): {{input.className}} {
+  const issues: FieldIssue[] = [];
+  const input: {{input.className}} = {
+{{~#each input.fields as |field|}}
+    {{field.name}}: {{{writeValueExpr field null}}},
+{{~/each}}
+  };
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+  return input;
+}
+{{~/with}}{{/each}}
+{{~#if m.actions}}
+
+/** Lifecycle states in which each action is offered (@transition `from`); no states: always. */
+export const actionStates = {
+{{~#each m.actions as |action|}}
+  '{{action.action}}': [{{#each action.from as |from|}}'{{from}}'{{#unless @last}}, {{/unless}}{{/each}}],
+{{~/each}}
+} as const;
+
+export function isActionAvailable(action: keyof typeof actionStates, state: string): boolean {
+  const from: readonly string[] = actionStates[action];
+  return from.length === 0 || from.includes(state);
+}
+{{~/if}}
+{{~#if lastCollection}}
 
 function changeRows<T>(rows: readonly T[], op: string, index: number, empty: () => T): T[] {
   if (op === 'add') {
@@ -330,16 +407,20 @@ function changeRows<T>(rows: readonly T[], op: string, index: number, empty: () 
   }
   return [...rows];
 }
+{{~/if}}
 
 function text(value: FormValue | unknown): string {
   return typeof value === 'string' ? value : '';
 }
+
+{{~#if lastCollection}}
 
 function rows(value: FormValue | undefined): FormObject[] {
   return Array.isArray(value)
     ? value.filter((row): row is FormObject => typeof row === 'object' && !Array.isArray(row))
     : [];
 }
+{{~/if}}
 
 function optionalInteger(issues: FieldIssue[], path: string, value: string): number | null {
   if (value === '') {
@@ -352,12 +433,12 @@ function optionalInteger(issues: FieldIssue[], path: string, value: string): num
   }
   return number;
 }
-{{~#if paginated}}
+{{~#if m.list.criteria}}
 
 function blankToNull(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
 }
 {{~/if}}
-{{~/with}}
+{{~/with}}{{/with}}
 {{!-- Form state <-> write model mapping and search query handling for a @ui service. Slot: service. --}}

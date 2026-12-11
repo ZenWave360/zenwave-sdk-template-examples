@@ -1,9 +1,9 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}{{/if}}{{/each~}}
-import { ConflictError, DomainError, type FieldIssue } from './errors.js';
+{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}{{/each}}{{/if}}{{/each~}}
+import { ConflictError, DomainError, {{#if (hasTransitionGuard entity zdl)}}InvalidTransitionError, {{/if}}type FieldIssue } from './errors.js';
 import { enforce{{entity.className}}Invariants } from './{{entity.kebabCase}}-invariants.js';
-{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
-import { is{{field.type}}, type {{field.type}} } from './{{kebabCase field.type}}.js';
-{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+{{~#each (entityEnums entity zdl) as |enumName|}}
+import { is{{enumName}}, {{#if (hasTransitionGuard entity zdl)}}{{#if (eq enumName (lifecycleType entity))}}{{uncapFirst enumName}}Name, {{/if}}{{/if}}type {{enumName}} } from './{{kebabCase enumName}}.js';
+{{~/each}}
 {{~#each entity.fields as |field|}}{{#if field.validations.pattern}}
 
 /** ZDL `pattern` validation of `{{field.name}}`. */
@@ -51,7 +51,7 @@ export type {{owned.className}} = {
 export type {{entity.className}}Write = {
   version?: number | null;
 {{~#each entity.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}};
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}}{{nullable field}};
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: {{rel.otherEntityName}}Draft[];
@@ -62,7 +62,7 @@ export type {{entity.className}} = {
   id: number;
   version: number;
 {{~#each entity.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}};
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}}{{nullable field}};
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: {{rel.otherEntityName}}[];
@@ -74,14 +74,14 @@ export type {{entity.className}} = {
   lastModifiedDate: Date;
 {{~/if}}
 };
-{{~#if paginated}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if paginated}}{{#if criteriaName}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
 
 export type {{criteria.className}} = {
 {{~#each criteria.fields as |field|}}
   {{field.name}}?: {{> templates/partials/ts-type field=field}} | null;
 {{~/each}}
 };
-{{~/with}}
+{{~/with}}{{/if}}
 
 export type SortField = 'id'
 {{~#each entity.fields as |field|}}{{#if (eq field.type "String")}} | '{{field.name}}'{{/if}}{{/each}}
@@ -108,6 +108,40 @@ export type Page<T> = {
   numberOfElements: number;
 };
 {{~/if}}
+{{~#each (serviceInputs entity zdl) as |inputName|}}{{#with (jsonPath zdl "$.inputs." inputName) as |input|}}
+
+/** Input of a service method. */
+export type {{input.className}} = {
+{{~#each input.fields as |field|}}
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{nullable field}};
+{{~/each}}
+};
+
+export function assert{{input.className}}(input: {{input.className}}): void {
+  const issues: FieldIssue[] = [];
+{{~#each input.fields as |field|}}
+{{> templates/partials/field-checks field=field}}
+{{~/each}}
+  if (issues.length > 0) {
+    throw new DomainError(issues);
+  }
+}
+{{~/with}}{{/each}}
+{{~#if (hasTransitionGuard entity zdl)}}
+
+/** Reject a command whose @transition does not start from the current {{entity.lifecycle.field}}. */
+export function assert{{entity.className}}Transition(
+  existing: {{entity.className}},
+  from: readonly {{lifecycleType entity}}[],
+  command: string,
+): void {
+  if (!from.includes(existing.{{entity.lifecycle.field}})) {
+    throw new InvalidTransitionError(
+      `${command} is not allowed when the {{lower (humanize entity.className)}} is ${ {{~uncapFirst (lifecycleType entity)}}Name(existing.{{entity.lifecycle.field}})}`,
+    );
+  }
+}
+{{~/if}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 
 export type {{owned.className}}Change =
@@ -125,8 +159,8 @@ const SORT_FIELDS = new Set<SortField>(['id'
 export function assert{{entity.className}}Write(input: {{entity.className}}Write): void {
   const issues: FieldIssue[] = [];
 {{~#each entity.fields as |field|}}
-{{~#if (eq field.type "String")}}
-  checkText(issues, '{{field.name}}', input.{{field.name}}, {{#if field.validations.required}}true{{else}}false{{/if}}{{#if field.validations.maxlength}}, {{field.validations.maxlength.value}}{{/if}});
+{{~#if (or field.isEnum (eq field.type "LocalDate") (eq field.type "String"))}}
+{{> templates/partials/field-checks field=field}}
 {{~/if}}
 {{~#if field.validations.pattern}}
   checkPattern(issues, '{{field.name}}', input.{{field.name}}, {{field.name}}Pattern);
@@ -285,6 +319,20 @@ function check{{capitalize rel.fieldName}}(issues: FieldIssue[], {{rel.fieldName
   });
 }
 {{~/with}}{{/if}}{{/each}}
+{{~#if (usesType entity "LocalDate" zdl)}}
+
+function checkDate(issues: FieldIssue[], path: string, value: unknown, required: boolean): void {
+  if (value == null || value === '') {
+    if (required) {
+      issues.push({ path, message: 'is required' });
+    }
+    return;
+  }
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+    issues.push({ path, message: 'must be a date (yyyy-mm-dd)' });
+  }
+}
+{{~/if}}
 
 function checkText(
   issues: FieldIssue[],

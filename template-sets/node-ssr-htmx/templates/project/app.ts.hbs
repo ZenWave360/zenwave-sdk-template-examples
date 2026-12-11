@@ -15,7 +15,9 @@ import {
   createTransactionManager,
   type PublishEvents,
 } from './infrastructure/transactions/transaction-manager.js';
+{{~#if (hasAuditing zdl)}}
 import { currentActor } from './infrastructure/web/actor.js';
+{{~/if}}
 import { registerAssets } from './infrastructure/web/assets.js';
 import { registerBasicAuth } from './infrastructure/web/auth.js';
 import { registerCrossOriginProtection } from './infrastructure/web/csrf.js';

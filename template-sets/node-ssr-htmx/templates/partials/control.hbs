@@ -1,0 +1,1 @@
+{{#if (eq (controlKind field) "select")}}<SelectField{{else if (eq (controlKind field) "textarea")}}<TextAreaField{{else}}<TextField{{/if}} {...{{fields}}.{{field.name~}} } name="{{field.name}}" value={form.{{field.name~}} } errors={errors}{{#if disabled}} disabled={ {{{disabled}}} }{{/if}} />

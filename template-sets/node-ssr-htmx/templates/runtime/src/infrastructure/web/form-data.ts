@@ -55,3 +55,52 @@ function toArrays(node: FormValue): FormValue {
 function isUnsafeKey(segment: string): boolean {
   return segment === '__proto__' || segment === 'constructor' || segment === 'prototype';
 }
+
+type Issue = { path: string; message: string };
+
+/** Enum member of a posted name; `undefined` (and an issue if there is a value or it is required) when there is none. */
+export function parseEnum<T>(
+  issues: Issue[],
+  path: string,
+  value: string,
+  fromName: (name: string) => T | undefined,
+  names: string,
+  required: boolean,
+): T | undefined {
+  if (value === '') {
+    if (required) {
+      issues.push({ path, message: 'is required' });
+    }
+    return undefined;
+  }
+  const parsed = fromName(value);
+  if (parsed === undefined) {
+    issues.push({ path, message: `must be ${names}` });
+  }
+  return parsed;
+}
+
+/** `null` for a blank value; an issue for something that is not a number. */
+export function parseNumber(issues: Issue[], path: string, value: string): number | null {
+  if (value.trim() === '') {
+    return null;
+  }
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    issues.push({ path, message: 'must be a number' });
+    return null;
+  }
+  return number;
+}
+
+/** `yyyy-mm-dd` as posted by a date input; `null` for a blank value; an issue for another format. */
+export function parseDate(issues: Issue[], path: string, value: string): string | null {
+  if (value.trim() === '') {
+    return null;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+    issues.push({ path, message: 'must be a date (yyyy-mm-dd)' });
+    return null;
+  }
+  return value;
+}

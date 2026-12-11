@@ -22,7 +22,7 @@ jbang zw -p ZdlProjectPlugin \
   targetFolder=.
 ```
 
-Then copy your OpenAPI and AsyncAPI/Avro contracts into `specs/` (generate them with `ZDLToOpenAPIPlugin` and `ZDLToAsyncAPIPlugin`), and:
+Then copy your OpenAPI and AsyncAPI/Avro contracts into `specs/` (generate them with `ZDLToOpenAPIPlugin` and `ZDLToAsyncAPIPlugin`, `schemaFormat=avro`), and:
 
 ```bash
 npm install && npx prisma generate && npm run build && npm test

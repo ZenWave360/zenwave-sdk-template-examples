@@ -25,9 +25,9 @@ src/
   <aggregate>/
     domain/ application/ persistence/ adapters/messaging/   as in nodejs-rest-api
     adapters/web/
-      <a>-form.ts       form state (all strings), mapping to commands, field metadata from ZDL validations
+      <a>-form.ts       form state (all strings) of the aggregate and of every command input, mapping to commands, field metadata from ZDL validations, states of the actions
       <a>-routes.tsx    Fastify plugin: one per @ui service
-      views/<a>-list.tsx, views/<a>-form.tsx
+      views/<a>-list.tsx, views/<a>-form.tsx   (form.tsx also has one page per command input)
   infrastructure/web/   layout, fields, error page, auth, CSRF, security headers, assets, form-data parsing
   infrastructure/{database,messaging,transactions}/
   navigation.ts         one entry per @ui service, imported by the runtime layout
@@ -40,9 +40,22 @@ tests/unit, tests/integration, tests/e2e, tests/support
 ## How it works
 
 - **Backend.** Same as nodejs-rest-api: aggregate repository, optimistic locking (409), `AsyncLocalStorage` transactions, events published after commit with no outbox.
-- **Routes from the service.** Service methods map by shape: `@paginated` → list/search at the `@ui` path; aggregate parameter without id → create; with id → update; id only with a return → get (edit page); id only without a return → delete. Other methods get no route.
+- **Routes from the service.** `helpers/ui.js` (`uiModel`) classifies the methods with `methodRole` of nodejs-rest-api (`helpers/model.js`), the same function the backend uses. A method is a query (no input, a return, no `@transition`: GET) or a command (POST); `@get/@post/@put/@delete` override the verb and the path suffix of commands.
+
+  | Role | Shape | Route |
+  |---|---|---|
+  | list | `@paginated` | `GET <path>` (search form only if it has a criteria input) |
+  | get | id only, returns the aggregate, no `@transition` | `GET <path>/{id}`: the form, always |
+  | create | input, no id, returns the aggregate | `GET <path>/new`, `POST <path>` |
+  | update | id + the aggregate, or id + an input of a method named `update...` | `POST <path>/{id}` (+ `PUT` if annotated) |
+  | delete | id, no input, no return | `POST <path>/{id}/delete` (+ `DELETE <path>/{id}` if annotated) |
+  | action | any other method with an id | `POST <path>/{id}/<action>`; with an input also `GET` for its form page |
+
+  `<action>` = REST path suffix of the annotation, else the method name without the entity name, kebab-case. Methods without a route: queries that are not the get (a GET has no UI), methods without id that do not create, and a second list or get.
+- **The form page.** `GET <path>/{id}` renders the aggregate form. The `@lifecycle` field is a status badge, not a control. The action buttons come from `actionStates` in `<a>-form.ts` (the `@transition` `from`): no `from`, always shown; an action with an input is a link to its page, one without is a form with `hx-confirm`. Without an update method the form has no Save and its controls are `disabled`; with an update method that takes an input, only the fields of that input are enabled.
+- **Post/Redirect/Get and flash.** A command that returns the aggregate redirects to `GET <path>/{id}`, one that returns nothing to the list. Success and rejection messages are a one-shot `flash` cookie (`infrastructure/web/flash.ts`) that `sendHtml` hands to the layout through a Preact context; htmx fragment responses leave it for the next full page. A transition the state does not allow throws `InvalidTransitionError` in the service; the route redirects to the form page with an error message. Validation errors re-render the form with 422 and kept values; a version conflict answers 409 on forms and redirects with a message on actions.
 - **Full page or fragment.** A normal request gets the full page. Under htmx (`HX-Request` and not a history restore) it gets the fragment: results, form or collection fieldset. Success answers `HX-Redirect` under htmx and 303 otherwise. Validation errors re-render the form with 422 and kept values; a version conflict answers 409. Other errors under htmx show an error panel (`HX-Retarget: #main`).
-- **Forms.** Form state is all strings; `<a>-form.ts` reads dotted names (`addresses.0.city`), maps to the command and reports shape errors as `DomainError` issues before the domain checks. `@json` arrays and owned one-to-many become fieldsets with add/remove rows (htmx, no validation, no service call). HTML attributes (`required`, `maxlength`, `pattern`) come from the ZDL validations. The create form also works without JavaScript; edit needs htmx (PUT).
+- **Forms.** Form state is all strings; `<a>-form.ts` reads dotted names (`addresses.0.city`), maps to the command and reports shape errors as `DomainError` issues before the domain checks. Controls by type: enum select, `LocalDate` date input, `Integer`/`Long` number input, `@widget("textarea")` textarea, else text. `@json` arrays and owned one-to-many become fieldsets with add/remove rows (htmx, no validation, no service call). HTML attributes (`required`, `maxlength`, `pattern`) come from the ZDL validations. Every form and button works without JavaScript (forms post; htmx only swaps).
 - **Security.** Basic auth (the user is the audit actor), CSRF by `Sec-Fetch-Site`/`Origin`, CSP and security headers; htmx with `allowEval: false`.
 
 ## Generated, runtime, extension points
@@ -75,10 +88,11 @@ Section `backend-node-ssr-htmx` in `zenwave-templates.yml`, run by `ZdlProjectPl
 | `persistence/{repository,search}.ts` (shared) | entity (`@aggregate`) | `src/<a>/persistence/` (search is an extension) |
 | `adapters/publisher.ts` (shared) | entity (`@aggregate`) | `src/<a>/adapters/messaging/<a>-event-publisher.ts` |
 | `web/form.ts` | service (`@ui`) | `src/<a>/adapters/web/<a>-form.ts` |
+| `helpers/ui.js` | helper | `uiModel`, `formEnums`, `formParsers`, `formValueExpr`, `writeValueExpr`... (no output) |
 | `web/routes.tsx` | service (`@ui`) | `src/<a>/adapters/web/<a>-routes.tsx` (extension) |
 | `web/list.tsx`, `web/form-view.tsx` | service (`@ui`) | `src/<a>/adapters/web/views/<a>-{list,form}.tsx` (extension) |
 
-Partials: `field-meta`, `enum-names`, `fieldset`, `ts-type` (shared). Labels use the SDK `humanize` helper. Option: `packageName` (required: npm name and Kafka client id).
+Partials: `field-meta`, `control`, `enum-names`, `fieldset`, `ts-type` and `field-checks` (shared). Labels use the SDK `humanize` helper. Option: `packageName` (required: npm name and Kafka client id).
 
 ## Decisions
 
@@ -95,6 +109,6 @@ Partials: `field-meta`, `enum-names`, `fieldset`, `ts-type` (shared). Labels use
 
 ## Limits
 
-The templates cover what the reference shows: one `@aggregate` root per `@ui` service, CRUD plus one `@paginated` search, `String` fields as text inputs, enums of owned entities as selects, `@json` arrays and owned one-to-many as row fieldsets. Numeric, date and boolean form controls are not mapped (not in the reference). Single sort field. No PUT without JavaScript.
+The templates cover what the reference shows: one `@aggregate` root per `@ui` service, CRUD plus one `@paginated` search, `String` fields as text inputs, enums of owned entities as selects, `@json` arrays and owned one-to-many as row fieldsets. Boolean fields are not mapped. Date and number fields are supported on the aggregate and on command inputs, not on owned entities or `@json` rows. Single sort field. One list, one get, one create and one update per service.
 
 SDK gaps that affect this set (`zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`): no formatter for `.ts`/`.tsx` output (run `npm run format` after generating), `}}}` after a mustache in TSX needs `~` (15).

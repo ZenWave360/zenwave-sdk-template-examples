@@ -7,7 +7,7 @@ CREATE TABLE "{{entity.tableName}}" (
     "id" BIGSERIAL NOT NULL,
     "version" INTEGER NOT NULL DEFAULT 0,
 {{~#each entity.fields as |field|}}
-    "{{snakeCase field.name}}" {{#if field.options.json}}JSONB{{else if field.isEnum}}INTEGER{{else if (eq field.type "String")}}{{#if field.validations.maxlength}}VARCHAR({{field.validations.maxlength.value}}){{else}}TEXT{{/if}}{{else if (eq field.type "Integer")}}INTEGER{{else if (eq field.type "Long")}}BIGINT{{else if (eq field.type "Boolean")}}BOOLEAN{{/if}}{{#unless field.options.json}}{{#if field.validations.required}} NOT NULL{{/if}}{{/unless}},
+    "{{snakeCase field.name}}" {{#if field.options.json}}JSONB{{else if field.isEnum}}INTEGER{{else if (eq field.type "String")}}{{#if field.validations.maxlength}}VARCHAR({{field.validations.maxlength.value}}){{else}}TEXT{{/if}}{{else if (eq field.type "Integer")}}INTEGER{{else if (eq field.type "Long")}}BIGINT{{else if (eq field.type "Boolean")}}BOOLEAN{{else if (eq field.type "LocalDate")}}DATE{{/if}}{{#unless field.options.json}}{{#if field.validations.required}} NOT NULL{{/if}}{{/unless}},
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
     "{{snakeCase rel.fieldName}}_id" BIGINT NOT NULL,

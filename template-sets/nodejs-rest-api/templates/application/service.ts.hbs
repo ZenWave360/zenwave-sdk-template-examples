@@ -1,5 +1,8 @@
 {{~assign "aggregateName" service.aggregates.[0]}}
-{{~#each service.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{#if (and method.paramId method.parameter)}}{{assign "hasUpdate" true}}{{/if}}{{#if (and method.parameter (isFalsy method.paramId))}}{{#unless method.options.paginated}}{{assign "hasCreate" true}}{{/unless}}{{/if}}{{/each}}
+{{~#each service.methods as |method|}}{{assign "role" (methodRole method service)}}
+{{~#if (eq role "list")}}{{assign "paginated" true}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}
+{{~#if (and (eq role "update") (eq method.parameter aggregateName))}}{{assign "hasUpdate" true}}{{/if}}
+{{~#if (and (eq role "create") (eq method.parameter aggregateName))}}{{assign "hasCreate" true}}{{/if}}{{/each}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|~}}
 import {
 {{~#if hasUpdate}}
@@ -11,13 +14,22 @@ import {
 {{~#if paginated}}
   assertPageRequest,
 {{~/if}}
+{{~#if (hasTransitionGuard aggregate zdl)}}
+  assert{{aggregate.className}}Transition,
+{{~/if}}
+{{~#each (serviceInputs aggregate zdl) as |inputName|}}
+  assert{{inputName}},
+{{~/each}}
 {{~#if hasUpdate}}{{#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
   plan{{rel.otherEntityName}}Changes,
 {{~/if}}{{/each}}{{/if}}
   type {{aggregate.className}},
-{{~#if paginated}}
+{{~#if criteriaName}}
   type {{criteriaName}},
 {{~/if}}
+{{~#each (serviceInputs aggregate zdl) as |inputName|}}
+  type {{inputName}},
+{{~/each}}
 {{~#if (or hasCreate hasUpdate)}}
   type {{aggregate.className}}Write,
 {{~/if}}
@@ -26,6 +38,9 @@ import {
   type PageRequest,
 {{~/if}}
 } from '../domain/{{aggregate.kebabCase}}.js';
+{{~#if (usesLifecycleValue aggregate zdl)}}
+import { {{lifecycleType aggregate}} } from '../domain/{{kebabCase (lifecycleType aggregate)}}.js';
+{{~/if}}
 import { {{#each zdl.events as |event|}}{{#if (jsonPath service "$.methods.*[?(@.withEvents anyof ['" event.name "'])]")}}{{uncapFirst event.name}}, {{/if}}{{/each}}type IntegrationEvent } from '../domain/events.js';
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
 
@@ -50,17 +65,20 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 
   return {
 {{~#each service.methods as |method|}}
+{{~assign "role" (methodRole method service)}}
 {{~#unless @first}}
 {{/unless}}
-{{~#if method.options.paginated}}
+{{~#if (eq role "list")}}
     async {{method.name}}(
+{{~#if method.parameter}}
       criteria: {{method.parameter}},
+{{~/if}}
       page: PageRequest,
     ): Promise<Page<{{aggregate.className}}>> {
       assertPageRequest(page);
-      return deps.{{aggregate.instanceNamePlural}}.search(criteria, page);
+      return deps.{{aggregate.instanceNamePlural}}.search({{#if method.parameter}}criteria, {{/if}}page);
     },
-{{~else if (and method.paramId method.parameter)}}
+{{~else if (and (eq role "update") (eq method.parameter aggregate.name))}}
     async {{method.name}}(id: number, input: {{aggregate.className}}Write): Promise<{{aggregate.className}} | null> {
       const existing = await deps.{{aggregate.instanceNamePlural}}.findById(id);
       if (!existing) {
@@ -72,7 +90,7 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
         id,
         expectedVersion: existing.version,
 {{~#each aggregate.fields as |field|}}
-        {{field.name}}: input.{{field.name}},
+        {{field.name}}: {{#if (eq aggregate.lifecycle.field field.name)}}existing.{{field.name}}{{else}}input.{{field.name}}{{/if}},
 {{~/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
         {{rel.fieldName}}: plan{{rel.otherEntityName}}Changes(existing.{{rel.fieldName}}, input.{{rel.fieldName}}),
@@ -87,23 +105,23 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/each}}
       return saved;
     },
-{{~else if (and method.paramId (isFalsy method.returnType))}}
+{{~else if (eq role "delete")}}
     async {{method.name}}(id: number): Promise<void> {
       await deps.{{aggregate.instanceNamePlural}}.deleteById(id);
 {{~#each method.withEvents as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}({ id }));
 {{~/each}}
     },
-{{~else if method.paramId}}
+{{~else if (eq role "get")}}
     async {{method.name}}(id: number): Promise<{{aggregate.className}} | null> {
       return deps.{{aggregate.instanceNamePlural}}.findById(id);
     },
-{{~else if (eq method.parameter aggregate.name)}}
+{{~else if (and (eq role "create") (eq method.parameter aggregate.name))}}
     async {{method.name}}(input: {{aggregate.className}}Write): Promise<{{aggregate.className}}> {
       assert{{aggregate.className}}Write(input);
       const saved = await deps.{{aggregate.instanceNamePlural}}.insert({
 {{~#each aggregate.fields as |field|}}
-        {{field.name}}: input.{{field.name}},
+        {{field.name}}: {{#if (eq aggregate.lifecycle.field field.name)}}{{lifecycleType aggregate}}.{{aggregate.lifecycle.initial}}{{else}}input.{{field.name}}{{/if}},
 {{~/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
         {{rel.fieldName}}: input.{{rel.fieldName}}.map(({{owned.instanceName}}) => ({
@@ -121,6 +139,63 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
       deps.events.enqueue({{uncapFirst eventName}}(saved));
 {{~/each}}
       return saved;
+    },
+{{~else if (eq role "create")}}
+    /** Creates the {{lower (humanize aggregate.className)}} from the input; fields it does not have start empty. */
+    async {{method.name}}(input: {{method.parameter}}): Promise<{{aggregate.className}}> {
+      assert{{method.parameter}}(input);
+      const saved = await deps.{{aggregate.instanceNamePlural}}.insert({
+{{~#each aggregate.fields as |field|}}
+{{~assign "source" (fieldSource field method aggregate zdl)}}
+        {{field.name}}: {{#if (eq source "lifecycle")}}{{lifecycleType aggregate}}.{{lifecycleTarget method aggregate}}{{else if (eq source "input")}}input.{{field.name}}{{else}}{{{emptyValue field}}}{{/if}},
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+        {{rel.fieldName}}: [],
+{{~/if}}{{/each}}
+{{~#if aggregate.options.auditing}}
+        actor: actor(),
+        at: clock(),
+{{~/if}}
+      });
+{{~#each method.withEvents as |eventName|}}
+      deps.events.enqueue({{uncapFirst eventName}}(saved));
+{{~/each}}
+      return saved;
+    },
+{{~else if (or (eq role "action") (eq role "update"))}}
+    /** Command on an existing {{lower (humanize aggregate.className)}}{{#if method.transition}}; its @transition is checked against the current {{aggregate.lifecycle.field}}{{/if}}. */
+    async {{method.name}}(id: number{{#if method.parameter}}, input: {{method.parameter}}{{/if}}): Promise<{{#if method.returnType}}{{aggregate.className}} | null{{else}}void{{/if}}> {
+      const existing = await deps.{{aggregate.instanceNamePlural}}.findById(id);
+      if (!existing) {
+        return{{#if method.returnType}} null{{/if}};
+      }
+{{~#if (transitionFrom method)}}
+      assert{{aggregate.className}}Transition(existing, [{{#each (transitionFrom method) as |from|}}{{lifecycleType aggregate}}.{{from}}{{#unless @last}}, {{/unless}}{{/each}}], '{{method.name}}');
+{{~/if}}
+{{~#if method.parameter}}
+      assert{{method.parameter}}(input);
+{{~/if}}
+      const saved = await deps.{{aggregate.instanceNamePlural}}.update({
+        id,
+        expectedVersion: existing.version,
+{{~#each aggregate.fields as |field|}}
+{{~assign "source" (fieldSource field method aggregate zdl)}}
+        {{field.name}}: {{#if (and (eq source "lifecycle") method.transition.to)}}{{lifecycleType aggregate}}.{{method.transition.to}}{{else if (eq source "input")}}input.{{field.name}}{{else}}existing.{{field.name}}{{/if}},
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+        {{rel.fieldName}}: [],
+{{~/if}}{{/each}}
+{{~#if aggregate.options.auditing}}
+        actor: actor(),
+        at: clock(),
+{{~/if}}
+      });
+{{~#each method.withEvents as |eventName|}}
+      deps.events.enqueue({{uncapFirst eventName}}(saved));
+{{~/each}}
+{{~#if method.returnType}}
+      return saved;
+{{~/if}}
     },
 {{~else}}
     async {{method.name}}(): Promise<never> {

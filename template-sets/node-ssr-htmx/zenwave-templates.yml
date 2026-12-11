@@ -6,6 +6,10 @@ include:
   - ../nodejs-rest-api   # shared domain, application, persistence, messaging and project templates
 requires:
   zenwave-sdk: '>=2.11'
+helpers:
+  - zdl
+  - helpers/model.js   # from nodejs-rest-api: methodRole, lifecycle and input queries
+  - helpers/ui.js      # routes, forms and actions of a @ui service
 generators:
   backend-node-ssr-htmx:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -26,6 +30,7 @@ generators:
       - { slot: single, template: templates/runtime/src/infrastructure/web/csrf.ts, target: src/infrastructure/web/csrf.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/error-page.tsx, target: src/infrastructure/web/error-page.tsx, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/fields.tsx, target: src/infrastructure/web/fields.tsx, raw: true }
+      - { slot: single, template: templates/runtime/src/infrastructure/web/flash.ts, target: src/infrastructure/web/flash.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/form-data.ts, target: src/infrastructure/web/form-data.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/html.ts, target: src/infrastructure/web/html.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/layout.tsx, target: src/infrastructure/web/layout.tsx, raw: true }
@@ -93,7 +98,7 @@ generators:
       - slot: entity
         template: templates/adapters/publisher.ts.hbs
         target: 'src/{{entity.kebabCase}}/adapters/messaging/{{entity.kebabCase}}-event-publisher.ts'
-        when: '{{entity.options.aggregate}}'
+        when: '{{#if (hasEvents zdl)}}{{entity.options.aggregate}}{{/if}}'
 
       # --- per enum: ZDL values (stored as integers)
       - slot: enum

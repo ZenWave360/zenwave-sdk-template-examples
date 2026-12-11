@@ -7,7 +7,9 @@ import { register{{aggregate.className}}Routes } from './{{aggregate.kebabCase}}
 import type { IntegrationEvent } from './{{aggregate.kebabCase}}/domain/events.js';
 import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
 {{~/with}}{{/each}}
+{{~#if (hasAuditing zdl)}}
 import { currentActor } from './infrastructure/http/actor.js';
+{{~/if}}
 import {
   createTransactionManager,
   type PublishEvents,

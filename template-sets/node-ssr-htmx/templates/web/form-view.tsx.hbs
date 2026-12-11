@@ -1,15 +1,32 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
-{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
+{{~#with (uiModel service) as |m|}}{{#with (jsonPath zdl "$.entities." m.aggregate) as |aggregate|}}{{assign "lastCollection" ""}}
+{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assign "lastCollection" field.name}}{{/if}}{{/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assign "lastCollection" rel.fieldName}}{{/if}}{{/each}}
 {{~assign "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+{{~#if lastCollection}}
 import type { ComponentChildren } from 'preact';
+{{~/if}}
 import { Layout } from '../../../../infrastructure/web/layout.js';
 import {
   ErrorSummary,
-  SelectField,
-  TextField,
+{{~#each (formComponents m) as |component|}}
+  {{component}},
+{{~/each}}
+{{~#if m.lifecycle}}
+  StatusBadge,
+{{~/if}}
   type FieldErrors,
 } from '../../../../infrastructure/web/fields.js';
-import { {{aggregate.instanceName}}Fields, type {{aggregate.className}}Form as {{aggregate.className}}FormState } from '../{{aggregate.kebabCase}}-form.js';
+import {
+{{~#if m.flags.actions}}
+  isActionAvailable,
+{{~/if}}
+  {{aggregate.instanceName}}Fields,
+{{~#each m.inputs as |inputName|}}
+  {{uncapFirst inputName}}Fields,
+  type {{inputName}}Form as {{inputName}}FormState,
+{{~/each}}
+  type {{aggregate.className}}Form as {{aggregate.className}}FormState,
+} from '../{{aggregate.kebabCase}}-form.js';
 
 export type {{aggregate.className}}FormProps = {
   /** Absent when creating. */
@@ -20,23 +37,66 @@ export type {{aggregate.className}}FormProps = {
   message?: string;
 };
 
+/**
+ * The form of the {{entityLabel}}: new, or the page of an existing one with its state and the actions
+ * its state allows.{{#unless m.update}} Without an update method the fields are disabled.{{/unless}}
+ */
 export function {{aggregate.className}}FormPage(props: {{aggregate.className}}FormProps) {
-  const title = props.id == null ? 'New {{entityLabel}}' : 'Edit {{entityLabel}}';
+  const title = props.id == null ? 'New {{entityLabel}}' : {{#if m.update}}'Edit {{entityLabel}}'{{else}}`{{humanize aggregate.className}} #${props.id}`{{/if}};
   return (
     <Layout title={title}>
       <div class="mb-4 flex items-center justify-between">
         <h1 class="text-2xl font-bold">{title}</h1>
-        {props.id != null && (
-          <button
-            type="button"
-            class="btn btn-error btn-outline"
-            hx-delete={`{{service.options.ui}}/${props.id}`}
-            hx-confirm="Delete this {{entityLabel}}?"
-          >
-            Delete
-          </button>
-        )}
+        <div class="flex items-center gap-2">
+{{~#if m.lifecycle}}
+          {props.id != null && <StatusBadge state={props.form.{{m.lifecycle.field}} } />}
+{{~/if}}
+{{~#if m.delete}}
+          {props.id != null && (
+            <form
+              method="post"
+              action={`{{m.ui}}/${props.id}/delete`}
+              hx-post={`{{m.ui}}/${props.id}/delete`}
+              hx-confirm="Delete this {{entityLabel}}?"
+            >
+              <button type="submit" class="btn btn-error btn-outline" data-testid="{{aggregate.kebabCase}}.delete">
+                Delete
+              </button>
+            </form>
+          )}
+{{~/if}}
+        </div>
       </div>
+{{~#if m.actions}}
+      {props.id != null && (
+        <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Actions">
+{{~#each m.actions as |action|}}
+          {isActionAvailable('{{action.action}}', {{#if m.lifecycle}}props.form.{{m.lifecycle.field}}{{else}}''{{/if}}) && (
+{{~#if action.input}}
+            <a
+              class="btn btn-outline"
+              href={`{{m.ui}}/${props.id}/{{action.action}}`}
+              data-testid="{{aggregate.kebabCase}}.transition.{{kebabCase action.method}}"
+            >
+              {{action.label}}
+            </a>
+{{~else}}
+            <form
+              method="post"
+              action={`{{m.ui}}/${props.id}/{{action.action}}`}
+              hx-post={`{{m.ui}}/${props.id}/{{action.action}}`}
+              hx-confirm="{{action.title}}?"
+            >
+              <button type="submit" class="btn btn-outline" data-testid="{{aggregate.kebabCase}}.transition.{{kebabCase action.method}}">
+                {{action.label}}
+              </button>
+            </form>
+{{~/if}}
+          )}
+{{~/each}}
+        </div>
+      )}
+{{~/if}}
       <{{aggregate.className}}Form {...props} />
     </Layout>
   );
@@ -45,42 +105,117 @@ export function {{aggregate.className}}FormPage(props: {{aggregate.className}}Fo
 /** The `#{{aggregate.kebabCase}}-form` fragment: re-rendered with errors on 422 and 409. */
 export function {{aggregate.className}}Form(props: {{aggregate.className}}FormProps) {
   const { form, errors } = props;
-  const action = props.id == null ? '{{service.options.ui}}' : `{{service.options.ui}}/${props.id}`;
-  const verb =
-    props.id == null ? { method: 'post', action, 'hx-post': action } : { 'hx-put': action };
+{{~#if (or m.update m.create.onAggregate)}}
+  const action = props.id == null ? '{{m.ui}}' : `{{m.ui}}/${props.id}`;
+  const verb = props.id == null ? { 'hx-post': action } : { '{{#if (eq m.update.verb "put")}}hx-put{{else}}hx-post{{/if}}': action };
+{{~/if}}
   return (
     <form
       id="{{aggregate.kebabCase}}-form"
+{{~#if (or m.update m.create.onAggregate)}}
+      method="post"
+      action={action}
       {...verb}
+      hx-target="this"
+      hx-swap="outerHTML"
+{{~/if}}
+      class="card bg-base-100 p-6 shadow-sm"
+    >
+      <ErrorSummary errors={errors} message={props.message} />
+{{~#if (or m.update m.create.onAggregate)}}
+      <input type="hidden" name="version" value={form.version} />
+{{~/if}}
+{{~#each aggregate.fields as |field|}}
+{{~#if field.options.json}}
+      <{{capitalize field.name}}Fieldset form={form} errors={errors}{{#unless m.update.onAggregate}} readOnly={props.id != null}{{/unless}} />
+{{~else if (eq aggregate.lifecycle.field field.name)}}
+{{~else}}
+      {{> templates/partials/control field=field fields=(concat aggregate.instanceName "Fields") disabled=(disabledExpr field m)}}
+{{~/if}}
+{{~/each}}
+{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
+      <{{capitalize rel.fieldName}}Fieldset form={form} errors={errors}{{#unless m.update.onAggregate}} readOnly={props.id != null}{{/unless}} />
+{{~/if}}{{/each}}
+      <div class="mt-4 flex gap-2">
+{{~#if m.update}}
+        <button type="submit" class="btn btn-primary">
+          Save
+        </button>
+{{~else if m.create.onAggregate}}
+        {props.id == null && (
+          <button type="submit" class="btn btn-primary">
+            Save
+          </button>
+        )}
+{{~/if}}
+        <a class="btn btn-ghost" href="{{#if m.list}}{{m.ui}}{{else}}/{{/if}}">
+          {{#if (or m.update m.create.onAggregate)}}Cancel{{else}}Back{{/if}}
+        </a>
+      </div>
+    </form>
+  );
+}
+{{~#each m.forms as |form|}}{{#with (jsonPath zdl "$.inputs." form.input) as |input|}}
+
+export type {{form.className}}FormProps = {
+{{~#if (eq form.kind "action")}}
+  /** The {{entityLabel}} the action runs on. */
+  id: number;
+{{~else}}
+  id?: number;
+{{~/if}}
+  form: {{input.className}}FormState;
+  errors: FieldErrors;
+  message?: string;
+};
+
+/** {{form.label}}: its own page. */
+export function {{form.className}}FormPage(props: {{form.className}}FormProps) {
+  return (
+    <Layout title="{{form.label}}">
+      <h1 class="mb-4 text-2xl font-bold">{{form.label}}</h1>
+      <{{form.className}}Form {...props} />
+    </Layout>
+  );
+}
+
+/** The `#{{kebabCase form.method}}-form` fragment: re-rendered with errors on 422. */
+export function {{form.className}}Form(props: {{form.className}}FormProps) {
+  const { form, errors } = props;
+{{~#if (eq form.kind "action")}}
+  const action = `{{m.ui}}/${props.id}/{{form.action}}`;
+{{~else}}
+  const action = '{{m.ui}}';
+{{~/if}}
+  return (
+    <form
+      id="{{kebabCase form.method}}-form"
+      method="post"
+      action={action}
+      hx-post={action}
       hx-target="this"
       hx-swap="outerHTML"
       class="card bg-base-100 p-6 shadow-sm"
     >
       <ErrorSummary errors={errors} message={props.message} />
-      <input type="hidden" name="version" value={form.version} />
-{{~#each aggregate.fields as |field|}}
-{{~#if field.options.json}}
-      <{{capitalize field.name}}Fieldset form={form} errors={errors} />
-{{~else}}
-      <TextField {...{{aggregate.instanceName}}Fields.{{field.name~}} } name="{{field.name}}" value={form.{{field.name~}} } errors={errors} />
-{{~/if}}
+{{~#each input.fields as |field|}}
+      {{> templates/partials/control field=field fields=(concat input.instanceName "Fields") disabled=""}}
 {{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-      <{{capitalize rel.fieldName}}Fieldset form={form} errors={errors} />
-{{~/if}}{{/each}}
       <div class="mt-4 flex gap-2">
         <button type="submit" class="btn btn-primary">
-          Save
+          {{form.label}}
         </button>
-        <a class="btn btn-ghost" href="{{service.options.ui}}">
+        <a class="btn btn-ghost" href={ {{~#if (eq form.kind "action")}}`{{m.ui}}/${props.id}`{{else}}'{{m.ui}}'{{/if}} }>
           Cancel
         </a>
       </div>
     </form>
   );
 }
+{{~/with}}{{/each}}
+{{~#if lastCollection}}
 
-type FieldsetProps = { form: {{aggregate.className}}FormState; errors: FieldErrors };
+type FieldsetProps = { form: {{aggregate.className}}FormState; errors: FieldErrors; readOnly?: boolean };
 {{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
 {{~> templates/partials/fieldset collection=field.name row=(uncapFirst field.type) rowType=field.type owned=false fields=embedded.fields aggregate=aggregate}}
 {{~/with}}{{/if}}{{/each}}
@@ -105,7 +240,7 @@ function RowButton(props: {
     <button
       type="button"
       class={props.op === 'add' ? 'btn btn-sm btn-outline' : 'btn btn-sm btn-ghost'}
-      hx-post={`{{service.options.ui}}/form/${props.collection}`}
+      hx-post={`{{m.ui}}/form/${props.collection}`}
       hx-include="closest form"
       hx-vals={JSON.stringify({ op: props.op, index: props.index ?? -1 })}
       hx-target={props.target}
@@ -115,5 +250,6 @@ function RowButton(props: {
     </button>
   );
 }
-{{~/with}}
-{{!-- Create/edit page and form fragment of a @ui service, one fieldset per collection. Slot: service. Written once. --}}
+{{~/if}}
+{{~/with}}{{/with}}
+{{!-- Form page and fragment of a @ui service (new, or the page of an existing one with its state and actions), and one page per command input. Slot: service. Written once. --}}

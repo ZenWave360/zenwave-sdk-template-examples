@@ -1,9 +1,9 @@
 
 
-export function {{capitalize collection}}Fieldset({ form, errors }: FieldsetProps) {
+export function {{capitalize collection}}Fieldset({ form, errors, readOnly }: FieldsetProps) {
   const fields = {{aggregate.instanceName}}Fields.{{collection}};
   return (
-    <fieldset id="{{collection}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+    <fieldset id="{{collection}}" disabled={readOnly} class="fieldset mb-4 rounded-box border border-base-300 p-4">
       <legend class="fieldset-legend">{fields.label}</legend>
       <CollectionError name="{{collection}}" errors={errors} />
       {form.{{collection}}.map(({{row}}, index) => (

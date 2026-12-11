@@ -1,4 +1,6 @@
+{{~#if (hasCopyEvents zdl)}}
 import type { {{entity.className}} } from './{{entity.kebabCase}}.js';
+{{~/if}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
 import { {{uncapFirst field.type}}Name, type {{field.type}}Name } from './{{kebabCase field.type}}.js';
 {{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
@@ -19,7 +21,7 @@ export type {{event.className}}Payload = {
 {{~/each}}
 
 export type IntegrationEvent =
-{{~#each zdl.events as |event|}}
+{{~#unless (hasEvents zdl)}} never{{/unless}}{{~#each zdl.events as |event|}}
   | { kind: '{{event.name}}'; key: number; payload: {{event.className}}Payload }
 {{~/each}};
 {{~#each zdl.events as |event|}}

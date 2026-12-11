@@ -9,7 +9,7 @@ import { create{{aggregate.className}}Operations, type {{aggregate.className}}Op
 /** Operations that run in one transaction. Single-query reads are left out. */
 const transactional = [
 {{~#each service.methods as |method|}}
-{{~#unless (and method.paramId (isFalsy method.parameter) method.returnType)}}
+{{~#unless (eq (methodRole method service) "get")}}
   '{{method.name}}',
 {{~/unless}}
 {{~/each}}

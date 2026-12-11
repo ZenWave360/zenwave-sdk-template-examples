@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import avro from 'avsc';
 
@@ -11,7 +11,7 @@ export type NamedAvroSchema = {
 };
 
 /**
- * Read every `.avsc` file in `dir`, keyed by record name.
+ * Read every `.avsc` file in `dir` (none if the folder is missing), keyed by record name.
  * References to other named types are inlined, so each schema parses on its own
  * and can be registered in the schema registry without references.
  */
@@ -19,6 +19,9 @@ export function loadAvroSchemas(
   dir = resolve('specs/asyncapi/avro'),
 ): Map<string, NamedAvroSchema> {
   const named = new Map<string, NamedAvroSchema>();
+  if (!existsSync(dir)) {
+    return named; // a model without events has no schemas
+  }
   for (const fileName of readdirSync(dir)
     .filter((name) => name.endsWith('.avsc'))
     .sort()) {

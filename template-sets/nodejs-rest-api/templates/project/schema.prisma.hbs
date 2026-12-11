@@ -19,13 +19,14 @@ model {{entity.className}} {
 {{~#if field.options.json}}
   {{field.name}} Json?
 {{~else if field.isEnum}}{{#with (jsonPath zdl "$.enums." field.type) as |enumType|}}
-  /// {{#each enumType.values as |member|}}{{#unless @first}}, {{/unless}}{{member.name}} = {{member.value}}{{/each}}. The ZDL enum values.
-  {{field.name}} Int{{#unless field.validations.required}}?{{/unless}}
+  /// {{#each enumType.values as |member|}}{{#unless @first}}, {{/unless}}{{member.name}} = {{#if member.value}}{{member.value}}{{else}}{{@index}}{{/if}}{{/each}}. The ZDL enum values.
+  {{field.name}} Int{{#unless field.validations.required}}?{{/unless}}{{#unless (eq (snakeCase field.name) field.name)}} @map("{{snakeCase field.name}}"){{/unless}}
 {{~/with}}
 {{~else}}
-  {{field.name}} {{#if (eq field.type "String")}}String{{else if (eq field.type "Integer")}}Int{{else if (eq field.type "Long")}}BigInt{{else if (eq field.type "Boolean")}}Boolean{{else}}Unsupported("{{field.type}}"){{/if}}{{#unless field.validations.required}}?{{/unless}}
+  {{field.name}} {{#if (eq field.type "String")}}String{{else if (eq field.type "Integer")}}Int{{else if (eq field.type "Long")}}BigInt{{else if (eq field.type "Boolean")}}Boolean{{else if (eq field.type "LocalDate")}}DateTime{{else}}Unsupported("{{field.type}}"){{/if}}{{#unless field.validations.required}}?{{/unless}}
 {{~#unless (eq (snakeCase field.name) field.name)}} @map("{{snakeCase field.name}}"){{/unless}}
 {{~#if field.validations.maxlength}} @db.VarChar({{field.validations.maxlength.value}}){{/if}}
+{{~#if (eq field.type "LocalDate")}} @db.Date{{/if}}
 {{~/if}}
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}

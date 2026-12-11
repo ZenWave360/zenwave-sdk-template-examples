@@ -1,11 +1,13 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}{{/if}}{{/each~}}
+{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}{{/each}}{{/if}}{{/each~}}
 import type {
 {{~#each entity.fields as |field|}}{{#if field.options.json}}
   {{field.type}},
 {{~/if}}{{/each}}
   {{entity.className}},
-{{~#if paginated}}
+{{~#if criteriaName}}
   {{criteriaName}},
+{{~/if}}
+{{~#if paginated}}
   Page,
   PageRequest,
 {{~/if}}
@@ -13,9 +15,9 @@ import type {
   {{rel.otherEntityName}}Change,
 {{~/if}}{{/each}}
 } from '../domain/{{entity.kebabCase}}.js';
-{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
-import type { {{field.type}} } from '../domain/{{kebabCase field.type}}.js';
-{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
+{{~#each (fieldEnums entity zdl) as |enumName|}}
+import type { {{enumName}} } from '../domain/{{kebabCase enumName}}.js';
+{{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 
 export type New{{owned.className}} = {
@@ -27,7 +29,7 @@ export type New{{owned.className}} = {
 
 export type New{{entity.className}} = {
 {{~#each entity.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}};
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}}{{nullable field}};
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: New{{rel.otherEntityName}}[];
@@ -42,7 +44,7 @@ export type {{entity.className}}Update = {
   id: number;
   expectedVersion: number;
 {{~#each entity.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}};
+  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}}{{nullable field}};
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: {{rel.otherEntityName}}Change[];
@@ -59,7 +61,7 @@ export interface {{entity.className}}Repository {
   update(input: {{entity.className}}Update): Promise<{{entity.className}}>;
   deleteById(id: number): Promise<void>;
 {{~#if paginated}}
-  search(criteria: {{criteriaName}}, page: PageRequest): Promise<Page<{{entity.className}}>>;
+  search({{#if criteriaName}}criteria: {{criteriaName}}, {{/if}}page: PageRequest): Promise<Page<{{entity.className}}>>;
 {{~/if}}
 }
 {{!-- Aggregate repository port. Slot: entity (aggregate roots). --}}

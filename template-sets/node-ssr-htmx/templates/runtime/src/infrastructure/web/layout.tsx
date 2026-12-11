@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
+import { useContext } from 'preact/hooks';
 import { navigation } from '../../navigation.js';
 import { assetVersion } from './assets.js';
+import { FlashContext } from './html.js';
 
 /**
  * htmx swaps 2xx only by default. Validation (422) and version conflict (409) responses
@@ -22,6 +24,7 @@ const htmxConfig = JSON.stringify({
 });
 
 export function Layout(props: { title: string; children: ComponentChildren }) {
+  const flash = useContext(FlashContext);
   return (
     <html lang="en" data-theme="corporate">
       <head>
@@ -45,6 +48,14 @@ export function Layout(props: { title: string; children: ComponentChildren }) {
           </nav>
         </header>
         <main id="main" class="mx-auto max-w-5xl p-6">
+          {flash && (
+            <div
+              role={flash.kind === 'error' ? 'alert' : 'status'}
+              class={flash.kind === 'error' ? 'alert alert-error mb-4' : 'alert alert-success mb-4'}
+            >
+              {flash.message}
+            </div>
+          )}
           {props.children}
         </main>
       </body>

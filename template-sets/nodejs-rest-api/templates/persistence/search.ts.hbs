@@ -1,6 +1,6 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}{{/if}}{{/each~}}
+{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}{{/each}}{{/if}}{{/each~}}
 import { Prisma } from '@prisma/client';
-import type { {{criteriaName}}, PageRequest, Sort, SortField } from '../domain/{{entity.kebabCase}}.js';
+import type { {{#if criteriaName}}{{criteriaName}}, {{/if}}PageRequest, Sort, SortField } from '../domain/{{entity.kebabCase}}.js';
 import type { DbClient } from '../../infrastructure/transactions/transaction-manager.js';
 
 const sortColumns: Record<SortField, string> = {
@@ -20,11 +20,13 @@ const sortColumns: Record<SortField, string> = {
  */
 export async function search{{entity.classNamePlural}}(
   db: DbClient,
+{{~#if criteriaName}}
   criteria: {{criteriaName}},
+{{~/if}}
   page: PageRequest,
 ): Promise<{ ids: bigint[]; total: number }> {
   const conditions: Prisma.Sql[] = [];
-{{~#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if criteriaName}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
 {{~#each criteria.fields as |criterion|}}
 {{~#with (jsonPath entity "$.fields." criterion.name) as |column|}}
   const {{criterion.name}} = likePattern(criteria.{{criterion.name}});
@@ -44,7 +46,7 @@ export async function search{{entity.classNamePlural}}(
 {{~/with}}{{/if}}{{/each}}
 {{~/with}}
 {{~/each}}
-{{~/with}}
+{{~/with}}{{/if}}
   const where = conditions.length > 0 ? Prisma.join(conditions, ' AND ') : Prisma.sql`TRUE`;
   const order = orderBy(page.sort);
   const offset = page.page * page.limit;
@@ -78,6 +80,7 @@ function orderBy(sorts: readonly Sort[]): Prisma.Sql {
     ', ',
   );
 }
+{{~#if criteriaName}}
 
 function likePattern(value: string | null | undefined): string | null {
   if (value == null) return null;
@@ -85,4 +88,5 @@ function likePattern(value: string | null | undefined): string | null {
   if (trimmed.length === 0) return null;
   return `%${trimmed.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
+{{~/if}}
 {{!-- Search query used by the repository. Slot: entity (aggregate roots with a @paginated service method). Extension point (overwrite: false). --}}
