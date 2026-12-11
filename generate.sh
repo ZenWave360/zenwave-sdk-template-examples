@@ -34,7 +34,7 @@ build() { # $1 archetype, in the project folder
 zw() { # run the CLI in a folder; fail on generation errors, show warnings other than skipped files
   local dir="$1"; shift
   (cd "$dir" && jbang zw "$@" 2>&1) > "$dir/.generate.log" || { cat "$dir/.generate.log" >&2; return 1; }
-  if grep -qE "ERROR|Exception" "$dir/.generate.log"; then cat "$dir/.generate.log" >&2; return 1; fi
+  if grep -qE "^ERROR|^[[:alnum:]_.\$]+(Exception|Error)(:|$)" "$dir/.generate.log"; then cat "$dir/.generate.log" >&2; return 1; fi
   grep "WARN" "$dir/.generate.log" | grep -v "Skipping overwriting file" | sort -u | sed 's/^/  /' || true
   rm -f "$dir/.generate.log"
 }
