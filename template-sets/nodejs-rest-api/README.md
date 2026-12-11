@@ -34,5 +34,5 @@ From the repo root:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/nodejs-rest-api#backend-typescript' packageName=x   # static check
-scripts/test.sh nodejs-rest-api [model]                                  # generate on the archetype and compile
+./generate.sh target nodejs-rest-api [model]                                  # generate on the archetype and compile
 ```

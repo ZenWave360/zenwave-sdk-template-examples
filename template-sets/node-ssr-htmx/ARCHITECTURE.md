@@ -91,7 +91,7 @@ Partials: `field-meta`, `enum-names`, `fieldset`, `ts-type` (shared). Labels use
 
 ## Verification
 
-`scripts/test.sh node-ssr-htmx [model]` (repo root) copies `archetypes/node`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: build and lint green, Vitest 58/58, E2E 4/4.
+`./generate.sh target node-ssr-htmx [model]` (repo root) copies `archetypes/node`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: build and lint green, Vitest 58/58, E2E 4/4.
 
 ## Limits
 

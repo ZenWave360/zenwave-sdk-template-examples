@@ -6,7 +6,7 @@ Give this file to a coding agent together with three inputs:
 - **Target stack**: language, frameworks, persistence, messaging, UI.
 - **Source model**: a ZDL (and the OpenAPI/AsyncAPI contracts it produces), usually from an existing ZenWave example such as `zenwave-playground/examples/<name>`.
 
-Run `scripts/new-example.sh <name>` first. It creates `template-sets/<name>/`. Build the reference app in a working folder outside this repo (for example `../<name>-reference/`): it is scaffolding for the extraction and is not committed here.
+Run `./new-example.sh <name>` first. It creates `template-sets/<name>/`. Build the reference app in a working folder outside this repo (for example `../<name>-reference/`): it is scaffolding for the extraction and is not committed here.
 
 ---
 
@@ -54,8 +54,8 @@ Extract templates that regenerate the reference app from the ZDL.
 ## Phase C: generator verification
 
 - Pick or add an archetype in `archetypes/` (node, quarkus, spring-boot): only the build files and configuration the generated code needs to compile and run, no domain code.
-- Add a recipe for the set to `scripts/test.sh`: archetype, default model, generation steps, build command.
-- `scripts/test.sh <name> [model]` copies the archetype into `target/<name>-<model>/`, adds the model, generates and compiles it (main and test sources). Only generated code is checked.
+- Write `template-sets/<name>/_generate.config`: archetype, models, `prepare` and `generate` (see the other sets). Add the build of a new archetype to `generate.sh`.
+- `./generate.sh target <name> [model]` copies the archetype into `target/<name>-<model>/`, adds the model, generates and compiles it (main and test sources). Only generated code is checked.
 - Never hand-edit generated output: fix the template or the input.
 
 ## Finish

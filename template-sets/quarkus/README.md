@@ -20,7 +20,7 @@ jbang zw -p AsyncAPIGeneratorPlugin 'templates=<path-to>/template-sets/quarkus#a
   producerApiPackage=com.example.app.events consumerApiPackage=com.example.app.commands targetFolder=.
 ```
 
-Generate the specs first with `ZDLToOpenAPIPlugin` and `ZDLToAsyncAPIPlugin`, and point the ZDL at the OpenAPI file (`apis { openapi(provider) RestApi { uri "src/main/resources/public/apis/openapi.yml" } }`). The OpenAPI DTOs come from `openapi-generator-maven-plugin` at build time (see `archetypes/quarkus/pom.xml`). `scripts/test.sh quarkus` runs all of this.
+Generate the specs first with `ZDLToOpenAPIPlugin` and `ZDLToAsyncAPIPlugin`, and point the ZDL at the OpenAPI file (`apis { openapi(provider) RestApi { uri "src/main/resources/public/apis/openapi.yml" } }`). The OpenAPI DTOs come from `openapi-generator-maven-plugin` at build time (see `archetypes/quarkus/pom.xml`). `./generate.sh quarkus` runs all of this.
 
 ## Runtime semantics
 
@@ -49,5 +49,5 @@ From the repo root:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/quarkus#backend-quarkus'
-scripts/test.sh quarkus [order-fulfillment|customer-address-relational|payments-processing|orders-cross-module-listeners]
+./generate.sh target quarkus [order-fulfillment|customer-address-relational|payments-processing|orders-cross-module-listeners]
 ```

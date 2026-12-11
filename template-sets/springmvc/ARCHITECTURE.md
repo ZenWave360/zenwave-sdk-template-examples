@@ -94,7 +94,7 @@ Control by field type (`partials/control-kind.hbs`): `@widget` wins; enum → se
 
 ## Verification
 
-`scripts/test.sh springmvc [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) (playground `transactional-outbox-modulith-jpa` at `d8c21a3` plus `@ui`) on 2026-12-10: repeatable, regeneration kept the controller, `mvn verify` green.
+`./generate.sh target springmvc [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) (playground `transactional-outbox-modulith-jpa` at `d8c21a3` plus `@ui`) on 2026-12-10: repeatable, regeneration kept the controller, `mvn verify` green.
 
 ## Limits
 

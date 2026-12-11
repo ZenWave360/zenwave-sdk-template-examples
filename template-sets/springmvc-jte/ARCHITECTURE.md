@@ -77,7 +77,7 @@ Partials: from springmvc `java-*`, `enum-scan`, `collection-*`, `control-kind` (
 
 ## Verification
 
-`scripts/test.sh springmvc-jte [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: same steps as springmvc, `mvn verify` green, generated UI layer equal to the reference byte for byte.
+`./generate.sh target springmvc-jte [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: same steps as springmvc, `mvn verify` green, generated UI layer equal to the reference byte for byte.
 
 ## Feedback loop: Thymeleaf vs jte
 

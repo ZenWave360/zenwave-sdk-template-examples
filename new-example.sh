@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Create the skeleton of a new template example. Usage: scripts/new-example.sh <name> [section]
+# Create the skeleton of a new template example. Usage: ./new-example.sh <name> [section]
 #   template-sets/<name>/   manifest, templates, README.md, ARCHITECTURE.md
 #   (the reference app the templates are extracted from lives outside this repo: see NEW-EXAMPLE.md)
-# Add a recipe for <name> to scripts/test.sh (archetype, generation, build) once the set generates something.
+# Write template-sets/<name>/_generate.config (archetype, models, prepare, generate) once the set generates something.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 
-name="${1:?usage: scripts/new-example.sh <name> [section]}"
+name="${1:?usage: ./new-example.sh <name> [section]}"
 section="${2:-backend-$name}"
 [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "name must be kebab-case: $name" >&2; exit 1; }
 set_dir="template-sets/$name"
@@ -33,7 +33,7 @@ ZenWave SDK template set that generates TODO from a ZDL model. Architecture: [AR
 
 \`\`\`bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/$name#$section'   # static check
-scripts/test.sh $name <model>                                           # generate on an archetype, build, test
+./generate.sh target $name <model>                                       # generate on an archetype and compile
 \`\`\`
 MD
 

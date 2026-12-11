@@ -10,37 +10,50 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | spring-boot | customer, ui-controls |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
 
-Parked: [springmvc-compose](springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
+Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
 
 ## Layout
 
 ```
-template-sets/<set>/   zenwave-templates.yml, templates/, helpers/ (JS), README.md, ARCHITECTURE.md
+template-sets/<set>/   zenwave-templates.yml, templates/, helpers/ (JS), _generate.config, README.md, ARCHITECTURE.md
 archetypes/<stack>/    build files and configuration a generated project needs (node, quarkus, spring-boot)
 models/<model>/        zenwave-model.zdl and the contracts a stack reads (OpenAPI, AsyncAPI, Avro)
-scripts/test.sh        archetype + model + set -> target/<set>-<model>/, generate, compile
+showcase/<set>-<model>/  generated projects kept in git (see below)
 target/                generated projects (gitignored)
+generate.sh, clean.sh  archetype + model + set -> <target>/<set>-<model>/, generate, compile; remove
 ```
 
 A **template set** is a folder with a `zenwave-templates.yml` manifest, Handlebars templates and JS helpers, run by `ZdlProjectPlugin` (or another plugin) without compiling Java (`templates=<folder>#<section>`). See the SDK references `zenwave-sdk-cli/ZDL-PROJECT.md` and `plugins/backend-application-default/TEMPLATE-SETS.md` and [Customizing Generated Code](https://www.zenwave360.io/docs/zenwave-sdk/customizing-code/).
 
-## Test a set
+## Generate and test
 
 ```bash
-scripts/test.sh quarkus                       # default model (order-fulfillment)
-scripts/test.sh springmvc ui-controls         # another model
+./clean.sh && ./generate.sh                          # every set with every model of its _generate.config, in target/
+./generate.sh target springmvc ui-controls           # one set, one model
+./clean.sh target quarkus                            # remove only that set's projects
+./clean.sh showcase springmvc-jte subscriptions && ./generate.sh showcase springmvc-jte subscriptions   # refresh a showcase
 ```
 
-Each run copies the archetype into `target/<set>-<model>/`, adds the model, generates with the set (and the generators it builds on), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked.
+`./generate.sh [target] [set] [model]` and `./clean.sh [target] [set] [model]` take the same parameters: `target` defaults to `target/`, `set` to every set with a `_generate.config`, `model` to the `MODELS` of that file. Each project goes to `<target>/<set>-<model>/`: the script copies the archetype, then runs the set's `prepare` and `generate` (model, contracts, generators), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked.
+
+Each set's `_generate.config` holds its archetype, its models and its generation commands; the build per archetype is in `generate.sh`.
+
+## Showcase
+
+`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`. The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
+
+1. `clean.sh`: the old project removed
+2. `generate.sh`: the archetype copied
+3. `generate.sh`: the generated code (after it compiles)
 
 ## Requirements
 
-Template sets need ZenWave SDK 2.11 or later. `jbang-catalog.json` at the root defines the `zw` alias (CLI plus the plugins the sets and `scripts/test.sh` use); it shadows a global `zw` alias inside this repo.
+Template sets need ZenWave SDK 2.11 or later. `jbang-catalog.json` at the root defines the `zw` alias (CLI plus the plugins the sets and `generate.sh` use); it shadows a global `zw` alias inside this repo.
 
 ## Create a new example
 
 ```bash
-scripts/new-example.sh <name>      # skeleton: template-sets/<name>/
+./new-example.sh <name>      # skeleton: template-sets/<name>/
 ```
 
 Then give a coding agent [NEW-EXAMPLE.md](NEW-EXAMPLE.md) with the example name and target stack. It walks through building the reference app, extracting the templates and verifying the generator.

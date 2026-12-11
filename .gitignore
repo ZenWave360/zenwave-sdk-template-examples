@@ -3,3 +3,4 @@ build/
 target/
 .reference/
 *.log
+dist/

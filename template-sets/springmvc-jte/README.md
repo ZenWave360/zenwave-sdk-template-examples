@@ -34,5 +34,5 @@ From the repo root:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/springmvc-jte#backend-springmvc-jte'   # static check
-scripts/test.sh springmvc-jte [model]                                  # generate on the archetype and compile
+./generate.sh target springmvc-jte [model]                                  # generate on the archetype and compile
 ```
