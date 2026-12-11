@@ -73,19 +73,19 @@ function _list(value) {
 
 // --- Java types and signatures (wrappers over the java library)
 
-function javaType(field) { if (_onlyOptions(arguments)) field = this; return java.javaType(field); }
+function javaType(field) { if (_onlyOptions(arguments)) field = this; return helpers.java.javaType(field); }
 
-function populateField(field) { if (_onlyOptions(arguments)) field = this; return java.populateField(field); }
+function populateField(field) { if (_onlyOptions(arguments)) field = this; return helpers.java.populateField(field); }
 
-function methodParameterType(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return java.methodParameterType(method, _model(options)); }
+function methodParameterType(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return helpers.java.methodParameterType(method, _model(options)); }
 
-function mapperInputSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return java.mapperInputSignature(inputType, _model(options)); }
+function mapperInputSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return helpers.java.mapperInputSignature(inputType, _model(options)); }
 
-function mapperInputCallSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return java.mapperInputCallSignature(inputType, _model(options)); }
+function mapperInputCallSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return helpers.java.mapperInputCallSignature(inputType, _model(options)); }
 
-function naturalIdsRepoMethodSignature(entity) { if (_onlyOptions(arguments)) entity = this; return java.naturalIdsRepoMethodSignature(entity); }
+function naturalIdsRepoMethodSignature(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.java.naturalIdsRepoMethodSignature(entity); }
 
-function naturalIdsRepoMethodCallSignature(entity) { if (_onlyOptions(arguments)) entity = this; return java.naturalIdsRepoMethodCallSignature(entity); }
+function naturalIdsRepoMethodCallSignature(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.java.naturalIdsRepoMethodCallSignature(entity); }
 
 function logMethodCall(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const parameters = methodParametersCallSignature(method, options);
@@ -96,9 +96,9 @@ function logMethodCall(method, options) { options = _options(arguments, options)
 
 // --- Model queries
 
-function naturalIdFields(entity) { if (_onlyOptions(arguments)) entity = this; return zdl.naturalIdFields(entity); }
+function naturalIdFields(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.zdl.naturalIdFields(entity); }
 
-function methodEntity(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return zdl.methodEntity(method, _model(options)); }
+function methodEntity(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return helpers.zdl.methodEntity(method, _model(options)); }
 
 function methodReturnEntity(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return _byName(_model(options), method.returnType) || null; }
 
@@ -136,7 +136,7 @@ function findAggregateInputs(aggregate) { if (_onlyOptions(arguments)) aggregate
 
 /** Which method-body partial renders a service method, and its model (aggregate commands, entity, crud method). */
 function findAggregateCommandsForMethod(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
-  const commands = zdl.findAggregateCommandsForMethod(method, _model(options));
+  const commands = helpers.zdl.findAggregateCommandsForMethod(method, _model(options));
   if (commands.length === 0) return { templateFile: 'aggregates-void-methodBody' };
   if (commands.length === 1) {
     const { aggregate, entity, command, crudMethod } = commands[0];
@@ -154,12 +154,12 @@ function _event(model, name) { return (model.events || {})[name]; }
 
 function aggregateEvents(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this;
   const model = _model(options);
-  return Array.from(zdl.aggregateEvents(aggregate)).map(name => _event(model, name));
+  return Array.from(helpers.zdl.aggregateEvents(aggregate)).map(name => _event(model, name));
 }
 
 function methodEvents(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const model = _model(options);
-  return zdl.methodEvents(method).map(name => _event(model, name));
+  return helpers.zdl.methodEvents(method).map(name => _event(model, name));
 }
 
 function domainEventsWithAsyncapiAnnotation(model) { if (_onlyOptions(arguments)) model = this;
@@ -181,12 +181,12 @@ function _extraMappingsFromEventFields(event, model, result) {
 /** Distinct (event, entity|method) pairs for the events mapper. */
 function listOfPairEventEntity(model, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) model = this;
   const result = {};
-  zdl.methodsWithEvents(model).forEach(method => {
+  helpers.zdl.methodsWithEvents(model).forEach(method => {
     const entity = methodEntity(method, options);
     methodEvents(method, options).forEach(event => {
       const isAsyncApi = !!(event.options && event.options.asyncapi);
       if (!entity) {
-        result[event.name + '-method-' + java.methodParametersCallSignature(method, model)] = { event: event, method: method, isAsyncApi: isAsyncApi };
+        result[event.name + '-method-' + helpers.java.methodParametersCallSignature(method, model)] = { event: event, method: method, isAsyncApi: isAsyncApi };
       } else {
         result[event.name + '-' + entity.name] = { event: event, entity: entity, isAsyncApi: isAsyncApi };
         if (isAsyncApi) _extraMappingsFromEventFields(event, model, result);
@@ -204,11 +204,11 @@ function includeEmitEventsImplementation(service, options) {
   return enabled && Object.values(service.methods || {}).some(m => _list(m.withEvents).length > 0);
 }
 
-function operationNameForEvent(eventName) { if (_onlyOptions(arguments)) eventName = this; return 'on' + naming.asJavaTypeName(eventName); }
+function operationNameForEvent(eventName) { if (_onlyOptions(arguments)) eventName = this; return 'on' + helpers.naming.asJavaTypeName(eventName); }
 
 function eventsProducerInterface(serviceName) { if (_onlyOptions(arguments)) serviceName = this; return serviceName.replace(/(Service|UseCases)/g, '') + 'EventsProducer'; }
 
-function eventsProducerInstance(serviceName) { if (_onlyOptions(arguments)) serviceName = this; return naming.asInstanceName(eventsProducerInterface(serviceName)); }
+function eventsProducerInstance(serviceName) { if (_onlyOptions(arguments)) serviceName = this; return helpers.naming.asInstanceName(eventsProducerInterface(serviceName)); }
 
 // --- Lifecycle (model only; the LifecycleSupport ones wait for the SDK)
 
@@ -226,9 +226,9 @@ function transitionTargets(method) { if (_onlyOptions(arguments)) method = this;
 
 function transitionNaturalIdExpression(entity) { if (_onlyOptions(arguments)) entity = this;
   if (!entity) return 'null';
-  const fields = zdl.naturalIdFields(entity) || [];
+  const fields = helpers.zdl.naturalIdFields(entity) || [];
   if (fields.length === 0) return 'null';
-  return fields.map(f => '"' + f.name + '=" + entity.get' + naming.asJavaTypeName(f.name) + '()').join(' + ", " + ');
+  return fields.map(f => '"' + f.name + '=" + entity.get' + helpers.naming.asJavaTypeName(f.name) + '()').join(' + ", " + ');
 }
 
 // --- Rules
@@ -301,9 +301,9 @@ function lifecycleFieldType(aggregate, options) { options = _options(arguments, 
 
 function hasLifecycle(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this; return lifecycleFieldType(aggregate, options) !== null; }
 
-function transitionMethodName(method) { if (_onlyOptions(arguments)) method = this; return 'ensureCan' + naming.asJavaTypeName(method.name); }
+function transitionMethodName(method) { if (_onlyOptions(arguments)) method = this; return 'ensureCan' + helpers.naming.asJavaTypeName(method.name); }
 
-function aggregateTransitionsClassName(aggregate) { if (_onlyOptions(arguments)) aggregate = this; return naming.asJavaTypeName(aggregate.aggregateRoot) + 'AggregateTransitions'; }
+function aggregateTransitionsClassName(aggregate) { if (_onlyOptions(arguments)) aggregate = this; return helpers.naming.asJavaTypeName(aggregate.aggregateRoot) + 'AggregateTransitions'; }
 
 function aggregateTransitionMethods(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this;
   if (!aggregate || !hasLifecycle(aggregate, options)) return [];
@@ -331,7 +331,7 @@ function entityCommandFromStatesSignature(method, entity) { if (_onlyOptions(arg
   return _list(_transition(method).from).length ? _fromStates(method, entityLifecycleFieldType(entity)) : '';
 }
 
-function entityServiceTransitionsClassName(entity) { if (_onlyOptions(arguments)) entity = this; return naming.asJavaTypeName(entity.name) + 'Transitions'; }
+function entityServiceTransitionsClassName(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.naming.asJavaTypeName(entity.name) + 'Transitions'; }
 
 function entityServiceTransitionMethods(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;
   if (!hasEntityLifecycle(entity)) return [];
@@ -349,9 +349,9 @@ function hasEntityServiceTransitionMethods(entity, options) { options = _options
 
 function _serviceEvents(service, options) {
   const model = _model(options);
-  const methods = service ? Object.values(service.methods || {}) : zdl.methodsWithEvents(model);
+  const methods = service ? Object.values(service.methods || {}) : helpers.zdl.methodsWithEvents(model);
   const names = new Set();
-  methods.forEach(m => zdl.methodEvents(m).forEach(n => names.add(n)));
+  methods.forEach(m => helpers.zdl.methodEvents(m).forEach(n => names.add(n)));
   return Object.values(model.events || {}).filter(e => names.has(e.name));
 }
 
@@ -373,18 +373,18 @@ function includeDomainEvents(service, options) { options = _options(arguments, o
 /** Per event of a service method: eventName, eventClassName, instanceName, producerMethod, producedByAggregate, isAsyncApi, multipleProducers. */
 function serviceMethodEventPublications(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const model = _model(options);
-  const eventNames = zdl.methodEvents(method);
+  const eventNames = helpers.zdl.methodEvents(method);
   if (eventNames.length === 0) return [];
-  const commandEvents = zdl.findAggregateCommandsForMethod(method, model)
-    .filter(c => c.command).map(c => zdl.methodEvents(c.command));
+  const commandEvents = helpers.zdl.findAggregateCommandsForMethod(method, model)
+    .filter(c => c.command).map(c => helpers.zdl.methodEvents(c.command));
   return eventNames.map(name => {
     const event = _event(model, name);
     const producers = commandEvents.filter(events => events.indexOf(name) >= 0).length;
     return {
       eventName: name,
       eventClassName: event ? event.className : name,
-      instanceName: naming.asInstanceName(name),
-      producerMethod: 'on' + naming.asJavaTypeName(name),
+      instanceName: helpers.naming.asInstanceName(name),
+      producerMethod: 'on' + helpers.naming.asJavaTypeName(name),
       producedByAggregate: producers > 0,
       isAsyncApi: !!(event && event.options && event.options.asyncapi != null),
       multipleProducers: producers > 1,
@@ -432,7 +432,7 @@ function wrapWithMapper(entity, options) { options = _options(arguments, options
   if (!returnType) return '';
   const instanceName = method.returnTypeIsArray ? entity.instanceNamePlural : entity.instanceName;
   if (entity.name === returnType.name) return instanceName;
-  const mapper = naming.asInstanceName(method.serviceName) + 'Mapper.as' + returnType.className;
+  const mapper = helpers.naming.asInstanceName(method.serviceName) + 'Mapper.as' + returnType.className;
   if (method.returnTypeIsArray) return mapper + (method.options && method.options.paginated ? 'Page(' : 'List(') + instanceName + ')';
   return mapper + '(' + instanceName + ')';
 }
@@ -441,7 +441,7 @@ function wrapWithMapper(entity, options) { options = _options(arguments, options
 
 function idParamsCallSignature(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const entity = method.naturalId ? _byName(_model(options), method.entity) : null;
-  return entity ? zdl.naturalIdFields(entity).map(f => f.name).join(', ') : 'id';
+  return entity ? helpers.zdl.naturalIdFields(entity).map(f => f.name).join(', ') : 'id';
 }
 
 /** @deprecated kept for the templates that still call it. */

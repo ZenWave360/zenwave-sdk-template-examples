@@ -295,7 +295,7 @@ generators:
       - slot: openApiByApi
         template: templates/src/main/java/web/jaxrs/ErrorsExceptionMappers.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersWebPackage}}/ErrorsExceptionMappers.java'
-        when: '{{hasErrorHandlers operations}}'
+        when: '{{#if (zdl.errorHandlers operations zdl)}}true{{/if}}'
       - slot: openApiByService
         template: templates/src/test/java/web/jaxrs/ServiceApiControllerTest.java.hbs
         target: 'src/test/java/{{asPackageFolder layout.adaptersWebPackage}}/{{controllerName operations}}ApiControllerTest.java'

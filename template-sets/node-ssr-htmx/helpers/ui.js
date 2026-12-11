@@ -15,7 +15,7 @@ function _humanize(name) {
 }
 
 function _http(method) {
-  const http = zdl.httpOption(method);
+  const http = helpers.zdl.httpOption(method);
   return http ? { verb: http.httpMethod, path: http.httpOptions && http.httpOptions.path ? String(http.httpOptions.path) : '' } : null;
 }
 

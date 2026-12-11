@@ -7,7 +7,7 @@ function _naturalIdEntity(method, options) {
 
 function findById(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const entity = _naturalIdEntity(method, options);
-  return entity ? java.naturalIdsRepoMethodCallSignature(entity) : 'findById(id)';
+  return entity ? helpers.java.naturalIdsRepoMethodCallSignature(entity) : 'findById(id)';
 }
 
 /** Finder call that yields the entity or null: natural-id finders return Optional. */
@@ -20,30 +20,30 @@ function entityOrNull(method, options) { options = _options(arguments, options);
 function idForStringInterpolation(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const entity = _naturalIdEntity(method, options);
   if (!entity) return 'id';
-  return java.naturalIdsRepoMethodCallSignature(entity).replace(/findBy[^(]*\(([^)]*)\)/, '$1').split(', ').join(' + ", " + ');
+  return helpers.java.naturalIdsRepoMethodCallSignature(entity).replace(/findBy[^(]*\(([^)]*)\)/, '$1').split(', ').join(' + ", " + ');
 }
 
 function methodParametersSignature() {
   const [artifactType, method, options] = _artifactArgs.call(this, Array.from(arguments));
-  return java.methodParametersSignature(_idJavaType(options), method, options.data.root.zdl, artifactType)
+  return helpers.java.methodParametersSignature(_idJavaType(options), method, options.data.root.zdl, artifactType)
     .replace('Pageable pageable', 'int page, int size');
 }
 
 function nullableMethodParametersSignature() { return methodParametersSignature.apply(this, arguments); }
 
 function methodParametersCallSignature(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
-  return java.methodParametersCallSignature(method, options.data.root.zdl).replace('pageable', 'page, size');
+  return helpers.java.methodParametersCallSignature(method, options.data.root.zdl).replace('pageable', 'page, size');
 }
 
 function returnType() {
   const [artifactType, method] = _artifactArgs.call(this, Array.from(arguments));
-  return java.methodReturnType(method, artifactType)
+  return helpers.java.methodReturnType(method, artifactType)
     .replace(/Page<([^>]+)>/g, 'List<$1>')
     .replace(/\bOptional<(.+)>/g, '$1');
 }
 
 function mapperInputAnnotations(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this;
-  return java.mapperInputAnnotations(inputType, options.data.root.zdl)
+  return helpers.java.mapperInputAnnotations(inputType, options.data.root.zdl)
     .map(a => '@Mapping(source = "' + a.source + '", target = "' + a.target + '")').join('\n');
 }
 
@@ -58,7 +58,7 @@ function _idInitialization(idJavaType) {
 function idFieldInitialization(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
   const entity = _naturalIdEntity(method, options);
   if (entity) {
-    return zdl.naturalIdFields(entity).map(f => f.type + ' ' + f.name + ' = ' + java.populateField(f) + ';').join('\n');
+    return helpers.zdl.naturalIdFields(entity).map(f => f.type + ' ' + f.name + ' = ' + helpers.java.populateField(f) + ';').join('\n');
   }
   const idJavaType = _idJavaType(options);
   return idJavaType + ' id = ' + _idInitialization(idJavaType) + ';';
@@ -70,14 +70,14 @@ function idFieldInitialization(method, options) { options = _options(arguments, 
 function hasRepository(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;
   const o = (entity && entity.options) || {};
   if (o.persistence) return false;
-  return !!(o.aggregate || o.lifecycle || zdl.isAggregateRoot(entity.name, options.data.root.zdl));
+  return !!(o.aggregate || o.lifecycle || helpers.zdl.isAggregateRoot(entity.name, options.data.root.zdl));
 }
 
 /** Same roots, for test data (`1.json`): embedded entities excluded instead of `@persistence` ones. */
 function hasTestData(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;
   const o = (entity && entity.options) || {};
   if (o.embedded) return false;
-  return !!(o.aggregate || o.lifecycle || zdl.isAggregateRoot(entity.name, options.data.root.zdl));
+  return !!(o.aggregate || o.lifecycle || helpers.zdl.isAggregateRoot(entity.name, options.data.root.zdl));
 }
 
 /** The aggregate (or its root entity) has a lifecycle and some command declares `transition.from`. */

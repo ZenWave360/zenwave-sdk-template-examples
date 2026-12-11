@@ -6,7 +6,7 @@ function _suffix(options) { return options.data.root.openApiModelNameSuffix || '
 function _patchMapType(type) { return type === undefined || type === null ? '' : String(type).replace('Map', 'PatchMap'); }
 function _pairType(param) { return param.type; }
 function _pairName(param) { return param.name; }
-function _params(operation, options) { return zdl.httpMethodParameters(operation, _prefix(options), _suffix(options)); }
+function _params(operation, options) { return helpers.zdl.httpMethodParameters(operation, _prefix(options), _suffix(options)); }
 
 function jaxrsMethodParameters(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
   const raw = {};
@@ -198,7 +198,7 @@ function controllerName(operations) {
 /** HTTP tests class prefix: `<Tag>Api`. */
 function httpTestsName(operations) {
   if (_onlyOptions(arguments)) operations = this.operations;
-  return naming.asJavaTypeName(controllerName(operations)) + 'Api';
+  return helpers.naming.asJavaTypeName(controllerName(operations)) + 'Api';
 }
 
 function _paramsString(operation, options) {
@@ -220,7 +220,7 @@ function _reqBodyVariableName(method, model) {
   if (!method) return 'reqBody';
   const input = (model.inputs || {})[method.parameter];
   if (input && input.options && input.options.inline) {
-    const signature = java.inputSignature(method.parameter, method, model);
+    const signature = helpers.java.inputSignature(method.parameter, method, model);
     const callSignature = signature[signature.length - 1].split(' ')[1];
     return callSignature.replace(_lastBodyParam(callSignature), 'reqBody');
   }
@@ -229,51 +229,13 @@ function _reqBodyVariableName(method, model) {
 
 function _serviceMethodCall(method, operation, model) {
   if (!method) return operation.operationId + '(input)';
-  let call = java.methodParametersCallSignature(method, model);
-  const paramId = method.paramId ? (zdl.pathParams(method)[0] || 'id') : null;
+  let call = helpers.java.methodParametersCallSignature(method, model);
+  const paramId = method.paramId ? (helpers.zdl.pathParams(method)[0] || 'id') : null;
   if (operation['x--request-schema']) call = call.replace(_lastBodyParam(call), 'input');
   if (paramId) call = call.replace('id', paramId);
   call = call.replace(/^id, /, paramId + ', ');
   call = call.split('pageable').join('pageOf(page, limit, sort)');
   return method.name + '(' + call + ')';
-}
-
-// Port of ZDLCommandResultUtils.isBlobReturnType: a single Blob, AnyBlob or ImageBlob return (binary download).
-function _isBlobReturnType(method) {
-  return !!method && ['Blob', 'AnyBlob', 'ImageBlob'].indexOf(method.returnType) >= 0 && !method.returnTypeIsArray;
-}
-
-// Port of ZDLCommandResultUtils.errorHttpStatus: @post(errors: { VoidFailed: 409 }) on the method HTTP annotation, else 422.
-function _errorHttpStatus(method, errorName) {
-  const http = zdl.httpOption(method);
-  const status = http && http.httpOptions && http.httpOptions.errors ? http.httpOptions.errors[errorName] : null;
-  const n = parseInt(String(status === null || status === undefined ? '' : status).trim(), 10);
-  return isNaN(n) ? 422 : n;
-}
-
-// spec:dsl-kotlin/command-outcomes#co-r15. Port of OpenAPIControllersGenerator.errorHandlers: distinct errors of the
-// ZDL methods behind the operations, [{name, output, exceptionName, outputEntity, status}]; the first method sets the status.
-function errorHandlers(operations, options) {
-  options = _options(arguments, options);
-  if (_onlyOptions(arguments)) operations = this.operations;
-  const model = options.data.root.zdl, errors = {}, list = [];
-  (operations || []).forEach(operation => {
-    const method = zdl.findServiceMethod(operation.operationId, model);
-    if (!method) return;
-    zdl.methodErrors(method).forEach(error => {
-      if (errors[error.name]) return;
-      const e = { name: error.name, output: error.output, exceptionName: error.exceptionName,
-        outputEntity: error.output ? (model.outputs || {})[error.name] || null : null, status: _errorHttpStatus(method, error.name) };
-      errors[error.name] = e; list.push(e);
-    });
-  });
-  return list;
-}
-
-function hasErrorHandlers(operations, options) {
-  options = _options(arguments, options);
-  if (_onlyOptions(arguments)) operations = this.operations;
-  return errorHandlers(operations, options).length > 0;
 }
 
 function controllerModel(operations, options) {
@@ -282,12 +244,12 @@ function controllerModel(operations, options) {
   const root = options.data.root, model = root.zdl, prefix = _prefix(options), suffix = _suffix(options);
   const serviceOperations = [], requests = {}, responses = {}, services = [];
   (operations || []).forEach(operation => {
-    const method = zdl.findServiceMethod(operation.operationId, model);
+    const method = helpers.zdl.findServiceMethod(operation.operationId, model);
     if (method && services.indexOf(method.serviceName) < 0) services.push(method.serviceName);
     const httpVerb = operation['x--httpVerb'];
     const requestDto = operation['x--request-dto'] || null;
     const requestDtoName = requestDto ? prefix + requestDto + suffix : null;
-    const inputType = method ? zdl.requestBodyType(method, model) : 'Entity';
+    const inputType = method ? helpers.zdl.requestBodyType(method, model) : 'Entity';
     const response = operation['x--response'] || {};
     const responseSchemaName = response['x--response-dto'] || null;
     const responseEntityName = responseSchemaName ? prefix + responseSchemaName + suffix : null;
@@ -302,11 +264,11 @@ function controllerModel(operations, options) {
     }
     const methodParameters = _paramsString(operation, options);
     const names = methodParameters ? methodParameters.split(', ').map(p => p.split(' ')[1]) : [];
-    const serviceMethodParameter = method ? java.methodMainParameter(method, model) : 'Entity';
+    const serviceMethodParameter = method ? helpers.java.methodMainParameter(method, model) : 'Entity';
     const status = response['x--statusCode'];
     // spec:dsl-kotlin/command-outcomes#co-r13: a standard field type is the response body as is, no mapper
-    const isBlobResponse = _isBlobReturnType(method);
-    const isPrimitiveResponse = !isBlobResponse && !!method && zdl.isPrimitiveReturnType(method, model);
+    const isBlobResponse = !!method && helpers.zdl.isBlobReturnType(method);
+    const isPrimitiveResponse = !isBlobResponse && !!method && helpers.zdl.isPrimitiveReturnType(method, model);
     let responseEntityExpression;
     if (isBinaryDownload) responseEntityExpression = 'Resource';
     else if (isResponsePaginated) responseEntityExpression = responseEntityName;
@@ -325,7 +287,7 @@ function controllerModel(operations, options) {
       mappedInputVariable: 'input', inputType: inputType,
       responseSchemaName: responseSchemaName, responseDtoName: responseDtoName, responseEntityName: responseEntityName,
       responseEntityExpression: responseEntityExpression,
-      methodReturnType: outputType, methodReturnTypeInstance: outputType ? naming.asInstanceName(outputType) : null,
+      methodReturnType: outputType, methodReturnTypeInstance: outputType ? helpers.naming.asInstanceName(outputType) : null,
       returnTypeIsOptional: !!(method && method.returnTypeIsOptional),
       isResponseArray: isResponseArray, isResponsePaginated: isResponsePaginated, isBinaryDownload: isBinaryDownload,
       isBlobResponse: isBlobResponse, isPrimitiveResponse: isPrimitiveResponse,
