@@ -9,6 +9,8 @@ package {{layout.adaptersPackage}}.ui;
 import {{layout.entitiesPackage}}.{{e}};
 {{~/each}}
 import {{layout.inboundPackage}}.{{service.name}};
+{{~#if (serviceHasErrors service)}}
+import {{layout.inboundErrorsPackage}}.*;{{/if}}
 {{~#if plan.criteria}}
 import {{layout.inboundDtosPackage}}.{{plan.criteria}};{{/if}}
 {{~#if plan.uses.valid}}
@@ -132,7 +134,7 @@ public class {{a}}Controller {
         }
         try {
             {{svc}}.{{plan.update.name}}(id, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
-        } catch (IllegalStateException e) {
+        } catch ({{plan.update.catches}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:{{ui}}/" + id;
         }
@@ -162,7 +164,7 @@ public class {{a}}Controller {
         }
         try {
             {{svc}}.{{m.name}}(id, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
-        } catch (IllegalStateException e) {
+        } catch ({{m.catches}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:{{ui}}{{#if plan.get}}/" + id{{else}}"{{/if}};
         }
@@ -176,7 +178,7 @@ public class {{a}}Controller {
     public String {{m.name}}(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             {{svc}}.{{m.name}}(id){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
-        } catch (IllegalStateException e) {
+        } catch ({{m.catches}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:{{ui}}{{#if plan.get}}/" + id{{else}}"{{/if}};
         }

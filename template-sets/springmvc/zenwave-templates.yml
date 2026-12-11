@@ -6,6 +6,7 @@ requires:
   zenwave-sdk: '>=2.11'
 # JS helpers: what each method of a @ui service becomes (list, get, create, update, action)
 helpers:
+  - zdl
   - helpers/ui.js
 generators:
   backend-springmvc:
@@ -37,7 +38,7 @@ generators:
       - slot: service
         template: templates/views/list.html.hbs
         target: 'src/main/resources/templates/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.html'
-        when: '{{service.options.ui}}'
+        when: '{{#if service.options.ui}}{{#if (jsonPath (uiPlan service zdl) "$.list")}}true{{/if}}{{/if}}'  # no list page without a list method
         overwrite: false
       - slot: input
         template: templates/views/input-form.html.hbs

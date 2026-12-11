@@ -9,6 +9,7 @@ include:
   - ../springmvc
 # JS helpers (what each method of a @ui service becomes): from the Thymeleaf set
 helpers:
+  - zdl
   - helpers/ui.js
 generators:
   backend-springmvc-jte:
@@ -44,7 +45,7 @@ generators:
       - slot: service
         template: templates/jte/views/list.jte.hbs
         target: 'src/main/jte/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.jte'
-        when: '{{service.options.ui}}'
+        when: '{{#if service.options.ui}}{{#if (jsonPath (uiPlan service zdl) "$.list")}}true{{/if}}{{/if}}'  # no list page without a list method
         overwrite: false
       - slot: input
         template: templates/jte/views/input-form.jte.hbs

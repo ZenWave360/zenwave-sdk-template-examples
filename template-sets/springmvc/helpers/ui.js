@@ -2,6 +2,9 @@
 // with verb, path, form and guards. Shared by springmvc and springmvc-jte (this file is looked up
 // through `include`). See ARCHITECTURE.md ("How it works").
 
+// the zdl helper library: inside the helpers below, `zdl` is the model
+const _zdlLib = zdl;
+
 function _words(name) {
   return String(name).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 }
@@ -86,6 +89,8 @@ function _plan(service, zdl) {
     const item = {
       name: String(m.name), kind: 'skip', hasId: hasId, input: input, returnsAggregate: returnsAggregate,
       orElse: !!m.returnTypeIsOptional, from: _states(m), verb: 'POST', path: '', action: '',
+      // spec:dsl-kotlin/command-outcomes#co-r12: the method errors show as an error flash, as a rejected transition
+      catches: ['IllegalStateException'].concat(Array.from(_zdlLib.methodErrors(m)).map(function (e) { return String(e.exceptionName); })).join(' | '),
     };
     const paginated = !!(m.options && m.options.paginated);
     if (paginated || m.returnTypeIsArray) {
@@ -103,11 +108,12 @@ function _plan(service, zdl) {
       item.path = http && http.path ? http.path : '/{id}';
     } else if (hasId && input === null && !hasTransition && (!http || http.verb === 'GET') && (!plan.get)
         && (m.returnTypeIsOptional || (http && http.verb === 'GET') || /^(get|find|read|load|show)/.test(item.name))
-        && m.returnType) {
+        && m.returnType === aggregateName) {
       item.kind = 'get';
       item.verb = 'GET';
       item.path = '/{id}';
-    } else if (hasId && (input === null || isInput || input === aggregateName)) {
+    } else if (hasId && (input === null || isInput || input === aggregateName) && !(http && http.verb === 'GET')) {
+      // a @get query other than the detail page (e.g. a Blob download) is not a UI action
       item.kind = 'action';
       item.verb = http && http.verb !== 'GET' ? http.verb : 'POST';
       item.action = _actionName(m, aggregateName, http);
