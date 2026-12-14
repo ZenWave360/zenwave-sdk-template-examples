@@ -33,6 +33,20 @@ src/main/resources/static/error/404.html
 src/main/frontend/app.css
 ```
 
+## Navigation: `@ui` on a command
+
+Without it, Post/Redirect/Get as in `springmvc`. With it, where the command goes on success and on each error of its result type:
+
+```zdl
+@ui(onSuccess: "paymentDetails", onFailure: { VoidFailed: "paymentDetails", PaymentNotFound: "redirect:paymentsList" })
+voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
+```
+
+- Pages by convention: `<instancePlural>List` (the list, needs a list method) and `<instance>Details` (the form page of an id, needs the get method).
+- `"redirect:<page>"` redirects with a flash message (`message` or `error`). A bare `"<page>"` forwards: the handler of the page renders it in the same request, with the message in `layout`.
+- Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one. `<instance>Details` on failure needs the method's id.
+- An unknown page or error fails the generation. Only this set for now (`springmvc` Thymeleaf and `node-ssr-htmx` keep the default).
+
 ## How the views are typed
 
 - A page template declares its inputs: `@param LayoutModel layout`, `@param CustomerViews.FormView view`, `@param String fragment = null`. The controller builds the record (`new CustomerViews.FormView(form, id, FormErrors.of(result), List.of(PaymentMethodType.values()))`), so the Java compiler checks what the view gets.

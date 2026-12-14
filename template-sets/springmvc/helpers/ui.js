@@ -58,6 +58,58 @@ function _states(method) {
   return Array.from(from).map(String);
 }
 
+// a page of the @ui navigation ("paymentDetails", "redirect:paymentsList"): { redirect, list, details }
+function _target(value, plan, method, where) {
+  const text = String(value);
+  const redirect = text.indexOf('redirect:') === 0;
+  const page = redirect ? text.slice('redirect:'.length).trim() : text.trim();
+  const list = page === plan.views + 'List';
+  const details = page === plan.instance + 'Details';
+  if (!list && !details) {
+    throw new Error('@ui ' + where + ' of ' + method + ': unknown page "' + page + '", expected '
+        + plan.views + 'List or ' + plan.instance + 'Details');
+  }
+  if (list && !plan.list) {
+    throw new Error('@ui ' + where + ' of ' + method + ': ' + page + ' needs a list method');
+  }
+  if (details && !plan.get) {
+    throw new Error('@ui ' + where + ' of ' + method + ': ' + page + ' needs a get method');
+  }
+  return { redirect: redirect, forward: !redirect, list: list, details: details };
+}
+
+// @ui(onSuccess: page, onFailure: { Error: page }) of a command; without it, the default navigation
+function _navigation(item, m, plan) {
+  const ui = m.options ? m.options.ui : null;
+  item.onSuccess = null;
+  item.onFailure = [];
+  item.catchesRest = item.catches;
+  if (!ui || typeof ui !== 'object') {
+    return;
+  }
+  if (ui.onSuccess) {
+    item.onSuccess = _target(ui.onSuccess, plan, item.name, 'onSuccess');
+  }
+  const errors = Array.from(helpers.zdl.methodErrors(m));
+  const failures = ui.onFailure || {};
+  Object.keys(failures).forEach(function (name) {
+    const error = errors.filter(function (e) { return String(e.name) === name; })[0];
+    if (!error) {
+      throw new Error('@ui onFailure of ' + item.name + ': ' + name + ' is not an error of the method');
+    }
+    const target = _target(failures[name], plan, item.name, 'onFailure');
+    if (target.details && !item.hasId) {
+      throw new Error('@ui onFailure of ' + item.name + ': ' + failures[name] + ' needs the id, the method has none');
+    }
+    target.exceptionName = String(error.exceptionName);
+    item.onFailure.push(target);
+  });
+  // the errors with a page of their own are caught first; the rest keep the default
+  const own = item.onFailure.map(function (f) { return f.exceptionName; });
+  item.catchesRest = item.catches.split(' | ').filter(function (c) { return own.indexOf(c) < 0; }).join(' | ');
+  item.forwards = (!!item.onSuccess && item.onSuccess.forward) || item.onFailure.some(function (f) { return f.forward; });
+}
+
 function _plan(service, zdl) {
   const aggregateName = service.aggregates[0];
   const aggregate = zdl.entities[aggregateName];
@@ -191,6 +243,12 @@ function _plan(service, zdl) {
       plan[item.kind] = item;
     }
   }
+  methods.forEach(function (m) {
+    const item = plan.methods.filter(function (i) { return i.name === String(m.name); })[0];
+    if (item && item.kind !== 'skip' && item.kind !== 'list' && item.kind !== 'get') {
+      _navigation(item, m, plan);
+    }
+  });
   plan.methods.forEach(function (m) {
     if (m.kind !== 'skip') {
       // where Cancel of its page goes: the form page when there is one for this id
@@ -211,6 +269,7 @@ function _plan(service, zdl) {
     redirect: all.some(function (m) { return m.kind !== 'list' && m.kind !== 'get'; }),
     notFound: all.some(function (m) { return m.orElse || m.kind === 'get'; }),
     binding: hasFormMethod,
+    forward: all.some(function (m) { return m.forwards; }),
   };
   // the entity form is editable when it creates (aggregate input) or updates
   plan.createsWithForm = !!(plan.create && plan.create.input === aggregateName);

@@ -44,6 +44,7 @@ service PaymentService for (Payment) {
     @transition(from: AUTHORIZED, to: [CAPTURED, CAPTURE_FAILED])
     capture(id) Payment
 
+    @ui(onSuccess: "paymentDetails", onFailure: { VoidFailed: "paymentDetails", PaymentNotFound: "redirect:paymentsList" })
     @post(path: "/{paymentId}/void", errors: { VoidFailed: 409, PaymentNotFound: 404 })
     @commitOn(VoidFailed)
     @success(to: VOIDED, returns: Payment, events: PaymentVoided)
@@ -51,6 +52,7 @@ service PaymentService for (Payment) {
     @transition(from: [AUTHORIZED, CAPTURE_FAILED], to: [VOIDED, VOID_FAILED])
     voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound withEvents [PaymentVoided | PaymentVoidFailed]
 
+    @ui(onSuccess: "paymentsList", onFailure: { NotCancellable: "redirect:paymentDetails" })
     @delete("/{paymentId}")
     @transition(from: AUTHORIZED, to: CANCELLED)
     cancel(id) void | NotCancellable
@@ -63,6 +65,10 @@ service PaymentService for (Payment) {
 
     @get("/{paymentId}")
     getPayment(id) Payment?
+
+    @get
+    @paginated
+    listPayments() Payment[]
 }
 
 event PaymentVoided {
