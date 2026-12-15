@@ -38,6 +38,31 @@ function _isQuery(method, http) {
   return !method.parameter && !!method.returnType && !method.transition;
 }
 
+/**
+ * Where a command goes on success: `@ui(onSuccess: "<instancePlural>List" | "<instance>Details")`, else `fallback`
+ * ('list' or 'details'). This set always navigates with Post/Redirect/Get, so a bare page and "redirect:<page>"
+ * both redirect. `onFailure` needs the errors of a method's result type, which nodejs-rest-api does not generate.
+ */
+function _onSuccess(method, entity, hasGet, fallback) {
+  const ui = method.options ? method.options.ui : null;
+  if (!ui || typeof ui !== 'object') return fallback;
+  if (ui.onFailure) {
+    throw new Error('@ui onFailure of ' + method.name + ': not supported by node-ssr-htmx (no method errors)');
+  }
+  if (!ui.onSuccess) return fallback;
+  const page = String(ui.onSuccess).replace(/^redirect:/, '').trim();
+  const list = String(entity.instanceNamePlural) + 'List';
+  const details = String(entity.instanceName) + 'Details';
+  if (page === list) return 'list';
+  if (page === details && hasGet) return 'details';
+  throw new Error('@ui onSuccess of ' + method.name + ': unknown page "' + page + '", expected ' + list + (hasGet ? ' or ' + details : ''));
+}
+
+/** URL a command redirects to on success: the list, or the form page of `idExpr`. */
+function _successUrl(where, ui, idExpr) {
+  return where === 'list' ? "'" + ui + "'" : '`' + ui + '/${' + idExpr + '}`';
+}
+
 function uiModel(service, options) {
   const model = options.data.root.zdl;
   const aggregate = service.aggregates[0];
@@ -59,6 +84,9 @@ function uiModel(service, options) {
     if (name && name !== aggregate && model.inputs[name] && result.inputs.indexOf(name) < 0) result.inputs.push(name);
   };
   Object.values(service.methods).forEach(function (method) {
+    if (method.naturalId) {
+      throw new Error(method.name + '(@natural id): not supported by node-ssr-htmx (nodejs-rest-api has no natural-id lookups)');
+    }
     const role = methodRole(method, service);
     const http = _http(method);
     const name = method.name;
@@ -106,6 +134,16 @@ function uiModel(service, options) {
       }
     }
   });
+  const hasGet = !!result.get;
+  const methods = service.methods;
+  const url = function (item, fallback, idExpr) {
+    if (item) item.successUrl = _successUrl(_onSuccess(methods[item.method], entity, hasGet, fallback), result.ui, idExpr);
+  };
+  url(result.create, 'details', 'created.id');
+  if (result.create) result.create.usesCreated = result.create.successUrl.indexOf('created') >= 0;
+  url(result.update, 'details', 'id');
+  url(result.delete, 'list', 'id');
+  result.actions.forEach(function (action) { url(action, action.returnsAggregate ? 'details' : 'list', 'id'); });
   const createOnAggregate = !!(result.create && result.create.onAggregate);
   const aggSend = createOnAggregate || !!result.update;
   result.flags = {

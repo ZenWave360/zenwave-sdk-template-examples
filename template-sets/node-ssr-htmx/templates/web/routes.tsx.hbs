@@ -125,10 +125,10 @@ export async function {{aggregate.instanceName}}Routes(
   app.post('{{m.ui}}', async (request, reply) => {
     const form = read{{#if m.create.onAggregate}}{{aggregate.className}}{{else}}{{m.create.input}}{{/if}}Form(request.body);
     try {
-      const created = await withActor(request.actor, () =>
+      {{#if m.create.usesCreated}}const created = {{/if}}await withActor(request.actor, () =>
         service.{{m.create.method}}(to{{#if m.create.onAggregate}}{{aggregate.className}}Write{{else}}{{m.create.input}}{{/if}}(form)),
       );
-      return redirect(request, reply, `{{m.ui}}/${created.id}`, {
+      return redirect(request, reply, {{{m.create.successUrl}}}, {
         kind: 'success',
         message: '{{humanize aggregate.className}} created.',
       });
@@ -171,7 +171,7 @@ export async function {{aggregate.instanceName}}Routes(
       if (!updated) {
         return notFound(request, reply);
       }
-      return redirect(request, reply, `{{m.ui}}/${id}`, {
+      return redirect(request, reply, {{{m.update.successUrl}}}, {
         kind: 'success',
         message: '{{humanize aggregate.className}} saved.',
       });
@@ -223,7 +223,7 @@ export async function {{aggregate.instanceName}}Routes(
       return notFound(request, reply);
     }
     await withActor(request.actor, () => service.{{m.delete.method}}(id));
-    return redirect(request, reply, '{{m.ui}}', {
+    return redirect(request, reply, {{{m.delete.successUrl}}}, {
       kind: 'success',
       message: '{{humanize aggregate.className}} deleted.',
     });
@@ -275,12 +275,12 @@ export async function {{aggregate.instanceName}}Routes(
       if (!result) {
         return notFound(request, reply);
       }
-      return redirect(request, reply, `{{m.ui}}/${id}`, {
+      return redirect(request, reply, {{{action.successUrl}}}, {
         kind: 'success',
         message: '{{action.title}}: done.',
       });
 {{~else}}
-      return redirect(request, reply, '{{m.ui}}', {
+      return redirect(request, reply, {{{action.successUrl}}}, {
         kind: 'success',
         message: '{{action.title}}: done.',
       });

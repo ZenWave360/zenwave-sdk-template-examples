@@ -45,7 +45,7 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 - Pages by convention: `<instancePlural>List` (the list, needs a list method) and `<instance>Details` (the form page of an id, needs the get method).
 - `"redirect:<page>"` redirects with a flash message (`message` or `error`). A bare `"<page>"` forwards: the handler of the page renders it in the same request, with the message in `layout`.
 - Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one. `<instance>Details` on failure needs the method's id.
-- An unknown page or error fails the generation. Only this set for now (`springmvc` Thymeleaf and `node-ssr-htmx` keep the default).
+- An unknown page or error fails the generation. `springmvc` (Thymeleaf) does the same; `node-ssr-htmx` only `onSuccess`, always as a redirect.
 
 ## How the views are typed
 

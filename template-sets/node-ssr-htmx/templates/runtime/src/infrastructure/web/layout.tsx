@@ -35,7 +35,7 @@ export function Layout(props: { title: string; children: ComponentChildren }) {
         <link rel="stylesheet" href={`/assets/app.css?v=${assetVersion}`} />
         <script src={`/assets/htmx.min.js?v=${assetVersion}`} defer></script>
       </head>
-      <body class="min-h-screen bg-base-200">
+      <body class="min-h-screen bg-base-200" hx-disabled-elt="find button[type='submit']">
         <header class="navbar bg-base-100 shadow-sm">
           <nav aria-label="Main">
             <ul class="menu menu-horizontal">

@@ -1,0 +1,13 @@
+{{!-- @ui navigation of a command: redirect (Post/Redirect/Get) or forward (renders the page in this request). Params: navTarget, navId (key path), navArgs (key args), navFlash, navText, navPad. --}}{{~#if navTarget.redirect~}}
+{{navPad}}redirectAttributes.addFlashAttribute("{{navFlash}}", {{{navText}}});
+{{navPad}}return "redirect:{{ui}}{{#if navTarget.details}}/" + {{{navId}}}{{else}}"{{/if}};
+{{~else~}}
+{{navPad}}model.addAttribute("{{navFlash}}", {{{navText}}});
+{{~#if navTarget.details}}
+{{navPad}}return {{plan.get.name}}({{{navArgs}}}, model);
+{{~else}}{{#if plan.criteria}}
+{{navPad}}var criteria = new {{plan.criteria}}();
+{{navPad}}model.addAttribute("criteria", criteria);{{/if}}
+{{navPad}}return {{plan.list.name}}({{#if plan.criteria}}criteria, {{/if}}Pageable.ofSize(20), null, model);
+{{~/if}}
+{{~/if~}}
