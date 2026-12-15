@@ -29,7 +29,7 @@
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
 		<node.version>v24.18.1</node.version>
 
-		<!-- scripts/test.sh passes -DbasePackage=<the model basePackage> -->
+		<!-- generate.sh (prepare) writes the model basePackage here -->
 		<basePackage>io.zenwave360.example</basePackage>
 		<openApiApiPackage>${basePackage}.adapters.web</openApiApiPackage>
 		<openApiModelPackage>${basePackage}.adapters.web.model</openApiModelPackage>
