@@ -4,6 +4,7 @@
 #   target  output folder, default: target (gitignored). showcase/ is committed.
 #   set     a folder of template-sets/ with a _generate.config, default: all of them
 #   model   a folder of models/, default: the MODELS of the set's _generate.config
+#   ZW=zwrel ./generate.sh ...   the released CLI (jbang alias), default zw (snapshots)
 #
 # For each set and model, in <target>/<set>-<model>/:
 #   1. copy archetypes/<ARCHETYPE>/: build files the generated code needs, nothing else
@@ -15,6 +16,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 TARGET="${1:-target}"; ONLY_SET="${2:-}"; ONLY_MODEL="${3:-}"
+ZW="${ZW:-zw}" # jbang alias of the CLI: zw (snapshots), ZW=zwrel ./generate.sh ... for the release
 case "$TARGET" in /*|?:*) ;; *) TARGET="$ROOT/$TARGET" ;; esac
 
 build() { # $1 archetype, in the project folder
@@ -33,7 +35,7 @@ build() { # $1 archetype, in the project folder
 
 zw() { # run the CLI in a folder; fail on generation errors, show warnings other than skipped files
   local dir="$1"; shift
-  (cd "$dir" && jbang zw "$@" 2>&1) > "$dir/.generate.log" || { cat "$dir/.generate.log" >&2; return 1; }
+  (cd "$dir" && jbang "$ZW" "$@" 2>&1) > "$dir/.generate.log" || { cat "$dir/.generate.log" >&2; return 1; }
   if grep -qE "^ERROR|^[[:alnum:]_.\$]+(Exception|Error)(:|$)" "$dir/.generate.log"; then cat "$dir/.generate.log" >&2; return 1; fi
   grep "WARN" "$dir/.generate.log" | grep -v "Skipping overwriting file" | sort -u | sed 's/^/  /' || true
   rm -f "$dir/.generate.log"
