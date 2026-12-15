@@ -25,7 +25,7 @@ public final class {{aggregate.className}}Views {
 
     /** {@code {{aggregate.instanceNamePlural}}/{{aggregate.instanceName}}Form.jte}: the form, its errors{{#if plan.hasStatus}}, the {{humanize plan.statusField case="lower"}}{{/if}} and the select options. */
     public record FormView(
-            {{aggregate.className}}Form form, Long id, FormErrors errors, String status{{#each (uiEnumNames service zdl) as |e|}}, List<{{e}}> {{uncapFirst e}}Options{{/each}}) {
+            {{aggregate.className}}Form form, {{plan.viewIdType}} id, FormErrors errors, String status{{#each (uiEnumNames service zdl) as |e|}}, List<{{e}}> {{uncapFirst e}}Options{{/each}}) {
 
         public boolean isNew() {
             return id == null;
@@ -35,7 +35,7 @@ public final class {{aggregate.className}}Views {
 
     /** {@code {{aggregate.instanceNamePlural}}/{{uncapFirst input}}Form.jte}: the form of {@code {{input~}} }, its errors and the select options. */
     public record {{input}}View(
-            {{input}}Form form, Long id, FormErrors errors{{#with (jsonPath zdl "$.inputs." input) as |inp|}}{{#each (uiInputEnums inp) as |e|}}, List<{{e}}> {{uncapFirst e}}Options{{/each}}{{/with}}) {}
+            {{input}}Form form, {{plan.viewIdType}} id, FormErrors errors{{#with (jsonPath zdl "$.inputs." input) as |inp|}}{{#each (uiInputEnums inp) as |e|}}, List<{{e}}> {{uncapFirst e}}Options{{/each}}{{/with}}) {}
 {{~/each}}
 }
 {{~/with}}

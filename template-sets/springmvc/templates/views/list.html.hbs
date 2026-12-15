@@ -64,7 +64,7 @@
               <tr th:each="{{row}} : ${page.content}">
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
 {{~#if (eq field.name linkField)}}
-                <td><a class="link" th:href="@{ {{~ui}}/{id}(id=${ {{~row}}.id})}" th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</a></td>
+                <td><a class="link" th:href="{{#if plan.natural}}@{|{{ui}}{{#each plan.key as |k|}}/${ {{~row}}.{{k.name~}} }{{/each}}|}{{else}}@{ {{~ui}}/{id}(id=${ {{~row}}.id})}{{/if}}" th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</a></td>
 {{~else}}
                 <td th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</td>
 {{~/if}}{{/if}}{{/each}}

@@ -109,16 +109,16 @@ public class {{a}}Controller {
         }
         var {{aggregate.instanceName}} = {{svc}}.{{plan.create.name}}({{fm}}.{{plan.create.mapper}}(form)){{#if plan.create.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
         redirectAttributes.addFlashAttribute("message", "{{plan.create.flash}}");
-        return "redirect:{{ui}}/" + {{aggregate.instanceName}}.getId();
+        return "redirect:{{ui}}/" + {{{plan.entityKeyPath}}};
     }
 {{~/if}}
 {{~#if plan.get}}
 
     /** {{plan.get.name}}: the form is the detail view; its status and the actions the transitions allow. */
-    @GetMapping("/{id}")
-    public String {{plan.get.name}}(@PathVariable Long id, Model model) {
-        var {{aggregate.instanceName}} = {{svc}}.{{plan.get.name}}(id){{#if plan.get.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
-        model.addAttribute("{{plan.idVar}}", id);
+    @GetMapping("{{plan.route}}")
+    public String {{plan.get.name}}({{{plan.pathParams}}}, Model model) {
+        var {{aggregate.instanceName}} = {{svc}}.{{plan.get.name}}({{plan.keyArgs}}){{#if plan.get.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+        model.addAttribute("{{plan.idVar}}", {{{plan.keyPath}}});
 {{~#if plan.hasStatus}}
         model.addAttribute("status", String.valueOf({{aggregate.instanceName}}.get{{capitalize plan.statusField}}()));
 {{~/if}}
@@ -131,26 +131,26 @@ public class {{a}}Controller {
     /** {{plan.update.name}}. */
     @{{plan.update.mapping}}("{{plan.update.path}}")
     public String {{plan.update.name}}(
-            @PathVariable Long id,
+            {{{plan.pathParams}}},
             @Valid @ModelAttribute("{{form}}") {{a}}Form form,
             BindingResult result,
             Model model,
             RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            model.addAttribute("{{plan.idVar}}", id);
+            model.addAttribute("{{plan.idVar}}", {{{plan.keyPath}}});
 {{~#if plan.hasStatus}}{{#if plan.get}}
-            model.addAttribute("status", statusOf(id));
+            model.addAttribute("status", statusOf({{plan.keyArgs}}));
 {{~/if}}{{/if}}
             return "{{views}}/{{form}}";
         }
         try {
-            {{svc}}.{{plan.update.name}}(id, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{svc}}.{{plan.update.name}}({{plan.keyArgs}}, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
         } catch ({{plan.update.catches}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:{{ui}}/" + id;
+            return "redirect:{{ui}}/" + {{{plan.keyPath}}};
         }
         redirectAttributes.addFlashAttribute("message", "{{plan.update.flash}}");
-        return "redirect:{{ui}}{{#if plan.update.redirectsToForm}}/" + id{{else}}"{{/if}};
+        return "redirect:{{ui}}{{#if plan.update.redirectsToForm}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
     }
 {{~/if}}
 {{~#each plan.actions as |m|}}
@@ -158,8 +158,8 @@ public class {{a}}Controller {
 
     /** {{m.name}}: the page with the form of {@code {{m.input~}} }. */
     @GetMapping("{{m.path}}")
-    public String {{m.name}}Form(@PathVariable Long id, Model model) {
-        model.addAttribute("{{plan.idVar}}", id);
+    public String {{m.name}}Form({{{plan.pathParams}}}, Model model) {
+        model.addAttribute("{{plan.idVar}}", {{{plan.keyPath}}});
         model.addAttribute("{{m.formAttr}}", new {{m.formClass}}());
         return "{{m.formView}}";
     }
@@ -167,37 +167,37 @@ public class {{a}}Controller {
     /** {{m.name}}. A transition the state does not allow comes back as an error message on the form page. */
     @{{m.mapping}}("{{m.path}}")
     public String {{m.name}}(
-            @PathVariable Long id,
+            {{{plan.pathParams}}},
             @Valid @ModelAttribute("{{m.formAttr}}") {{m.formClass}} form,
             BindingResult result,
             Model model,
             RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            model.addAttribute("{{plan.idVar}}", id);
+            model.addAttribute("{{plan.idVar}}", {{{plan.keyPath}}});
             return "{{m.formView}}";
         }
         try {
-            {{svc}}.{{m.name}}(id, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{svc}}.{{m.name}}({{plan.keyArgs}}, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
         } catch ({{m.catches}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:{{ui}}{{#if plan.get}}/" + id{{else}}"{{/if}};
+            return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
         }
         redirectAttributes.addFlashAttribute("message", "{{m.flash}}");
-        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + id{{else}}"{{/if}};
+        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
     }
 {{~else}}
 
     /** {{m.name}}. A transition the state does not allow comes back as an error message on the form page. */
     @{{m.mapping}}("{{m.path}}")
-    public String {{m.name}}(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+    public String {{m.name}}({{{plan.pathParams}}}, RedirectAttributes redirectAttributes) {
         try {
-            {{svc}}.{{m.name}}(id){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{svc}}.{{m.name}}({{plan.keyArgs}}){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
         } catch ({{m.catches}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:{{ui}}{{#if plan.get}}/" + id{{else}}"{{/if}};
+            return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
         }
         redirectAttributes.addFlashAttribute("message", "{{m.flash}}");
-        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + id{{else}}"{{/if}};
+        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
     }
 {{~/if}}
 {{~/each}}
@@ -211,8 +211,8 @@ public class {{a}}Controller {
 {{~/if}}
 {{~#if (and plan.update plan.hasStatus plan.get)}}
 
-    private String statusOf(Long id) {
-        return {{#if plan.get.orElse}}{{svc}}.{{plan.get.name}}(id).map(e -> String.valueOf(e.get{{capitalize plan.statusField}}())).orElse(null){{else}}String.valueOf({{svc}}.{{plan.get.name}}(id).get{{capitalize plan.statusField}}()){{/if}};
+    private String statusOf({{plan.keyParams}}) {
+        return {{#if plan.get.orElse}}{{svc}}.{{plan.get.name}}({{plan.keyArgs}}).map(e -> String.valueOf(e.get{{capitalize plan.statusField}}())).orElse(null){{else}}String.valueOf({{svc}}.{{plan.get.name}}({{plan.keyArgs}}).get{{capitalize plan.statusField}}()){{/if}};
     }
 {{~/if}}
 {{~#if plan.uses.notFound}}

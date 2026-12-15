@@ -109,23 +109,23 @@ public class {{a}}Controller {
         try {
             var {{aggregate.instanceName}} = {{svc}}.{{plan.create.name}}({{fm}}.{{plan.create.mapper}}(form)){{#if plan.create.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
 {{~#if plan.create.onSuccess}}
-{{> templates/jte/partials/navigate navTarget=plan.create.onSuccess navId=(concat aggregate.instanceName ".getId()") navFlash="message" navText=(concat '"' plan.create.flash '"') navPad="            "}}
+{{> templates/jte/partials/navigate navTarget=plan.create.onSuccess navId=plan.entityKeyPath navArgs=plan.entityKeyArgs navFlash="message" navText=(concat '"' plan.create.flash '"') navPad="            "}}
 {{~else}}
             redirectAttributes.addFlashAttribute("message", "{{plan.create.flash}}");
-            return "redirect:{{ui}}/" + {{aggregate.instanceName}}.getId();
+            return "redirect:{{ui}}/" + {{{plan.entityKeyPath}}};
 {{~/if}}
 {{~#each plan.create.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
-{{> templates/jte/partials/navigate navTarget=f navId="id" navFlash="error" navText="e.getMessage()" navPad="            "}}
+{{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
 {{~/each}}
         }
 {{~else}}
         var {{aggregate.instanceName}} = {{svc}}.{{plan.create.name}}({{fm}}.{{plan.create.mapper}}(form)){{#if plan.create.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
 {{~#if plan.create.onSuccess}}
-{{> templates/jte/partials/navigate navTarget=plan.create.onSuccess navId=(concat aggregate.instanceName ".getId()") navFlash="message" navText=(concat '"' plan.create.flash '"') navPad="        "}}
+{{> templates/jte/partials/navigate navTarget=plan.create.onSuccess navId=plan.entityKeyPath navArgs=plan.entityKeyArgs navFlash="message" navText=(concat '"' plan.create.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{plan.create.flash}}");
-        return "redirect:{{ui}}/" + {{aggregate.instanceName}}.getId();
+        return "redirect:{{ui}}/" + {{{plan.entityKeyPath}}};
 {{~/if}}
 {{~/if}}
     }
@@ -133,10 +133,10 @@ public class {{a}}Controller {
 {{~#if plan.get}}
 
     /** {{plan.get.name}}: the form is the detail view; its status and the actions the transitions allow. */
-    @GetMapping("/{id}")
-    public String {{plan.get.name}}(@PathVariable Long id, Model model) {
-        var {{aggregate.instanceName}} = {{svc}}.{{plan.get.name}}(id){{#if plan.get.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
-        return formView(model, {{fm}}.toForm({{aggregate.instanceName}}), id, {{#if plan.hasStatus}}String.valueOf({{aggregate.instanceName}}.get{{capitalize plan.statusField}}()){{else}}null{{/if}}, null, null);
+    @GetMapping("{{plan.route}}")
+    public String {{plan.get.name}}({{{plan.pathParams}}}, Model model) {
+        var {{aggregate.instanceName}} = {{svc}}.{{plan.get.name}}({{plan.keyArgs}}){{#if plan.get.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+        return formView(model, {{fm}}.toForm({{aggregate.instanceName}}), {{{plan.keyPath}}}, {{#if plan.hasStatus}}String.valueOf({{aggregate.instanceName}}.get{{capitalize plan.statusField}}()){{else}}null{{/if}}, null, null);
     }
 {{~/if}}
 {{~#if plan.update}}
@@ -144,29 +144,29 @@ public class {{a}}Controller {
     /** {{plan.update.name}}. */
     @{{plan.update.mapping}}("{{plan.update.path}}")
     public String {{plan.update.name}}(
-            @PathVariable Long id,
+            {{{plan.pathParams}}},
             @Valid @ModelAttribute("{{form}}") {{a}}Form form,
             BindingResult result,
             Model model,
             RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            return formView(model, form, id, {{#if plan.hasStatus}}{{#if plan.get}}statusOf(id){{else}}null{{/if}}{{else}}null{{/if}}, result, null);
+            return formView(model, form, {{{plan.keyPath}}}, {{#if plan.hasStatus}}{{#if plan.get}}statusOf({{plan.keyArgs}}){{else}}null{{/if}}{{else}}null{{/if}}, result, null);
         }
         try {
-            {{svc}}.{{plan.update.name}}(id, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{svc}}.{{plan.update.name}}({{plan.keyArgs}}, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
 {{~#each plan.update.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
-{{> templates/jte/partials/navigate navTarget=f navId="id" navFlash="error" navText="e.getMessage()" navPad="            "}}
+{{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
 {{~/each}}
         } catch ({{plan.update.catchesRest}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:{{ui}}/" + id;
+            return "redirect:{{ui}}/" + {{{plan.keyPath}}};
         }
 {{~#if plan.update.onSuccess}}
-{{> templates/jte/partials/navigate navTarget=plan.update.onSuccess navId="id" navFlash="message" navText=(concat '"' plan.update.flash '"') navPad="        "}}
+{{> templates/jte/partials/navigate navTarget=plan.update.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' plan.update.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{plan.update.flash}}");
-        return "redirect:{{ui}}{{#if plan.update.redirectsToForm}}/" + id{{else}}"{{/if}};
+        return "redirect:{{ui}}{{#if plan.update.redirectsToForm}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
 {{~/if}}
     }
 {{~/if}}
@@ -175,58 +175,58 @@ public class {{a}}Controller {
 
     /** {{m.name}}: the page with the form of {@code {{m.input~}} }. */
     @GetMapping("{{m.path}}")
-    public String {{m.name}}Form(@PathVariable Long id, Model model) {
-        return {{uncapFirst m.input}}View(model, new {{m.formClass}}(), id, null);
+    public String {{m.name}}Form({{{plan.pathParams}}}, Model model) {
+        return {{uncapFirst m.input}}View(model, new {{m.formClass}}(), {{{plan.keyPath}}}, null);
     }
 
     /** {{m.name}}. A transition the state does not allow comes back as an error message on the form page. */
     @{{m.mapping}}("{{m.path}}")
     public String {{m.name}}(
-            @PathVariable Long id,
+            {{{plan.pathParams}}},
             @Valid @ModelAttribute("{{m.formAttr}}") {{m.formClass}} form,
             BindingResult result,
             Model model,
             RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            return {{uncapFirst m.input}}View(model, form, id, result);
+            return {{uncapFirst m.input}}View(model, form, {{{plan.keyPath}}}, result);
         }
         try {
-            {{svc}}.{{m.name}}(id, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{svc}}.{{m.name}}({{plan.keyArgs}}, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
 {{~#each m.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
-{{> templates/jte/partials/navigate navTarget=f navId="id" navFlash="error" navText="e.getMessage()" navPad="            "}}
+{{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
 {{~/each}}
         } catch ({{m.catchesRest}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:{{ui}}{{#if plan.get}}/" + id{{else}}"{{/if}};
+            return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
         }
 {{~#if m.onSuccess}}
-{{> templates/jte/partials/navigate navTarget=m.onSuccess navId="id" navFlash="message" navText=(concat '"' m.flash '"') navPad="        "}}
+{{> templates/jte/partials/navigate navTarget=m.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' m.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{m.flash}}");
-        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + id{{else}}"{{/if}};
+        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
 {{~/if}}
     }
 {{~else}}
 
     /** {{m.name}}. A transition the state does not allow comes back as an error message on the form page. */
     @{{m.mapping}}("{{m.path}}")
-    public String {{m.name}}(@PathVariable Long id, {{#if m.forwards}}Model model, {{/if}}RedirectAttributes redirectAttributes) {
+    public String {{m.name}}({{{plan.pathParams}}}, {{#if m.forwards}}Model model, {{/if}}RedirectAttributes redirectAttributes) {
         try {
-            {{svc}}.{{m.name}}(id){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{svc}}.{{m.name}}({{plan.keyArgs}}){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
 {{~#each m.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
-{{> templates/jte/partials/navigate navTarget=f navId="id" navFlash="error" navText="e.getMessage()" navPad="            "}}
+{{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
 {{~/each}}
         } catch ({{m.catchesRest}} e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:{{ui}}{{#if plan.get}}/" + id{{else}}"{{/if}};
+            return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
         }
 {{~#if m.onSuccess}}
-{{> templates/jte/partials/navigate navTarget=m.onSuccess navId="id" navFlash="message" navText=(concat '"' m.flash '"') navPad="        "}}
+{{> templates/jte/partials/navigate navTarget=m.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' m.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{m.flash}}");
-        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + id{{else}}"{{/if}};
+        return "redirect:{{ui}}{{#if m.redirectsToForm}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
 {{~/if}}
     }
 {{~/if}}
@@ -241,7 +241,7 @@ public class {{a}}Controller {
 {{~/if}}
 
     /** The form view of the {{aggregate.className}}; lookups (select options) are filled here. */
-    private String formView(Model model, {{a}}Form form, Long id, String status, BindingResult result, String fragment) {
+    private String formView(Model model, {{a}}Form form, {{plan.viewIdType}} id, String status, BindingResult result, String fragment) {
         model.addAttribute(
                 "view",
                 new {{a}}Views.FormView(
@@ -251,7 +251,7 @@ public class {{a}}Controller {
 {{~#each plan.inputs as |input|}}
 
     /** The page with the form of {{input}}. */
-    private String {{uncapFirst input}}View(Model model, {{input}}Form form, Long id, BindingResult result) {
+    private String {{uncapFirst input}}View(Model model, {{input}}Form form, {{plan.viewIdType}} id, BindingResult result) {
         model.addAttribute(
                 "view",
                 new {{a}}Views.{{input}}View(
@@ -278,8 +278,8 @@ public class {{a}}Controller {
     }
 {{~#if (and plan.update plan.hasStatus plan.get)}}
 
-    private String statusOf(Long id) {
-        return {{#if plan.get.orElse}}{{svc}}.{{plan.get.name}}(id).map(e -> String.valueOf(e.get{{capitalize plan.statusField}}())).orElse(null){{else}}String.valueOf({{svc}}.{{plan.get.name}}(id).get{{capitalize plan.statusField}}()){{/if}};
+    private String statusOf({{plan.keyParams}}) {
+        return {{#if plan.get.orElse}}{{svc}}.{{plan.get.name}}({{plan.keyArgs}}).map(e -> String.valueOf(e.get{{capitalize plan.statusField}}())).orElse(null){{else}}String.valueOf({{svc}}.{{plan.get.name}}({{plan.keyArgs}}).get{{capitalize plan.statusField}}()){{/if}};
     }
 {{~/if}}
 {{~#if plan.uses.notFound}}

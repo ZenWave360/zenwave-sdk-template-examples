@@ -110,6 +110,66 @@ function _navigation(item, m, plan) {
   item.forwards = (!!item.onSuccess && item.onSuccess.forward) || item.onFailure.some(function (f) { return f.forward; });
 }
 
+// key of a method with id: [{ name, type, getter }], the id (type of the model) or the @naturalId fields for `@natural id`
+function _key(m, aggregate, zdl) {
+  if (!m.paramId) {
+    return null;
+  }
+  if (m.naturalId) {
+    const fields = Object.values(aggregate.fields).filter(function (f) { return f.options && f.options.naturalId; });
+    if (fields.length === 0) {
+      throw new Error(m.name + '(@natural id): ' + aggregate.name + ' has no @naturalId field');
+    }
+    return fields.map(function (f) { return { name: String(f.name), type: String(f.type), getter: 'get' + _capital(String(f.name)) }; });
+  }
+  const config = zdl.config || {};
+  const idType = config.idJavaType ? String(config.idJavaType) : (String(config.persistence) === 'mongodb' ? 'String' : 'Long');
+  return [{ name: 'id', type: idType, getter: 'getId' }];
+}
+
+// the key of the pages (the get method's, else the first method with id) and its Java and URL forms
+function _pageKey(plan, methods, aggregate, zdl) {
+  const keyed = methods.filter(function (m) { return !!m.paramId; });
+  const first = keyed.filter(function (m) { return m.returnType === aggregate.name && !m.parameter; })[0] || keyed[0];
+  const key = first ? _key(first, aggregate, zdl) : _key({ paramId: 'id' }, aggregate, zdl);
+  const names = key.map(function (k) { return k.name; }).join(', ');
+  keyed.forEach(function (m) {
+    const other = _key(m, aggregate, zdl).map(function (k) { return k.name; }).join(', ');
+    if (other !== names) {
+      throw new Error('@ui ' + plan.ui + ': ' + m.name + ' takes (' + other + '), the pages of ' + aggregate.name
+          + ' take (' + names + ' from ' + first.name + '); a service mixing id and @natural id is not supported yet');
+    }
+  });
+  const natural = !!(first && first.naturalId);
+  const path = function (vars) {
+    return key.length === 1 && key[0].type !== 'String' && natural ? 'String.valueOf(' + vars[0] + ')' : vars.join(' + "/" + ');
+  };
+  const instance = plan.instance;
+  plan.key = key;
+  plan.natural = natural;
+  plan.route = '/' + key.map(function (k) { return '{' + k.name + '}'; }).join('/');
+  plan.keyParams = key.map(function (k) { return k.type + ' ' + k.name; }).join(', ');
+  plan.pathParams = key.map(function (k) { return '@PathVariable ' + k.type + ' ' + k.name; }).join(', ');
+  plan.keyArgs = key.map(function (k) { return k.name; }).join(', ');
+  // the key as one value: the id, or the URL path of the natural id (`sku`, `year + "/" + code`)
+  plan.viewIdType = natural ? 'String' : key[0].type;
+  plan.keyPath = natural ? path(key.map(function (k) { return k.name; })) : 'id';
+  plan.entityKeyArgs = key.map(function (k) { return instance + '.' + k.getter + '()'; }).join(', ');
+  plan.entityKeyPath = natural ? path(key.map(function (k) { return instance + '.' + k.getter + '()'; })) : instance + '.getId()';
+}
+
+// route of a method with id: the page key, then the REST path after its last variable (`/{paymentId}/void` -> `/{id}/void`)
+function _keyRoute(plan, http, fallback) {
+  if (!http || !http.path) {
+    return plan.route + (fallback ? '/' + fallback : '');
+  }
+  const segments = http.path.split('/').filter(function (s) { return s; });
+  let last = -1;
+  segments.forEach(function (s, i) { if (/^\{.*\}$/.test(s)) { last = i; } });
+  const suffix = segments.slice(last + 1).join('/');
+  return plan.route + (suffix ? '/' + suffix : '');
+}
+
 function _plan(service, zdl) {
   const aggregateName = service.aggregates[0];
   const aggregate = zdl.entities[aggregateName];
@@ -127,6 +187,7 @@ function _plan(service, zdl) {
     list: null, get: null, create: null, update: null, criteria: null,
   };
   const methods = Object.values(service.methods);
+  _pageKey(plan, methods, aggregate, zdl);
   for (let i = 0; i < methods.length; i++) {
     const m = methods[i];
     const http = _http(m);
@@ -154,19 +215,19 @@ function _plan(service, zdl) {
     } else if (hasId && input !== null && !hasTransition && (input === aggregateName || /^update/.test(item.name)) && (input === aggregateName || isInput)) {
       item.kind = 'update';
       item.verb = http && http.verb !== 'GET' && http.verb !== 'DELETE' ? http.verb : 'POST';
-      item.path = http && http.path ? http.path : '/{id}';
+      item.path = _keyRoute(plan, http, null);
     } else if (hasId && input === null && !hasTransition && (!http || http.verb === 'GET') && (!plan.get)
         && (m.returnTypeIsOptional || (http && http.verb === 'GET') || /^(get|find|read|load|show)/.test(item.name))
         && m.returnType === aggregateName) {
       item.kind = 'get';
       item.verb = 'GET';
-      item.path = '/{id}';
+      item.path = plan.route;
     } else if (hasId && (input === null || isInput || input === aggregateName) && !(http && http.verb === 'GET')) {
       // a @get query other than the detail page (e.g. a Blob download) is not a UI action
       item.kind = 'action';
       item.verb = http && http.verb !== 'GET' ? http.verb : 'POST';
       item.action = _actionName(m, aggregateName, http);
-      item.path = http && http.path ? http.path : '/{id}/' + item.action;
+      item.path = _keyRoute(plan, http, item.action);
     }
     if (item.kind === 'skip') {
       plan.methods.push(item);
@@ -228,8 +289,10 @@ function _plan(service, zdl) {
       item.jteIf = 'view.status() != null && (' + states.map(function (s) { return 'view.status().equals("' + s + '")'; }).join(' || ') + ')';
     }
     // URL of the target with the id of the form page
-    item.thUrl = '@{' + ui + item.path + (hasId ? '(id=${' + idVar + '})' : '') + '}';
-    item.jteUrl = '"' + ui + item.path.replace('{id}', '" + view.id() + "') + '"';
+    const suffix = hasId ? item.path.slice(plan.route.length) : item.path;
+    item.thUrl = !hasId ? '@{' + ui + item.path + '}'
+        : plan.natural ? '@{|' + ui + '/${' + idVar + '}' + suffix + '|}' : '@{' + ui + item.path + '(id=${' + idVar + '})}';
+    item.jteUrl = '"' + ui + (hasId ? '/" + view.id() + "' + suffix : item.path) + '"';
     item.jteUrl = item.jteUrl.endsWith(' + ""') ? item.jteUrl.slice(0, -5) : item.jteUrl;
     plan.methods.push(item);
     if (item.kind === 'action') {
@@ -253,7 +316,7 @@ function _plan(service, zdl) {
     if (m.kind !== 'skip') {
       // where Cancel of its page goes: the form page when there is one for this id
       const back = !!plan.get && m.hasId;
-      m.thBack = back ? '@{' + ui + '/{id}(id=${' + idVar + '})}' : '@{' + ui + '}';
+      m.thBack = !back ? '@{' + ui + '}' : plan.natural ? '@{|' + ui + '/${' + idVar + '}|}' : '@{' + ui + '/{id}(id=${' + idVar + '})}';
       m.jteBack = back ? '"' + ui + '/" + view.id()' : '"' + ui + '"';
     }
   });

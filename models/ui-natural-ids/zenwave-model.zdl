@@ -1,0 +1,63 @@
+/**
+ * Natural ids in a UI: pages and routes keyed by @naturalId fields, simple (Product.sku)
+ * and composite (Enrollment.year + code), from methods with `@natural id`.
+ */
+config {
+    title "Natural ids"
+    basePackage "com.example.naturalids"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+enum ProductStatus { DRAFT, PUBLISHED }
+
+@aggregate
+@lifecycle(field: status, initial: DRAFT)
+entity Product {
+    @naturalId
+    sku String required maxlength(40)
+    name String required maxlength(100)
+    status ProductStatus required
+}
+
+@aggregate
+entity Enrollment {
+    @naturalId
+    year Integer required
+    @naturalId
+    code String required maxlength(20)
+    studentName String required maxlength(100)
+}
+
+@ui("/products")
+service ProductService for (Product) {
+    @transition(to: DRAFT)
+    createProduct(Product) Product
+
+    getProduct(@natural id) Product?
+
+    updateProduct(@natural id, Product) Product?
+
+    @ui(onSuccess: "productDetails")
+    @transition(from: DRAFT, to: PUBLISHED)
+    publishProduct(@natural id) Product
+
+    @paginated
+    listProducts() Product[]
+}
+
+@ui("/enrollments")
+service EnrollmentService for (Enrollment) {
+    createEnrollment(Enrollment) Enrollment
+
+    getEnrollment(@natural id) Enrollment?
+
+    updateEnrollment(@natural id, Enrollment) Enrollment?
+
+    @ui(onSuccess: "redirect:enrollmentsList")
+    deleteEnrollment(@natural id)
+
+    @paginated
+    listEnrollments() Enrollment[]
+}

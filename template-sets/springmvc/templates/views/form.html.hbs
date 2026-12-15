@@ -18,7 +18,7 @@
       <form
         id="{{form}}"
         th:object="${ {{~form~}} }"
-        th:action="{{#if plan.update}}${ {{~idVar}} == null} ? @{ {{~ui~}} } : @{ {{~ui}}{{plan.update.path}}(id=${ {{~idVar~}} })}{{else}}@{ {{~ui~}} }{{/if}}"
+        th:action="{{#if plan.update}}${ {{~idVar}} == null} ? @{ {{~ui~}} } : {{{plan.update.thUrl}}}{{else}}@{ {{~ui~}} }{{/if}}"
         method="post"
         class="card bg-base-100 p-6 shadow-sm"
       >

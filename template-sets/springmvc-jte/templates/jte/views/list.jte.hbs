@@ -29,7 +29,7 @@
           <tr>
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
 {{~#if (eq field.name linkField)}}
-            <td><a class="link" href="{{ui}}/${ {{~row}}.getId()}">${ {{~row}}.get{{capitalize field.name}}()}</a></td>
+            <td><a class="link" href="{{ui}}{{#each plan.key as |k|}}/${ {{~row}}.{{k.getter}}()}{{/each}}">${ {{~row}}.get{{capitalize field.name}}()}</a></td>
 {{~else}}
             <td>${ {{~row}}.get{{capitalize field.name}}()}</td>
 {{~/if}}{{/if}}{{/each}}
