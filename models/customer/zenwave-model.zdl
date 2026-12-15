@@ -41,6 +41,8 @@ entity PaymentMethod {
 enum PaymentMethodType { VISA(1), MASTERCARD(2) }
 
 relationship OneToMany {
+    // eager: the UI form reads it after the service transaction (open-in-view: false)
+    @eager
     Customer{paymentMethods required maxlength(3)} to PaymentMethod{customer required}
 }
 
