@@ -23,7 +23,7 @@ A server-side UI on top of the standard ZenWave Spring backend, generated from a
 src/main/java/<basePackage>/adapters/ui/
   <A>Controller.java      one per @ui service
   <A>Form.java            form object of the aggregate with nested row forms, Bean Validation from the ZDL
-  <Input>Form.java        form object of each command input (`subscribe(SubscribeInput)`, `pauseSubscription(id, PauseInput)`)
+  <Input>Form.java        form object of each command input (`createSubscription(SubscribeInput)`, `pauseSubscription(id, PauseInput)`)
   <A>FormMapper.java      MapStruct, form <-> service input
 src/main/resources/templates/
   layout.html             head, nav (one link per @ui service), flash, logout, hx-boost, CSRF hx-headers

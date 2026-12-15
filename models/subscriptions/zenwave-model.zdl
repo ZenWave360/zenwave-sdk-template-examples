@@ -41,7 +41,7 @@ input CancelInput {
 @ui("/subscriptions")
 service SubscriptionService for (Subscription) {
     @transition(to: ACTIVE)
-    subscribe(SubscribeInput) Subscription
+    createSubscription(SubscribeInput) Subscription
 
     @transition(from: ACTIVE, to: PAUSED)
     pauseSubscription(id, PauseInput) Subscription
