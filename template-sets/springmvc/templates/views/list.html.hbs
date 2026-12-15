@@ -29,6 +29,7 @@
         hx-push-url="true"
         hx-trigger="submit{{#if criteriaName}}, input changed delay:300ms, search{{/if}}"
         hx-indicator="#search-indicator"
+        hx-disinherit="*"
       >
 {{~#if criteriaName}}
         <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-{{add (size (jsonPath zdl "$.inputs." criteriaName ".fields[*]")) 1}}">
