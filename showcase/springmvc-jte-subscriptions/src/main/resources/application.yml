@@ -1,7 +1,7 @@
 logging:
   level:
     root: INFO
-    io.zenwave360.example: DEBUG
+    com.example.subscriptions: DEBUG
     org.apache.kafka.clients.admin: WARN
 
 springdoc.swagger-ui.urls:
