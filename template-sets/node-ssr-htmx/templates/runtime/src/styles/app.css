@@ -1,7 +1,7 @@
 @import 'tailwindcss' source(none);
 @source "../**/*.tsx";
 @plugin "daisyui" {
-  themes: corporate --default;
+  themes: nord --default;
 }
 
 /* htmx indicators (htmx runs with includeIndicatorStyles: false, see layout.tsx) */

@@ -26,7 +26,7 @@ const htmxConfig = JSON.stringify({
 export function Layout(props: { title: string; children: ComponentChildren }) {
   const flash = useContext(FlashContext);
   return (
-    <html lang="en" data-theme="corporate">
+    <html lang="en" data-theme="nord">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

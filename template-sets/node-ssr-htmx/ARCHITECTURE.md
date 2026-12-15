@@ -11,7 +11,7 @@ A Node.js service that renders its own UI on the server, generated from a ZDL mo
 | HTTP | Fastify 5, `@fastify/formbody` (urlencoded forms), `@fastify/static` (assets) |
 | Views | Server-side TSX with Preact + `preact-render-to-string`, compiled by `tsc`; escaping by default |
 | Interactivity | htmx 2, served from `node_modules` (no CDN) |
-| CSS | Tailwind CSS 4 + daisyUI 5 (theme `corporate`), Tailwind CLI from `src/styles/app.css` to `public/app.css` |
+| CSS | Tailwind CSS 4 + daisyUI 5 (theme `nord`), Tailwind CLI from `src/styles/app.css` to `public/app.css` |
 | Persistence | PostgreSQL, Prisma ORM 7 with `@prisma/adapter-pg`, Prisma Migrate |
 | Transactions | Prisma interactive transactions + `AsyncLocalStorage`, `defineService` |
 | Messaging | `@confluentinc/kafka-javascript` (KafkaJS API), Confluent Avro wire format (`avsc`), Schema Registry |
