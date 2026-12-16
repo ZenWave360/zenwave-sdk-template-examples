@@ -104,3 +104,16 @@ export function parseDate(issues: Issue[], path: string, value: string): string 
   }
   return value;
 }
+
+/** A decimal number as a string (`-12.50`, the domain type of a ZDL BigDecimal); `null` for a blank value; an issue for something else. */
+export function parseDecimal(issues: Issue[], path: string, value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    return null;
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    issues.push({ path, message: 'must be a decimal number' });
+    return null;
+  }
+  return trimmed;
+}

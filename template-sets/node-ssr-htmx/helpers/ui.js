@@ -22,7 +22,7 @@ function _http(method) {
 /** `pauseSubscription` -> `pause`; the REST path suffix (`/{id}/pause` -> `pause`) wins when there is one. */
 function _actionName(method, aggregate, http) {
   if (http && http.path) {
-    const suffix = http.path.replace(/^\/\{id\}/, '').replace(/^\/+/, '');
+    const suffix = http.path.replace(/^\/\{[^}]+\}/, '').replace(/^\/+/, '');
     if (suffix) return suffix;
   }
   const bare = method.name.replace(aggregate, '').replace(aggregate.charAt(0).toLowerCase() + aggregate.slice(1), '');
@@ -39,28 +39,49 @@ function _isQuery(method, http) {
 }
 
 /**
- * Where a command goes on success: `@ui(onSuccess: "<instancePlural>List" | "<instance>Details")`, else `fallback`
- * ('list' or 'details'). This set always navigates with Post/Redirect/Get, so a bare page and "redirect:<page>"
- * both redirect. `onFailure` needs the errors of a method's result type, which nodejs-rest-api does not generate.
+ * The page of a `@ui` navigation value: 'list' (`<instancePlural>List`, needs a list method) or 'details'
+ * (`<instance>Details`, the form page of an id, needs the get method). This set always navigates with
+ * Post/Redirect/Get, so a bare page and "redirect:<page>" both redirect.
  */
-function _onSuccess(method, entity, hasGet, fallback) {
-  const ui = method.options ? method.options.ui : null;
-  if (!ui || typeof ui !== 'object') return fallback;
-  if (ui.onFailure) {
-    throw new Error('@ui onFailure of ' + method.name + ': not supported by node-ssr-htmx (no method errors)');
-  }
-  if (!ui.onSuccess) return fallback;
-  const page = String(ui.onSuccess).replace(/^redirect:/, '').trim();
+function _page(value, entity, m, method, where) {
+  const page = String(value).replace(/^redirect:/, '').trim();
   const list = String(entity.instanceNamePlural) + 'List';
   const details = String(entity.instanceName) + 'Details';
-  if (page === list) return 'list';
-  if (page === details && hasGet) return 'details';
-  throw new Error('@ui onSuccess of ' + method.name + ': unknown page "' + page + '", expected ' + list + (hasGet ? ' or ' + details : ''));
+  if (page === list && m.list) return 'list';
+  if (page === details && m.get) return 'details';
+  throw new Error('@ui ' + where + ' of ' + method + ': unknown page "' + page + '", expected ' + [m.list ? list : '', m.get ? details : ''].filter(Boolean).join(' or '));
 }
 
-/** URL a command redirects to on success: the list, or the form page of `idExpr`. */
+/** URL a command redirects to: the list, or the form page of `idExpr`. */
 function _successUrl(where, ui, idExpr) {
   return where === 'list' ? "'" + ui + "'" : '`' + ui + '/${' + idExpr + '}`';
+}
+
+/**
+ * Where a command goes: `item.successUrl` from `@ui(onSuccess)`, else `fallback` ('list' or 'details'), and
+ * `item.failures` (`[{className, url}]`) from `@ui(onFailure: { Error: page })`, each key an error of the method's
+ * result (spec:roadmap/ui-navigation#un-r4). Errors without a page keep the default: back to the form page with the message.
+ */
+function _navigation(item, method, entity, m, fallback, idExpr) {
+  const ui = method.options && typeof method.options.ui === 'object' ? method.options.ui : null;
+  item.successUrl = _successUrl(ui && ui.onSuccess ? _page(ui.onSuccess, entity, m, method.name, 'onSuccess') : fallback, m.ui, idExpr);
+  const errors = commandErrors(method);
+  item.hasErrors = errors.length > 0;
+  item.failures = [];
+  const failures = ui && ui.onFailure ? ui.onFailure : {};
+  Object.keys(failures).forEach(function (name) {
+    const error = errors.filter(function (e) { return e.name === name; })[0];
+    if (!error) {
+      throw new Error('@ui onFailure of ' + method.name + ': ' + name + ' is not an error of the method');
+    }
+    const page = _page(failures[name], entity, m, method.name, 'onFailure');
+    if (page === 'details' && !method.paramId) {
+      throw new Error('@ui onFailure of ' + method.name + ': ' + failures[name] + ' needs the id, the method has none');
+    }
+    item.failures.push({ className: error.className, url: _successUrl(page, m.ui, 'id') });
+    if (m.errorClasses.indexOf(error.className) < 0) m.errorClasses.push(error.className);
+  });
+  if (item.hasErrors) m.hasErrors = true;
 }
 
 function uiModel(service, options) {
@@ -77,6 +98,8 @@ function uiModel(service, options) {
     delete: null,
     actions: [],
     forms: [],
+    errorClasses: [],
+    hasErrors: false,
     inputs: [],
     lifecycle: entity.lifecycle ? { field: entity.lifecycle.field, type: entity.fields[entity.lifecycle.field].type, initial: entity.lifecycle.initial } : null,
   };
@@ -134,10 +157,9 @@ function uiModel(service, options) {
       }
     }
   });
-  const hasGet = !!result.get;
   const methods = service.methods;
   const url = function (item, fallback, idExpr) {
-    if (item) item.successUrl = _successUrl(_onSuccess(methods[item.method], entity, hasGet, fallback), result.ui, idExpr);
+    if (item) _navigation(item, methods[item.method], entity, result, fallback, idExpr);
   };
   url(result.create, 'details', 'created.id');
   if (result.create) result.create.usesCreated = result.create.successUrl.indexOf('created') >= 0;
@@ -152,7 +174,7 @@ function uiModel(service, options) {
     aggSend: aggSend,
     aggPage: !!result.get || aggSend,
     toForm: !!result.get,
-    conflict: !!result.update || result.actions.length > 0,
+    conflict: !!result.update || result.actions.length > 0 || !!(result.delete && result.delete.hasErrors),
     actions: result.actions.length > 0,
     forms: result.forms.length > 0,
     actionGuard: !!result.get && result.actions.some(function (action) { return !!action.input; }),
@@ -227,7 +249,7 @@ function formValueExpr(field, ref) {
   if (field.isEnum) {
     return required ? _lower(field.type) + 'Name(' + ref + ')' : ref + " == null ? '' : " + _lower(field.type) + 'Name(' + ref + ')';
   }
-  if (field.type === 'LocalDate') return required ? ref : ref + " ?? ''";
+  if (field.type === 'LocalDate' || field.type === 'BigDecimal') return required ? ref : ref + " ?? ''";
   if (field.type === 'Integer' || field.type === 'Long') {
     return required ? 'String(' + ref + ')' : ref + " == null ? '' : String(" + ref + ')';
   }
@@ -247,6 +269,10 @@ function writeValueExpr(field, entity, options) {
     const names = members.length > 1 ? members.slice(0, -1).join(', ') + ' or ' + members[members.length - 1] : members[0];
     const call = 'parseEnum(issues, \'' + field.name + '\', ' + ref + ', ' + _lower(field.type) + 'FromName, \'' + names + '\', ' + required + ')';
     return call + ' ?? ' + (required ? field.type + '.' + members[0] : 'null');
+  }
+  if (field.type === 'BigDecimal') {
+    const call = "parseDecimal(issues, '" + field.name + "', " + ref + ')';
+    return required ? call + " ?? ''" : call;
   }
   if (field.type === 'LocalDate') {
     const call = "parseDate(issues, '" + field.name + "', " + ref + ')';
@@ -270,6 +296,7 @@ function formParsers(ui, options) {
     if (skipLifecycle && entity.lifecycle && entity.lifecycle.field === field.name) return;
     if (field.isEnum) add('parseEnum');
     if (field.type === 'LocalDate') add('parseDate');
+    if (field.type === 'BigDecimal') add('parseDecimal');
     if (field.type === 'Integer' || field.type === 'Long') add('parseNumber');
   };
   Object.values(entity.fields).forEach(function (f) { check(f, true); });

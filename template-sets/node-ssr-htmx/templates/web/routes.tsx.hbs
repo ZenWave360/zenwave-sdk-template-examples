@@ -5,6 +5,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { {{aggregate.className}}Operations } from '../../application/{{kebabCase service.name}}.js';
 import {
+{{~#if m.hasErrors}}
+  CommandError,
+{{~/if}}
 {{~#if m.flags.conflict}}
   ConflictError,
 {{~/if}}
@@ -12,6 +15,9 @@ import {
   EventPublishError,
   InvalidTransitionError,
 } from '../../domain/errors.js';
+{{~#if m.errorClasses}}
+import { {{#each m.errorClasses as |className|}}{{className}}{{#unless @last}}, {{/unless}}{{/each}} } from '../../domain/{{aggregate.kebabCase}}-errors.js';
+{{~/if}}
 {{~#if m.flags.commands}}
 import { withActor } from '../../../infrastructure/web/actor.js';
 {{~/if}}
@@ -133,6 +139,16 @@ export async function {{aggregate.instanceName}}Routes(
         message: '{{humanize aggregate.className}} created.',
       });
     } catch (error) {
+{{~#each m.create.failures as |failure|}}
+      if (error instanceof {{failure.className}}) {
+        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
+      }
+{{~/each}}
+{{~#if m.create.hasErrors}}
+      if (error instanceof CommandError) {
+        return send{{#if m.create.onAggregate}}{{aggregate.className}}Form{{else}}{{capitalize m.create.method}}{{/if}}(request, reply, 422, { form, errors: noErrors, message: error.message });
+      }
+{{~/if}}
       if (error instanceof DomainError) {
         return send{{#if m.create.onAggregate}}{{aggregate.className}}Form{{else}}{{capitalize m.create.method}}{{/if}}(request, reply, 422, { form, errors: fieldErrors(error.issues) });
       }
@@ -176,6 +192,16 @@ export async function {{aggregate.instanceName}}Routes(
         message: '{{humanize aggregate.className}} saved.',
       });
     } catch (error) {
+{{~#each m.update.failures as |failure|}}
+      if (error instanceof {{failure.className}}) {
+        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
+      }
+{{~/each}}
+{{~#if m.update.hasErrors}}
+      if (error instanceof CommandError) {
+        return rejected(request, reply, id, error.message);
+      }
+{{~/if}}
       if (error instanceof DomainError) {
         return send{{aggregate.className}}Form(request, reply, 422, {
           id,
@@ -222,7 +248,23 @@ export async function {{aggregate.instanceName}}Routes(
     if (id == null) {
       return notFound(request, reply);
     }
+{{~#if m.delete.hasErrors}}
+    try {
+      await withActor(request.actor, () => service.{{m.delete.method}}(id));
+    } catch (error) {
+{{~#each m.delete.failures as |failure|}}
+      if (error instanceof {{failure.className}}) {
+        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
+      }
+{{~/each}}
+      if (error instanceof CommandError) {
+        return rejected(request, reply, id, error.message);
+      }
+      throw error;
+    }
+{{~else}}
     await withActor(request.actor, () => service.{{m.delete.method}}(id));
+{{~/if}}
     return redirect(request, reply, {{{m.delete.successUrl}}}, {
       kind: 'success',
       message: '{{humanize aggregate.className}} deleted.',
@@ -286,6 +328,16 @@ export async function {{aggregate.instanceName}}Routes(
       });
 {{~/if}}
     } catch (error) {
+{{~#each action.failures as |failure|}}
+      if (error instanceof {{failure.className}}) {
+        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
+      }
+{{~/each}}
+{{~#if action.hasErrors}}
+      if (error instanceof CommandError) {
+        return rejected(request, reply, id, error.message);
+      }
+{{~/if}}
 {{~#if action.input}}
       if (error instanceof DomainError) {
         return send{{action.className}}(request, reply, 422, { id, form, errors: fieldErrors(error.issues) });
@@ -323,6 +375,15 @@ export async function {{aggregate.instanceName}}Routes(
   });
 {{/if}}{{/each}}
   app.setErrorHandler((error, request, reply) => {
+{{~#if m.hasErrors}}
+    if (error instanceof CommandError) {
+      return sendError(request, reply, {
+        status: 422,
+        title: error.error,
+        message: error.message,
+      });
+    }
+{{~/if}}
     if (error instanceof EventPublishError) {
       request.log.error({ err: error.cause }, error.message);
       return sendError(request, reply, {
