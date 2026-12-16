@@ -39,7 +39,7 @@ tests/unit, tests/integration, tests/e2e, tests/support
 
 ## How it works
 
-- **Backend.** Same as nodejs-rest-api: aggregate repository, optimistic locking (409), `AsyncLocalStorage` transactions, events published after commit with no outbox.
+- **Backend.** Same as nodejs-rest-api: aggregate repository, optimistic locking (409), `AsyncLocalStorage` transactions, an event facade per service, events published after commit with no outbox by one Kafka producer (`src/event-publisher.ts`), each event to the topic of its `@asyncapi`, enums in the `domain/` of the first aggregate that uses them.
 - **Routes from the service.** `helpers/ui.js` (`uiModel`) classifies the methods with `methodRole` of nodejs-rest-api (`helpers/model.js`), the same function the backend uses. A method is a query (no input, a return, no `@transition`: GET) or a command (POST); `@get/@post/@put/@delete` override the verb and the path suffix of commands.
 
   | Role | Shape | Route |
@@ -62,7 +62,7 @@ tests/unit, tests/integration, tests/e2e, tests/support
 
 | Kind | Files | On regeneration |
 |---|---|---|
-| Generated | `README.md`, prisma schema and migration, `src/{app,main,config,navigation}.ts`, `tests/support/infra.ts`, per aggregate the domain/persistence/publisher files, per service `define-<s>.ts`, per `@ui` service `<a>-form.ts` | overwritten |
+| Generated | `README.md`, prisma schema and migration, `src/{app,main,config,navigation}.ts`, `tests/support/infra.ts`, per aggregate the domain/persistence files, `src/event-publisher.ts`, per service `define-<s>.ts` and `<s>-events.ts`, per `@ui` service `<a>-form.ts` | overwritten |
 | Runtime | `src/infrastructure/**`, `src/styles/app.css`, Playwright setups, `tests/unit/define-service.test.ts` (build and tooling files, `package.json` and `scripts/` live in `archetypes/node`) | overwritten; `raw: true`, copied as is |
 | Extension points | per `@ui` service `<a>-routes.tsx`, `views/<a>-list.tsx`, `views/<a>-form.tsx`; service, invariants and search as in nodejs-rest-api | written once (`overwrite: false`) |
 | Not generated | AsyncAPI/Avro contracts in `specs/`, behavioural tests (`tests/unit`, `tests/integration`, `tests/e2e`) | — |
@@ -79,15 +79,17 @@ Section `backend-node-ssr-htmx` in `zenwave-templates.yml`, run by `ZdlProjectPl
 | `project/config.ts` (shared), `project/{app,main}.ts` | single | `src/` |
 | `web/navigation.ts` | single | `src/navigation.ts` |
 | `tests/infra.ts` (shared) | single | `tests/support/infra.ts` |
-| `domain/{aggregate,events}.ts`, `domain/errors.ts` (shared) | entity (`@aggregate`) | `src/<a>/domain/` |
+| `domain/aggregate.ts`, `domain/errors.ts` (shared) | entity (`@aggregate`) | `src/<a>/domain/` |
+| `domain/events.ts` (shared) | entity (`@aggregate` that declares events) | `src/<a>/domain/events.ts` |
 | `domain/command-errors.ts` (shared) | entity (`@aggregate` whose services declare errors) | `src/<a>/domain/<a>-errors.ts` |
 | `domain/invariants.ts` (shared) | entity (`@aggregate`) | `src/<a>/domain/<a>-invariants.ts` (extension) |
-| `domain/enum.ts` (shared) | enum | `src/<a>/domain/<enum>.ts` |
+| `domain/enum.ts` (shared) | enum | `src/<a>/domain/<enum>.ts` (`<a>`: the first aggregate that uses it) |
 | `application/repository.ts` (shared) | entity (`@aggregate`) | `src/<a>/application/<a>-repository.ts` |
 | `application/service.ts` (shared) | service | `src/<a>/application/<s>.ts` (extension) |
 | `application/define-service.ts` (shared) | service | `src/<a>/application/define-<s>.ts` |
+| `application/service-events.ts` (shared) | service (that emits events) | `src/<a>/application/<s>-events.ts` |
 | `persistence/{repository,search}.ts` (shared) | entity (`@aggregate`) | `src/<a>/persistence/` (search is an extension) |
-| `adapters/publisher.ts` (shared) | entity (`@aggregate`) | `src/<a>/adapters/messaging/<a>-event-publisher.ts` |
+| `project/event-publisher.ts` (shared) | single (when the ZDL has events) | `src/event-publisher.ts` |
 | `web/form.ts` | service (`@ui`) | `src/<a>/adapters/web/<a>-form.ts` |
 | `helpers/ui.js` | helper | `uiModel`, `formEnums`, `formParsers`, `formValueExpr`, `writeValueExpr`... (no output) |
 | `web/routes.tsx` | service (`@ui`) | `src/<a>/adapters/web/<a>-routes.tsx` (extension) |

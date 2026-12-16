@@ -10,7 +10,9 @@ import { {{aggregate.instanceName}}Routes } from './{{aggregate.kebabCase}}/adap
 {{~/if}}
 import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
 {{~/with}}{{/each}}
-import type { IntegrationEvent } from './{{firstServiceAggregateFolder zdl}}/domain/events.js';
+{{~#if (hasEvents zdl)}}
+import type { IntegrationEvent } from './event-publisher.js';
+{{~/if}}
 import {
   createTransactionManager,
   type PublishEvents,
@@ -27,7 +29,7 @@ import { registerSecurityHeaders } from './infrastructure/web/security-headers.j
 export type BuildAppOptions = {
   config: AppConfig;
   prisma: PrismaClient;
-  publish?: PublishEvents<IntegrationEvent>;
+  publish?: PublishEvents<{{#if (hasEvents zdl)}}IntegrationEvent{{else}}never{{/if}}>;
   logger?: boolean;
 };
 

@@ -6,7 +6,9 @@ import { create{{service.name}} } from './{{aggregate.kebabCase}}/application/de
 import { register{{aggregate.className}}Routes } from './{{aggregate.kebabCase}}/adapters/rest/{{aggregate.kebabCase}}-routes.js';
 import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
 {{~/with}}{{/each}}
-import type { IntegrationEvent } from './{{firstServiceAggregateFolder zdl}}/domain/events.js';
+{{~#if (hasEvents zdl)}}
+import type { IntegrationEvent } from './event-publisher.js';
+{{~/if}}
 {{~#if (hasAuditing zdl)}}
 import { currentActor } from './infrastructure/http/actor.js';
 {{~/if}}
@@ -18,7 +20,7 @@ import {
 export type BuildAppOptions = {
   config: AppConfig;
   prisma: PrismaClient;
-  publish?: PublishEvents<IntegrationEvent>;
+  publish?: PublishEvents<{{#if (hasEvents zdl)}}IntegrationEvent{{else}}never{{/if}}>;
   logger?: boolean;
 };
 
@@ -52,8 +54,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       ],
     },
   });
-{{#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
-  register{{aggregate.className}}Routes(app, { service: {{uncapFirst service.name}}, config: options.config });
+
+  // each aggregate's routes in an encapsulated plugin: its error handler answers only for them
+{{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
+  await app.register(async (scope) => {
+    register{{aggregate.className}}Routes(scope, { service: {{uncapFirst service.name}}, config: options.config });
+  });
 {{~/with}}{{/each}}
   return app;
 }

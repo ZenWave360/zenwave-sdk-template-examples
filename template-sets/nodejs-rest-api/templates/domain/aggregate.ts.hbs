@@ -2,7 +2,7 @@
 import { ConflictError, DomainError, {{#if (hasTransitionGuard entity zdl)}}InvalidTransitionError, {{/if}}type FieldIssue } from './errors.js';
 import { enforce{{entity.className}}Invariants } from './{{entity.kebabCase}}-invariants.js';
 {{~#each (entityEnums entity zdl) as |enumName|}}
-import { is{{enumName}}, {{#if (hasTransitionGuard entity zdl)}}{{#if (eq enumName (lifecycleType entity))}}{{uncapFirst enumName}}Name, {{/if}}{{/if}}type {{enumName}} } from './{{kebabCase enumName}}.js';
+import { is{{enumName}}, {{#if (hasTransitionGuard entity zdl)}}{{#if (eq enumName (lifecycleType entity))}}{{uncapFirst enumName}}Name, {{/if}}{{/if}}type {{enumName}} } from '{{enumDir enumName entity zdl "./" "../../"}}{{kebabCase enumName}}.js';
 {{~/each}}
 {{~#each entity.fields as |field|}}{{#if field.validations.pattern}}
 

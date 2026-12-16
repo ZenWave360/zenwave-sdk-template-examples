@@ -1,0 +1,89 @@
+/**
+ * Several aggregates and enums: each enum lives in the domain folder of the first aggregate that uses it,
+ * the other aggregates import it from there.
+ * Region is shared by both aggregates; TicketStatus belongs to the second one; Priority is used by an input and an event.
+ * Each aggregate declares its own events; each event goes to the topic of its @asyncapi.
+ */
+config {
+    title "Multi-aggregate enums"
+    basePackage "com.example.support"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+enum Region { EU, US, APAC }
+enum TicketStatus { OPEN, CLOSED }
+enum Priority { LOW, HIGH }
+
+@aggregate
+entity Agent {
+    name String required maxlength(100)
+    region Region required
+}
+
+@aggregate
+@lifecycle(field: status, initial: OPEN)
+entity Ticket {
+    subject String required maxlength(200)
+    region Region required
+    status TicketStatus required
+}
+
+input EscalateInput {
+    priority Priority required
+}
+
+@copy(Agent)
+@asyncapi({ channel: "AgentsChannel", topic: "agents" })
+event AgentRegistered {
+    id Long required
+}
+
+@copy(Ticket)
+@asyncapi({ channel: "TicketsChannel", topic: "tickets" })
+event TicketOpened {
+    id Long required
+}
+
+@asyncapi({ channel: "TicketsChannel", topic: "tickets" })
+event TicketEscalated {
+    id Long required
+    priority Priority required
+}
+
+@ui("/agents")
+@rest("/agents")
+service AgentService for (Agent) {
+    @post
+    createAgent(Agent) Agent withEvents AgentRegistered
+
+    @get("/{id}")
+    getAgent(id) Agent?
+
+    @get
+    @paginated
+    listAgents() Agent[]
+}
+
+@ui("/tickets")
+@rest("/tickets")
+service TicketService for (Ticket) {
+    @post
+    @transition(to: OPEN)
+    createTicket(Ticket) Ticket withEvents TicketOpened
+
+    @post("/{id}/escalate")
+    escalateTicket(id, EscalateInput) Ticket withEvents TicketEscalated
+
+    @post("/{id}/close")
+    @transition(from: OPEN, to: CLOSED)
+    closeTicket(id) Ticket
+
+    @get("/{id}")
+    getTicket(id) Ticket?
+
+    @get
+    @paginated
+    listTickets() Ticket[]
+}

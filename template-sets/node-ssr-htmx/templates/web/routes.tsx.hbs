@@ -12,7 +12,6 @@ import {
   ConflictError,
 {{~/if}}
   DomainError,
-  EventPublishError,
   InvalidTransitionError,
 } from '../../domain/errors.js';
 {{~#if m.errorClasses}}
@@ -21,6 +20,7 @@ import { {{#each m.errorClasses as |className|}}{{className}}{{#unless @last}}, 
 {{~#if m.flags.commands}}
 import { withActor } from '../../../infrastructure/web/actor.js';
 {{~/if}}
+import { EventPublishError } from '../../../infrastructure/messaging/event-publish-error.js';
 import { sendError } from '../../../infrastructure/web/error-page.js';
 {{~#if m.flags.noErrors}}
 import { {{#if m.flags.validates}}fieldErrors, {{/if}}noErrors } from '../../../infrastructure/web/fields.js';

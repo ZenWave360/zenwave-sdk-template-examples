@@ -1,20 +1,19 @@
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-{{~#if (hasEvents zdl)}}{{#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
-import { create{{aggregate.className}}EventPublisher } from './{{aggregate.kebabCase}}/adapters/messaging/{{aggregate.kebabCase}}-event-publisher.js';
-{{~/with}}{{/each}}{{/if}}
+{{~#if (hasEvents zdl)}}
+import { createEventPublisher } from './event-publisher.js';
+{{~/if}}
 import { createPrismaClient } from './infrastructure/database/prisma.js';
 
 const config = loadConfig();
 const prisma = createPrismaClient(config.databaseUrl);
-{{~#if (hasEvents zdl)}}{{#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
-const publisher = create{{aggregate.className}}EventPublisher({
+{{~#if (hasEvents zdl)}}
+const publisher = createEventPublisher({
   brokers: config.kafkaBrokers,
   clientId: '{{packageName}}',
   schemaRegistryUrl: config.schemaRegistryUrl,
-  topic: config.topic,
+  topics: config.topics,
 });
-{{~/with}}{{/each}}
 
 await publisher.start();
 {{~/if}}

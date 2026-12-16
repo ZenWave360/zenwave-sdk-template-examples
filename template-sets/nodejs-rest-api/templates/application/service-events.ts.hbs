@@ -1,0 +1,33 @@
+{{~#each (serviceEventCopyTypes service zdl) as |source|}}
+import type { {{source.className}} } from '{{source.file}}.js';
+{{~/each}}
+{{~#each (serviceEventImports service zdl) as |group|}}
+import {
+{{~#each group.builders as |builder|}}
+  {{builder.name}} as {{builder.alias}},
+{{~/each}}
+{{~#each group.types as |type|}}
+  type {{type}},
+{{~/each}}
+} from '{{group.dir}}events.js';
+{{~/each}}
+
+/**
+ * Events the {{service.name}} publishes, one method per event. Each call queues the event in the open
+ * transaction; it is published after the commit (none on rollback).
+ */
+export type {{service.name}}Events = {
+{{~#each (serviceEventMethods service zdl) as |m|}}
+  {{m.name}}({{#if (eq m.kind "keyed")}}key: number, {{/if}}{{m.param}}: {{m.type}}): void;
+{{~/each}}
+};
+
+/** Queues into the transaction manager (`deps.transactions`, structurally: only `enqueue` is used). */
+export function create{{service.name}}Events(queue: { enqueue(event: unknown): void }): {{service.name}}Events {
+  return {
+{{~#each (serviceEventMethods service zdl) as |m|}}
+    {{m.name}}: ({{#if (eq m.kind "keyed")}}key, {{/if}}{{m.param}}) => queue.enqueue({{m.builder}}({{#if (eq m.kind "keyed")}}key, {{/if}}{{m.param}})),
+{{~/each}}
+  };
+}
+{{!-- Event facade of a service: what its methods publish, queued in the transaction. Slot: service (with events). --}}

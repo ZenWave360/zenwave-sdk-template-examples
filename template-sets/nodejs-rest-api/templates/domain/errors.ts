@@ -44,13 +44,3 @@ export class CommandError<Data = undefined> extends Error {
     this.data = data;
   }
 }
-
-export class EventPublishError extends Error {
-  override readonly cause: unknown;
-
-  constructor(cause: unknown) {
-    super('database committed but event publication failed');
-    this.name = 'EventPublishError';
-    this.cause = cause;
-  }
-}

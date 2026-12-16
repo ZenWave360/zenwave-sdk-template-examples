@@ -25,7 +25,7 @@ import {
 {{~#if e.withName}}
   {{e.lower}}Name,
 {{~/if}}
-} from '../../domain/{{kebabCase e.name}}.js';
+} from '{{enumDir e.name aggregate zdl "../../domain/" "../../../"}}{{kebabCase e.name}}.js';
 {{~/each}}
 import {
 {{~#if lastCollection}}

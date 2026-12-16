@@ -1,6 +1,6 @@
 # nodejs-rest-api: architecture
 
-A TypeScript backend generated from a ZDL model: one aggregate with owned entities, a REST API from the ZDL `@rest` annotations, and Kafka events from `@asyncapi`.
+A TypeScript backend generated from a ZDL model: one or more aggregates with owned entities, a REST API from the ZDL `@rest` annotations, and Kafka events from `@asyncapi`.
 
 ## Stack
 
@@ -24,13 +24,13 @@ No DI container, no base classes, no framework of our own. Wiring is plain funct
 ```
 src/
   <aggregate>/
-    domain/          types, commands, invariants, events (no Fastify, Prisma or Kafka imports)
-    application/     service functions, repository port, transactional service definition
+    domain/          types, commands, invariants, the events it declares, its enums (no Fastify, Prisma or Kafka imports)
+    application/     service functions, repository port, transactional service definition, event facade per service
     persistence/     Prisma repository and search
     adapters/rest/   Fastify routes and DTO mapping
-    adapters/messaging/  Kafka publisher
   infrastructure/    runtime code with no entity names (database, http, messaging, transactions)
   app.ts             composition
+  event-publisher.ts the app's Kafka producer: every event, each to its topic
   main.ts            process entry point
   config.ts          environment configuration
 prisma/              schema.prisma and migrations
@@ -41,20 +41,21 @@ tests/unit, tests/integration, tests/support
 ## How it works
 
 - **Aggregate persistence.** The repository exposes aggregate operations only (insert, find, update, delete, search). Value objects stored as JSON (`@json` arrays) are a JSONB column; owned entities are child rows. An update applies an explicit change list built by the domain (`create`, `update`, `delete` of owned entities) with Prisma nested writes. No dirty checking, no Unit of Work.
-- **Methods by shape.** `methodRole` (`helpers/model.js`) classifies each service method: list (`@paginated`, with or without a criteria input), get, create (the aggregate, or an input), update (the aggregate), delete, action (id plus an optional input), other (a typed stub that throws, `TODO: implement`). An action loads the aggregate, rejects it with `InvalidTransitionError` if its `@lifecycle` field is not in the `from` of the method `@transition`, validates the input, copies the input fields of the same name, sets the field to `to` and updates. Create from an input sets the lifecycle field to `to` (else `initial`). A `@transition` with several `to` states keeps the current state with a `TODO` naming them, and alternative events (`withEvents [A | B]`) get a `TODO` instead of an `enqueue`: the body picks one. Not found returns `null`.
+- **Methods by shape.** `methodRole` (`helpers/model.js`) classifies each service method: list (`@paginated`, with or without a criteria input), get, create (the aggregate, or an input), update (the aggregate), delete, action (id plus an optional input), other (a typed stub that throws, `TODO: implement`). An action loads the aggregate, rejects it with `InvalidTransitionError` if its `@lifecycle` field is not in the `from` of the method `@transition`, validates the input, copies the input fields of the same name, sets the field to `to` and updates. Create from an input sets the lifecycle field to `to` (else `initial`). A `@transition` with several `to` states keeps the current state with a `TODO` naming them, and alternative events (`withEvents [A | B]`) get a `TODO` naming the facade calls: the body picks one. Not found returns `null`.
 - **Optimistic locking.** `updateMany` on `id` plus `version`; zero rows updated becomes a 409.
 - **Transactions.** `defineService(operations, { transactional: [...] })` wraps the listed service functions. The transaction client and the pending events live in `AsyncLocalStorage`; repositories read the current client from there. Nested calls join the open transaction (REQUIRED). Service functions never receive or open a transaction.
-- **Events.** Commands queue integration events during the transaction. They are published to Kafka only after the commit. A rollback publishes nothing.
+- **Events.** Each event is declared in the `domain/events.ts` of one aggregate: its `@copy` aggregate, else the aggregate of the first service that emits it, else the first aggregate. Each service publishes through its facade, `application/<s>-events.ts`, one method per event (`deps.events.ticketOpened(saved)`): a `@copy` event takes the aggregate, another its payload (and the key when it has no `id`). The generated bodies fill a payload from the saved aggregate or the input (fields of the same name and type, enums by name) and mark the rest `TODO`. The facade queues the event in the transaction; it is published to Kafka only after the commit. A rollback publishes nothing.
 - **Delivery limits.** There is no outbox. If the process dies or Kafka rejects the record after the commit, the change is stored and the event is lost. A failed publish returns 500 stating the change was committed. No retry.
 - **Command outcomes** ([CO-R12](https://github.com/ZenWave360/zenwave-specs/blob/main/dsl-kotlin/command-outcomes.md#co-r12)). Each error of a method union (`Payment | VoidFailed | PaymentNotFound`) is a class in `src/<a>/domain/<a>-errors.ts`, `<Error>Error extends CommandError` (`domain/errors.ts`): `error` is the ZDL name, `data` the error `output` (its type is generated beside the inputs), the message the Problem Details `detail` (default the name). An error named `*Error` that is not an output keeps its name. The service functions document them with `@throws`; their bodies throw them (hand-written). `@commitOn(VoidFailed)` becomes `commitOn` in `define-<s>.ts`: the transaction manager commits, publishes the events, then rethrows; any other error rolls back. A nested call joins the open transaction, so only the outermost `commitOn` decides.
-- **REST.** One route per method with an HTTP annotation (`helpers/rest.js`, `restRoutes`): its verb and path, the id read from the path variable (`/{paymentId}/void` reads `paymentId`), the body from the method input (the aggregate or an input, schemas from the OpenAPI components at startup). Status: the annotation `status`, else 204 without a return, 201 for POST, 200 otherwise. A `Blob`/`AnyBlob`/`ImageBlob` return is sent as `application/octet-stream` (`Content-Disposition: inline`), a primitive return as JSON. A `CommandError` answers Problem Details (`application/problem+json`: `title` and `error` the error name, `detail` the message, `data` the output) with the status of `@post(errors: { VoidFailed: 409 })`, else 422 ([CO-R15](https://github.com/ZenWave360/zenwave-specs/blob/main/dsl-kotlin/command-outcomes.md#co-r15)). Handlers map DTOs with plain functions and call the service. Basic auth; the user name is the audit actor (a separate `AsyncLocalStorage` value).
-- **Kafka.** One topic per `@asyncapi({ topic })`, overridable by environment variable. Values in Confluent Avro wire format, schemas registered with TopicRecordNameStrategy so several record types share a topic. Key is the aggregate id. CloudEvents headers `ce-*`.
+- **REST.** One route per method with an HTTP annotation (`helpers/rest.js`, `restRoutes`): its verb and path, the id read from the path variable (`/{paymentId}/void` reads `paymentId`), the body from the method input (the aggregate or an input, schemas from the OpenAPI components at startup). Status: the annotation `status`, else 204 without a return, 201 for POST, 200 otherwise. A `Blob`/`AnyBlob`/`ImageBlob` return is sent as `application/octet-stream` (`Content-Disposition: inline`), a primitive return as JSON. A `CommandError` answers Problem Details (`application/problem+json`: `title` and `error` the error name, `detail` the message, `data` the output) with the status of `@post(errors: { VoidFailed: 409 })`, else 422 ([CO-R15](https://github.com/ZenWave360/zenwave-specs/blob/main/dsl-kotlin/command-outcomes.md#co-r15)). Handlers map DTOs with plain functions and call the service. Each aggregate's routes are an encapsulated Fastify plugin, so its error handler answers only for them. Basic auth; the user name is the audit actor (a separate `AsyncLocalStorage` value).
+- **Kafka.** One producer for the app (`src/event-publisher.ts`, the union of every aggregate's events). Each event goes to the topic of its `@asyncapi({ topic })` (`events` without one); `config.topics` has one entry per topic, overridable by `KAFKA_<TOPIC>_TOPIC`. Events that share a topic keep their order per key. Values in Confluent Avro wire format, schemas registered with TopicRecordNameStrategy so several record types share a topic. Key is the aggregate id. CloudEvents headers `ce-*`; `ce-source` is the aggregate that declares the event.
+- **Enums.** Each enum lives in the `domain/` of the first aggregate that uses it (fields, owned entities, service inputs; else the first aggregate); other aggregates import it from there.
 
 ## Generated, runtime, extension points
 
 | Kind | Files | On regeneration |
 |---|---|---|
-| Generated | domain types and events, enums, repository port and Prisma repository, transactional service definition, DTOs, routes, publisher, `schema.prisma`, initial migration, `app.ts`, `main.ts`, `config.ts`, project files | overwritten |
+| Generated | domain types and events, enums, repository port and Prisma repository, transactional service definition, event facades, DTOs, routes, event publisher, `schema.prisma`, initial migration, `app.ts`, `main.ts`, `config.ts`, project files | overwritten |
 | Runtime | `src/infrastructure/**`, `tests/support/global-setup.ts`, `tests/unit/define-service.test.ts` | overwritten; `raw: true` entries, copied as is |
 | Extension points | `src/<a>/application/<service>.ts` (command bodies), `src/<a>/domain/<a>-invariants.ts`, `src/<a>/persistence/<a>-search.ts` | written once (`overwrite: false`) |
 | Not generated | contract files (from `ZDLToOpenAPIPlugin` / `ZDLToAsyncAPIPlugin`), behavioural and integration tests | — |
@@ -69,21 +70,23 @@ Section `backend-typescript` in `zenwave-templates.yml`, run by `ZdlProjectPlugi
 | `project/{README.md,schema.prisma,migration.sql,config.ts,app.ts,main.ts}` | single | project root (build and tooling files: `archetypes/node`) |
 | `project/schema.prisma`, `project/migration.sql` | single | `prisma/` |
 | `project/{app,main,config}.ts` | single | `src/` |
+| `project/event-publisher.ts` | single (when the ZDL has events) | `src/event-publisher.ts` |
 | `tests/infra.ts` | single | `tests/support/infra.ts` |
-| `domain/aggregate.ts`, `domain/events.ts`, `domain/errors.ts` | entity (`@aggregate`) | `src/<a>/domain/` |
+| `domain/aggregate.ts`, `domain/errors.ts` | entity (`@aggregate`) | `src/<a>/domain/` |
+| `domain/events.ts` | entity (`@aggregate` that declares events) | `src/<a>/domain/events.ts` |
 | `domain/command-errors.ts` | entity (`@aggregate` whose services declare errors) | `src/<a>/domain/<a>-errors.ts` |
 | `helpers/model.js` | helper | `methodRole`, `transitionFrom`, `serviceInputs`, `entityEnums`, `commandErrors`, `returnKind`... (no output) |
 | `helpers/rest.js` | helper | `restRoutes` and what the routes import (no output) |
 | `domain/invariants.ts` | entity (`@aggregate`) | `src/<a>/domain/<a>-invariants.ts` (extension) |
-| `domain/enum.ts` | enum | `src/<a>/domain/<enum>.ts` |
+| `domain/enum.ts` | enum | `src/<a>/domain/<enum>.ts` (`<a>`: the first aggregate that uses it) |
 | `application/repository.ts` | entity (`@aggregate`) | `src/<a>/application/<a>-repository.ts` |
 | `application/service.ts` | service | `src/<a>/application/<s>.ts` (extension) |
 | `application/define-service.ts` | service | `src/<a>/application/define-<s>.ts` |
+| `application/service-events.ts` | service (that emits events) | `src/<a>/application/<s>-events.ts` |
 | `persistence/repository.ts` | entity (`@aggregate`) | `src/<a>/persistence/<a>-repository.ts` |
 | `persistence/search.ts` | entity (`@aggregate`) | `src/<a>/persistence/<a>-search.ts` (extension) |
 | `adapters/dto.ts` | entity (`@aggregate`) | `src/<a>/adapters/rest/dto.ts` |
 | `adapters/routes.ts` | service | `src/<a>/adapters/rest/<a>-routes.ts` |
-| `adapters/publisher.ts` | entity (`@aggregate`) | `src/<a>/adapters/messaging/<a>-event-publisher.ts` |
 
 Options: `packageName` (required: npm name and Kafka client id) and `basePath` (default `/api`).
 
@@ -98,6 +101,6 @@ Options: `packageName` (required: npm name and Kafka client id) and `basePath` (
 
 ## Limits
 
-The templates cover what the sample shows: one `@aggregate` root per service, owned one-to-many entities, `@json` arrays of embedded entities, enums with explicit values, `String`/`Integer`/`Long`/`Boolean`/`LocalDate`/`BigDecimal` fields (`Long` is a `number` in the domain, a `BIGINT` column; `LocalDate` is `yyyy-mm-dd` in the domain, a `DATE` column; `BigDecimal` a decimal string in the domain, a `DECIMAL(65,30)` column and an OpenAPI `number` in the REST body; not in owned entities), enum fields on the aggregate (stored as integers, the position when the ZDL gives no value; names in the REST body), inputs of create and action methods (enum fields of an input are not mapped from the REST body), `@lifecycle` and `@transition`, a model without events, CRUD plus one `@paginated` search, events that copy the aggregate or carry its id (an event without `id` takes the key as a parameter), one Kafka topic, command outcomes, several aggregates without enums (the target of an enum joins the names of every aggregate). Other ZDL features need template work. The error statuses live in each routes file and Fastify keeps one error handler: with several services, the last one registered answers for all.
+The templates cover what the sample shows: one `@aggregate` root per service, owned one-to-many entities, `@json` arrays of embedded entities, enums with explicit values, `String`/`Integer`/`Long`/`Boolean`/`LocalDate`/`BigDecimal` fields (`Long` is a `number` in the domain, a `BIGINT` column; `LocalDate` is `yyyy-mm-dd` in the domain, a `DATE` column; `BigDecimal` a decimal string in the domain, a `DECIMAL(65,30)` column and an OpenAPI `number` in the REST body; not in owned entities), enum fields on the aggregate (stored as integers, the position when the ZDL gives no value; names in the REST body), inputs of create and action methods, `@lifecycle` and `@transition`, a model without events, CRUD plus one `@paginated` search, events that copy the aggregate or carry its id (an event without `id` takes the key as a parameter), a Kafka topic per `@asyncapi` topic, command outcomes, several aggregates with shared enums. Other ZDL features need template work.
 
 Known SDK gaps that affect this set are tracked in the SDK: `plugins/backend-application-default/TEMPLATE-SETS-GAPS.md` (no `.ts`/`.prisma` formatter, whitespace handling, no string split helper for deriving `packageName` from `basePackage`, among others).

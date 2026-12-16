@@ -6,8 +6,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../../../config.js';
 import type { {{aggregate.className}}Operations } from '../../application/{{kebabCase service.name}}.js';
-import { {{#if (serviceHasCommandErrors service)}}CommandError, {{/if}}ConflictError, DomainError, EventPublishError } from '../../domain/errors.js';
+import { {{#if (serviceHasCommandErrors service)}}CommandError, {{/if}}ConflictError, DomainError } from '../../domain/errors.js';
 import { withActor } from '../../../infrastructure/http/actor.js';
+import { EventPublishError } from '../../../infrastructure/messaging/event-publish-error.js';
 import { loadOpenApiDocument, requestSchema } from '../../../infrastructure/http/openapi.js';
 import {
 {{~#if paginated}}

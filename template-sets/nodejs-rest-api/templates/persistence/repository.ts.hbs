@@ -8,7 +8,7 @@ import type {
 import type { {{#each entity.fields as |field|}}{{#if field.options.json}}{{field.type}}, {{/if}}{{/each}}{{entity.className}}{{#if paginated}}, Page, PageRequest{{/if}}{{#each entity.relationships as |rel|}}{{#if rel.ownerSide}}, {{rel.otherEntityName}}{{/if}}{{/each}} } from '../domain/{{entity.kebabCase}}.js';
 import { ConflictError } from '../domain/errors.js';
 {{~#each (fieldEnums entity zdl) as |enumName|}}
-import { is{{enumName}} } from '../domain/{{kebabCase enumName}}.js';
+import { is{{enumName}} } from '{{enumDir enumName entity zdl "../domain/" "../../"}}{{kebabCase enumName}}.js';
 {{~/each}}
 import type {
   DbClient,

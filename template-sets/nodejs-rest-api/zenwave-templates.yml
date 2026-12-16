@@ -39,6 +39,10 @@ generators:
         target: src/infrastructure/messaging/avro.ts
         raw: true
       - slot: single
+        template: templates/runtime/src/infrastructure/messaging/event-publish-error.ts
+        target: src/infrastructure/messaging/event-publish-error.ts
+        raw: true
+      - slot: single
         template: templates/runtime/src/infrastructure/transactions/define-service.ts
         target: src/infrastructure/transactions/define-service.ts
         raw: true
@@ -78,6 +82,10 @@ generators:
         template: templates/project/main.ts.hbs
         target: src/main.ts
       - slot: single
+        template: templates/project/event-publisher.ts.hbs
+        target: src/event-publisher.ts
+        when: '{{#if (hasEvents zdl)}}true{{/if}}'
+      - slot: single
         template: templates/tests/infra.ts.hbs
         target: tests/support/infra.ts
 
@@ -98,7 +106,7 @@ generators:
       - slot: entity
         template: templates/domain/events.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/events.ts'
-        when: '{{entity.options.aggregate}}'
+        when: '{{#if (hasAggregateEvents entity zdl)}}{{entity.options.aggregate}}{{/if}}'
       - slot: entity
         template: templates/domain/invariants.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}-invariants.ts'
@@ -121,15 +129,11 @@ generators:
         template: templates/adapters/dto.ts.hbs
         target: 'src/{{entity.kebabCase}}/adapters/rest/dto.ts'
         when: '{{entity.options.aggregate}}'
-      - slot: entity
-        template: templates/adapters/publisher.ts.hbs
-        target: 'src/{{entity.kebabCase}}/adapters/messaging/{{entity.kebabCase}}-event-publisher.ts'
-        when: '{{#if (hasEvents zdl)}}{{entity.options.aggregate}}{{/if}}'
 
       # --- per enum: ZDL values (stored as integers)
       - slot: enum
         template: templates/domain/enum.ts.hbs
-        target: 'src/{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate}}{{aggregate.kebabCase}}{{/if}}{{/each}}/domain/{{kebabCase enum.name}}.ts'
+        target: 'src/{{enumFolder enum.name zdl}}/domain/{{kebabCase enum.name}}.ts'
 
       # --- per service (`service X for (Aggregate)`)
       - slot: service
@@ -139,6 +143,10 @@ generators:
       - slot: service
         template: templates/application/define-service.ts.hbs
         target: 'src/{{kebabCase service.aggregates.[0]}}/application/define-{{kebabCase service.name}}.ts'
+      - slot: service
+        template: templates/application/service-events.ts.hbs
+        target: 'src/{{kebabCase service.aggregates.[0]}}/application/{{kebabCase service.name}}-events.ts'
+        when: '{{#if (hasServiceEvents service)}}true{{/if}}'
       - slot: service
         template: templates/adapters/routes.ts.hbs
         target: 'src/{{kebabCase service.aggregates.[0]}}/adapters/rest/{{kebabCase service.aggregates.[0]}}-routes.ts'

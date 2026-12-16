@@ -2,7 +2,7 @@
 {{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}{{assign "hasString" "yes"}}{{#unless linkField}}{{assign "linkField" field.name}}{{/unless}}{{/if}}{{/each~}}
 import type { {{aggregate.className}}, Page } from '../../../domain/{{aggregate.kebabCase}}.js';
 {{~#each (listEnums aggregate) as |enumName|}}
-import { {{uncapFirst enumName}}Name } from '../../../domain/{{kebabCase enumName}}.js';
+import { {{uncapFirst enumName}}Name } from '{{enumDir enumName aggregate zdl "../../../domain/" "../../../../"}}{{kebabCase enumName}}.js';
 {{~/each}}
 import { Layout } from '../../../../infrastructure/web/layout.js';
 import {

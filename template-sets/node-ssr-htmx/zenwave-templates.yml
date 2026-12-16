@@ -22,6 +22,7 @@ generators:
       # --- runtime: no entity names, copied verbatim (raw; source: sample-project, scripts/sync-runtime-templates.mjs)
       - { slot: single, template: templates/runtime/src/infrastructure/database/prisma.ts, target: src/infrastructure/database/prisma.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/messaging/avro.ts, target: src/infrastructure/messaging/avro.ts, raw: true }
+      - { slot: single, template: templates/runtime/src/infrastructure/messaging/event-publish-error.ts, target: src/infrastructure/messaging/event-publish-error.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/transactions/define-service.ts, target: src/infrastructure/transactions/define-service.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/transactions/transaction-manager.ts, target: src/infrastructure/transactions/transaction-manager.ts, raw: true }
       - { slot: single, template: templates/runtime/src/infrastructure/web/actor.ts, target: src/infrastructure/web/actor.ts, raw: true }
@@ -48,6 +49,7 @@ generators:
       - { slot: single, template: templates/project/config.ts.hbs, target: src/config.ts }
       - { slot: single, template: templates/project/app.ts.hbs, target: src/app.ts }
       - { slot: single, template: templates/project/main.ts.hbs, target: src/main.ts }
+      - { slot: single, template: templates/project/event-publisher.ts.hbs, target: src/event-publisher.ts, when: '{{#if (hasEvents zdl)}}true{{/if}}' }
       - { slot: single, template: templates/web/navigation.ts.hbs, target: src/navigation.ts }
       - { slot: single, template: templates/tests/infra.ts.hbs, target: tests/support/infra.ts }
 
@@ -68,7 +70,7 @@ generators:
       - slot: entity
         template: templates/domain/events.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/events.ts'
-        when: '{{entity.options.aggregate}}'
+        when: '{{#if (hasAggregateEvents entity zdl)}}{{entity.options.aggregate}}{{/if}}'
       - slot: entity
         template: templates/domain/invariants.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}-invariants.ts'
@@ -87,15 +89,11 @@ generators:
         target: 'src/{{entity.kebabCase}}/persistence/{{entity.kebabCase}}-search.ts'
         when: '{{entity.options.aggregate}}'
         overwrite: false
-      - slot: entity
-        template: templates/adapters/publisher.ts.hbs
-        target: 'src/{{entity.kebabCase}}/adapters/messaging/{{entity.kebabCase}}-event-publisher.ts'
-        when: '{{#if (hasEvents zdl)}}{{entity.options.aggregate}}{{/if}}'
 
       # --- per enum: ZDL values (stored as integers)
       - slot: enum
         template: templates/domain/enum.ts.hbs
-        target: 'src/{{#each zdl.entities as |aggregate|}}{{#if aggregate.options.aggregate}}{{aggregate.kebabCase}}{{/if}}{{/each}}/domain/{{kebabCase enum.name}}.ts'
+        target: 'src/{{enumFolder enum.name zdl}}/domain/{{kebabCase enum.name}}.ts'
 
       # --- per service (`service X for (Aggregate)`)
       - slot: service
@@ -105,6 +103,10 @@ generators:
       - slot: service
         template: templates/application/define-service.ts.hbs
         target: 'src/{{kebabCase service.aggregates.[0]}}/application/define-{{kebabCase service.name}}.ts'
+      - slot: service
+        template: templates/application/service-events.ts.hbs
+        target: 'src/{{kebabCase service.aggregates.[0]}}/application/{{kebabCase service.name}}-events.ts'
+        when: '{{#if (hasServiceEvents service)}}true{{/if}}'
 
       # --- per @ui service: form mapping (generated), routes and views (written once)
       - slot: service

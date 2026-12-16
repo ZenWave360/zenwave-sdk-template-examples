@@ -16,7 +16,7 @@ import type {
 {{~/if}}{{/each}}
 } from '../domain/{{entity.kebabCase}}.js';
 {{~#each (fieldEnums entity zdl) as |enumName|}}
-import type { {{enumName}} } from '../domain/{{kebabCase enumName}}.js';
+import type { {{enumName}} } from '{{enumDir enumName entity zdl "../domain/" "../../"}}{{kebabCase enumName}}.js';
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 

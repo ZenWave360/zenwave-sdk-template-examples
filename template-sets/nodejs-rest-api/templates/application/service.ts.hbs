@@ -41,16 +41,19 @@ import {
 {{~#if (usesLifecycleValue aggregate zdl)}}
 import { {{lifecycleType aggregate}} } from '../domain/{{kebabCase (lifecycleType aggregate)}}.js';
 {{~/if}}
-import { {{#each (serviceEvents service) as |eventName|}}{{uncapFirst eventName}}, {{/each}}type IntegrationEvent } from '../domain/events.js';
+{{~#each (serviceEventEnums service zdl) as |enumName|}}
+import { {{uncapFirst enumName}}Name } from '{{enumDir enumName aggregate zdl "../domain/" "../../"}}{{kebabCase enumName}}.js';
+{{~/each}}
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
-
-export type EventQueue = {
-  enqueue(event: IntegrationEvent): void;
-};
+{{~#if (hasServiceEvents service)}}
+import type { {{service.name}}Events } from './{{kebabCase service.name}}-events.js';
+{{~/if}}
 
 export type {{service.name}}Deps = {
   {{aggregate.instanceNamePlural}}: {{aggregate.className}}Repository;
-  events: EventQueue;
+{{~#if (hasServiceEvents service)}}
+  events: {{service.name}}Events;
+{{~/if}}
 {{~#if aggregate.options.auditing}}
   actor?: () => string;
   clock?: () => Date;
@@ -102,10 +105,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/if}}
       });
 {{~#each (methodEventAlternatives method) as |alternatives|}}
-      // TODO: enqueue one of {{alternatives}}
+      // TODO: {{alternatives}}
 {{~/each}}
 {{~#each (methodEvents method) as |eventName|}}
-      deps.events.enqueue({{uncapFirst eventName}}(saved));
+      {{{eventCall eventName method service}}}
 {{~/each}}
       return saved;
     },
@@ -113,10 +116,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
     async {{method.name}}(id: number): Promise<void> {
       await deps.{{aggregate.instanceNamePlural}}.deleteById(id);
 {{~#each (methodEventAlternatives method) as |alternatives|}}
-      // TODO: enqueue one of {{alternatives}}
+      // TODO: {{alternatives}}
 {{~/each}}
 {{~#each (methodEvents method) as |eventName|}}
-      deps.events.enqueue({{uncapFirst eventName}}({ id }));
+      {{{eventCall eventName method service}}}
 {{~/each}}
     },
 {{~else if (eq role "get")}}
@@ -143,10 +146,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/if}}
       });
 {{~#each (methodEventAlternatives method) as |alternatives|}}
-      // TODO: enqueue one of {{alternatives}}
+      // TODO: {{alternatives}}
 {{~/each}}
 {{~#each (methodEvents method) as |eventName|}}
-      deps.events.enqueue({{uncapFirst eventName}}(saved));
+      {{{eventCall eventName method service}}}
 {{~/each}}
       return saved;
     },
@@ -168,10 +171,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/if}}
       });
 {{~#each (methodEventAlternatives method) as |alternatives|}}
-      // TODO: enqueue one of {{alternatives}}
+      // TODO: {{alternatives}}
 {{~/each}}
 {{~#each (methodEvents method) as |eventName|}}
-      deps.events.enqueue({{uncapFirst eventName}}(saved));
+      {{{eventCall eventName method service}}}
 {{~/each}}
       return saved;
     },
@@ -204,10 +207,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/if}}
       });
 {{~#each (methodEventAlternatives method) as |alternatives|}}
-      // TODO: enqueue one of {{alternatives}}
+      // TODO: {{alternatives}}
 {{~/each}}
 {{~#each (methodEvents method) as |eventName|}}
-      deps.events.enqueue({{uncapFirst eventName}}(saved));
+      {{{eventCall eventName method service}}}
 {{~/each}}
 {{~#if method.returnType}}
       return saved;

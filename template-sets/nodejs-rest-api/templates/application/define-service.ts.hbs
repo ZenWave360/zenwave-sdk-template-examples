@@ -2,9 +2,11 @@
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|~}}
 import { defineService } from '../../infrastructure/transactions/define-service.js';
 import type { TransactionManager } from '../../infrastructure/transactions/transaction-manager.js';
-import type { IntegrationEvent } from '../domain/events.js';
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
 import { create{{aggregate.className}}Operations, type {{aggregate.className}}Operations } from './{{kebabCase service.name}}.js';
+{{~#if (hasServiceEvents service)}}
+import { create{{service.name}}Events } from './{{kebabCase service.name}}-events.js';
+{{~/if}}
 {{~#if (hasCommitOn service)}}
 import { {{#each (serviceCommitOnClasses service) as |className|}}{{className}}{{#unless @last}}, {{/unless}}{{/each}} } from '../domain/{{aggregate.kebabCase}}-errors.js';
 {{~/if}}
@@ -29,7 +31,7 @@ const commitOn = {
 
 export function create{{service.name}}(deps: {
   {{aggregate.instanceNamePlural}}: {{aggregate.className}}Repository;
-  transactions: TransactionManager<IntegrationEvent>;
+  transactions: TransactionManager;
 {{~#if aggregate.options.auditing}}
   actor?: () => string;
   clock?: () => Date;
@@ -37,7 +39,9 @@ export function create{{service.name}}(deps: {
 }): {{aggregate.className}}Operations {
   const operations = create{{aggregate.className}}Operations({
     {{aggregate.instanceNamePlural}}: deps.{{aggregate.instanceNamePlural}},
-    events: { enqueue: (event) => deps.transactions.enqueue(event) },
+{{~#if (hasServiceEvents service)}}
+    events: create{{service.name}}Events(deps.transactions),
+{{~/if}}
 {{~#if aggregate.options.auditing}}
     actor: deps.actor,
     clock: deps.clock,

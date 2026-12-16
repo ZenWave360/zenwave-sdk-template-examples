@@ -1,13 +1,10 @@
-{{~#if (hasCopyEvents zdl)}}
-import type { {{entity.className}} } from './{{entity.kebabCase}}.js';
-{{~/if}}
-{{~#each (eventEnums zdl) as |enumName|}}
-import type { {{enumName}}Name } from './{{kebabCase enumName}}.js';
+{{~#each (eventCopySources entity zdl) as |source|}}
+import type { {{source.className}} } from '{{source.dir}}{{kebabCase source.className}}.js';
 {{~/each}}
-{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
-import { {{uncapFirst field.type}}Name, type {{field.type}}Name } from './{{kebabCase field.type}}.js';
-{{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
-{{~#each zdl.events as |event|}}
+{{~#each (eventEnumImports entity zdl) as |e|}}
+import {{#if e.value}}{ {{uncapFirst e.name}}Name, type {{e.name}}Name }{{else}}type { {{e.name}}Name }{{/if}} from '{{e.dir}}{{kebabCase e.name}}.js';
+{{~/each}}
+{{~#each (aggregateEvents entity zdl) as |event|}}
 
 export type {{event.className}}Payload = {
 {{~#each event.fields as |field|}}
@@ -23,14 +20,15 @@ export type {{event.className}}Payload = {
 };
 {{~/each}}
 
-export type IntegrationEvent =
-{{~#unless (hasEvents zdl)}} never{{/unless}}{{~#each zdl.events as |event|}}
+/** Events declared by the {{entity.className}} aggregate; `src/event-publisher.ts` joins every aggregate's union. */
+export type {{entity.className}}IntegrationEvent =
+{{~#each (aggregateEvents entity zdl) as |event|}}
   | { kind: '{{event.name}}'; key: number; payload: {{event.className}}Payload }
 {{~/each}};
-{{~#each zdl.events as |event|}}
+{{~#each (aggregateEvents entity zdl) as |event|}}
 {{~#if event.options.copy}}{{#with (jsonPath zdl "$.entities." event.options.copy) as |source|}}
 
-export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.className}}): IntegrationEvent {
+export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.className}}): {{entity.className}}IntegrationEvent {
   return {
     kind: '{{event.name}}',
     key: {{source.instanceName}}.id,
@@ -48,6 +46,8 @@ export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.clas
 {{~/each}}
       })),
 {{~/with}}
+{{~else if field.isEnum}}
+      {{field.name}}: {{#unless field.validations.required}}{{source.instanceName}}.{{field.name}} == null ? null : {{/unless}}{{uncapFirst field.type}}Name({{source.instanceName}}.{{field.name}}),
 {{~else}}
       {{field.name}}: {{source.instanceName}}.{{field.name}},
 {{~/if}}
@@ -58,18 +58,19 @@ export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.clas
 {{~/with}}
 {{~else}}
 {{#if (eventHasId event)}}
-export function {{uncapFirst event.name}}(payload: {{event.className}}Payload): IntegrationEvent {
+export function {{uncapFirst event.name}}(payload: {{event.className}}Payload): {{entity.className}}IntegrationEvent {
   return { kind: '{{event.name}}', key: payload.id, payload };
 }
 {{~else}}
 /** `key`: the id of the aggregate (the Kafka key); the event has no `id` field. */
-export function {{uncapFirst event.name}}(key: number, payload: {{event.className}}Payload): IntegrationEvent {
+export function {{uncapFirst event.name}}(key: number, payload: {{event.className}}Payload): {{entity.className}}IntegrationEvent {
   return { kind: '{{event.name}}', key, payload };
 }
 {{~/if}}
 {{~/if}}
 {{~/each}}
 {{!--
-  Integration event payloads (the AsyncAPI messages) and their factories. Slot: entity (aggregate roots).
+  Integration event payloads (the AsyncAPI messages) and their factories, for the events this aggregate declares
+  (helpers/model.js `aggregateEvents`). Slot: entity (aggregate roots with events).
   Events with @copy(Aggregate) are built from the aggregate. Other events take their payload.
 --}}

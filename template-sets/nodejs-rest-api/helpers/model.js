@@ -184,13 +184,6 @@ function hasEvents(zdl) {
   return Object.keys(zdl.events).length > 0;
 }
 
-/** True if an event is built from an aggregate with @copy. */
-function hasCopyEvents(zdl) {
-  return Object.values(zdl.events).some(function (event) {
-    return !!(event.options && event.options.copy);
-  });
-}
-
 /** True if the aggregate owns entities (Prisma relations to include when loading it). */
 function hasOwned(entity) {
   return _list(entity.relationships).some(function (rel) {
@@ -316,9 +309,11 @@ function methodEvents(method) {
   return _list(method.withEvents).filter(function (e) { return typeof e === 'string'; });
 }
 
-/** Alternative events of a method (`withEvents [A | B]`), as `A | B` strings. */
+/** Alternative events of a method (`withEvents [A | B]`), as `deps.events.a(...) or deps.events.b(...)` strings. */
 function methodEventAlternatives(method) {
-  return _list(method.withEvents).filter(function (e) { return typeof e !== 'string'; }).map(function (e) { return Array.from(e).join(' | '); });
+  return _list(method.withEvents).filter(function (e) { return typeof e !== 'string'; }).map(function (e) {
+    return Array.from(e).map(function (name) { return 'deps.events.' + _uncap(name) + '(...)'; }).join(' or ');
+  });
 }
 
 /** Events the service methods always emit, once each. */
@@ -364,13 +359,6 @@ function aggregateEnums(entity) {
   return names;
 }
 
-/** Enum types of the fields of the events, once each (payloads carry their names). */
-function eventEnums(zdl) {
-  const names = [];
-  Object.values(zdl.events).forEach(function (event) { _addEnums(names, event.fields); });
-  return names;
-}
-
 /** True if the event has an `id` field (its Kafka key). */
 function eventHasId(event) {
   return !!event.fields.id;
@@ -382,8 +370,300 @@ function lifecycleRequired(entity) {
   return !!(field && field.validations && field.validations.required);
 }
 
-/** Folder (kebab-case) of the aggregate of the first service: where app.ts imports the IntegrationEvent type from (every events.ts declares the same union). */
-function firstServiceAggregateFolder(zdl) {
-  const service = Object.values(zdl.services)[0];
-  return service ? zdl.entities[service.aggregates[0]].kebabCase : '';
+
+/** Aggregate whose domain folder holds the enum: the first one whose fields, owned entities or service inputs use it, else the first aggregate (an enum only in events). */
+function _enumOwner(enumName, zdl) {
+  const aggregates = Object.values(zdl.entities).filter(function (e) { return e.options && e.options.aggregate; });
+  const owner = aggregates.find(function (a) { return entityEnums(a, zdl).indexOf(enumName) >= 0; });
+  return owner || aggregates[0];
+}
+
+/** Folder (kebab-case) of the aggregate whose domain/ holds the enum file. */
+function enumFolder(enumName, zdl) {
+  const owner = _enumOwner(enumName, zdl);
+  return owner ? owner.kebabCase : '';
+}
+
+/** Import directory of the enum from a file of the aggregate: localDir (its own domain/) when it owns the enum, else srcDir + '<owner>/domain/'. */
+function enumDir(enumName, entity, zdl, localDir, srcDir) {
+  const folder = enumFolder(enumName, zdl);
+  return folder === entity.kebabCase ? localDir : srcDir + folder + '/domain/';
+}
+
+// --- integration events: each event is declared in the domain/events.ts of one aggregate, each service
+// publishes its events through a facade (application/<s>-events.ts), one Kafka producer (src/event-publisher.ts)
+
+function _uncap(name) {
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+function _aggregates(zdl) {
+  return Object.values(zdl.entities).filter(function (e) { return e.options && e.options.aggregate; });
+}
+
+/** Every event of the service methods, alternatives (`[A | B]`) included, once each. */
+function serviceAllEvents(service) {
+  const names = [];
+  Object.values(service.methods).forEach(function (method) {
+    _list(method.withEvents).forEach(function (e) {
+      _list(e).forEach(function (name) { if (names.indexOf(name) < 0) names.push(name); });
+    });
+  });
+  return names;
+}
+
+/** Aggregate whose domain/events.ts declares the event: its @copy aggregate, else the aggregate of the first service that emits it, else the first aggregate. */
+function _eventOwner(eventName, zdl) {
+  const event = zdl.events[eventName];
+  const copy = event.options && event.options.copy;
+  if (copy && zdl.entities[copy] && zdl.entities[copy].options.aggregate) return zdl.entities[copy];
+  const service = Object.values(zdl.services).find(function (s) { return serviceAllEvents(s).indexOf(eventName) >= 0; });
+  if (service) return zdl.entities[service.aggregates[0]];
+  return _aggregates(zdl)[0];
+}
+
+/** Events declared in the domain/events.ts of the aggregate. */
+function aggregateEvents(entity, zdl) {
+  return Object.values(zdl.events).filter(function (event) {
+    const owner = _eventOwner(event.name, zdl);
+    return owner && owner.name === entity.name;
+  });
+}
+
+function hasAggregateEvents(entity, zdl) {
+  return aggregateEvents(entity, zdl).length > 0;
+}
+
+/** Aggregates with a domain/events.ts, for the app-wide IntegrationEvent union. */
+function eventAggregates(zdl) {
+  return _aggregates(zdl).filter(function (a) { return hasAggregateEvents(a, zdl); });
+}
+
+/** Class name of the aggregate that declares the event: the CloudEvents `ce-source`. */
+function eventSource(event, zdl) {
+  return _eventOwner(event.name, zdl).className;
+}
+
+/** Import directory of the event's domain/events.ts from a file of the aggregate (localDir when it declares it). */
+function eventDir(eventName, entity, zdl, localDir, srcDir) {
+  const owner = _eventOwner(eventName, zdl);
+  return owner.kebabCase === entity.kebabCase ? localDir : srcDir + owner.kebabCase + '/domain/';
+}
+
+/** Enums the payload types and @copy builders of the aggregate's events use: { name, dir, value } (value: the `<enum>Name` function is needed). */
+function eventEnumImports(entity, zdl) {
+  const found = {};
+  const order = [];
+  function add(name, value) {
+    if (!found[name]) { found[name] = { name: name, dir: enumDir(name, entity, zdl, './', '../../'), value: false }; order.push(name); }
+    if (value) found[name].value = true;
+  }
+  aggregateEvents(entity, zdl).forEach(function (event) {
+    const copy = !!(event.options && event.options.copy);
+    Object.values(event.fields).forEach(function (field) {
+      if (field.isEnum) add(field.type, copy);
+      if (field.isEntity && zdl.entities[field.type]) {
+        Object.values(zdl.entities[field.type].fields).forEach(function (nested) { if (nested.isEnum) add(nested.type, copy); });
+      }
+    });
+  });
+  return order.map(function (name) { return found[name]; });
+}
+
+/** Aggregates the @copy builders of the aggregate's events read: { className, dir }. */
+function eventCopySources(entity, zdl) {
+  const names = [];
+  aggregateEvents(entity, zdl).forEach(function (event) {
+    const copy = event.options && event.options.copy;
+    if (copy && names.indexOf(copy) < 0) names.push(copy);
+  });
+  return names.map(function (name) {
+    const source = zdl.entities[name];
+    return { className: source.className, dir: source.kebabCase === entity.kebabCase ? './' : '../../' + source.kebabCase + '/domain/' };
+  });
+}
+
+/**
+ * Facade methods of a service, one per event it emits: { name, eventName, kind, param, type }.
+ * kind: copy (built from the @copy aggregate), payload (the event has an `id`, its Kafka key), keyed (key, payload).
+ */
+function serviceEventMethods(service, zdl) {
+  return serviceAllEvents(service).map(function (eventName) {
+    const event = zdl.events[eventName];
+    const copy = event.options && event.options.copy;
+    if (copy) {
+      const source = zdl.entities[copy];
+      return { name: _uncap(eventName), builder: 'build' + eventName, eventName: eventName, kind: 'copy', param: source.instanceName, type: source.className };
+    }
+    return { name: _uncap(eventName), builder: 'build' + eventName, eventName: eventName, kind: eventHasId(event) ? 'payload' : 'keyed', param: 'payload', type: event.className + 'Payload' };
+  });
+}
+
+/** Imports of the facade, grouped by events.ts: { dir, builders, types } (dirs relative to src/<a>/application/). */
+function serviceEventImports(service, zdl) {
+  const aggregate = zdl.entities[service.aggregates[0]];
+  const groups = [];
+  function group(dir) {
+    let g = groups.find(function (x) { return x.dir === dir; });
+    if (!g) { g = { dir: dir, builders: [], types: [] }; groups.push(g); }
+    return g;
+  }
+  serviceEventMethods(service, zdl).forEach(function (m) {
+    const g = group(eventDir(m.eventName, aggregate, zdl, '../domain/', '../../'));
+    g.builders.push({ name: m.name, alias: m.builder });
+    if (m.kind !== 'copy') g.types.push(m.type);
+  });
+  return groups;
+}
+
+/** Aggregates the facade's @copy methods take, other than the facade's own aggregate type import: { className, dir }. */
+function serviceEventCopyTypes(service, zdl) {
+  const aggregate = zdl.entities[service.aggregates[0]];
+  const seen = [];
+  serviceEventMethods(service, zdl).forEach(function (m) {
+    if (m.kind === 'copy' && seen.indexOf(m.type) < 0) seen.push(m.type);
+  });
+  return seen.map(function (className) {
+    const source = Object.values(zdl.entities).find(function (e) { return e.className === className; });
+    return { className: className, file: source.kebabCase === aggregate.kebabCase ? '../domain/' + source.kebabCase : '../../' + source.kebabCase + '/domain/' + source.kebabCase };
+  });
+}
+
+function hasServiceEvents(service) {
+  return serviceAllEvents(service).length > 0;
+}
+
+function _defaultValue(field, zdl) {
+  if (!(field.validations && field.validations.required)) return 'null';
+  if (field.isEnum) return "'" + Object.values(zdl.enums[field.type].values)[0].name + "'";
+  switch (field.type) {
+    case 'String': return "''";
+    case 'Integer': case 'Long': case 'Float': case 'Double': return '0';
+    case 'BigDecimal': return "'0'";
+    case 'Boolean': return 'false';
+    default: return 'null as never';
+  }
+}
+
+function _required(field) {
+  return !!(field.validations && field.validations.required);
+}
+
+/** Value of an event payload field from the saved aggregate or the method input (same name and type), else a default (todo). */
+function _payloadValue(field, method, aggregate, zdl, saved) {
+  const sources = [];
+  if (saved) sources.push({ fields: aggregate.fields, ref: saved });
+  const input = method.parameter && zdl.inputs[method.parameter];
+  if (input) sources.push({ fields: input.fields, ref: 'input' });
+  for (let i = 0; i < sources.length; i++) {
+    const from = sources[i].fields[field.name];
+    if (!from || from.type !== field.type || from.isArray !== field.isArray || from.isEntity || field.isEntity) continue;
+    if (_required(field) && !_required(from)) continue;
+    const ref = sources[i].ref + '.' + field.name;
+    if (field.isEnum) return { expr: _required(from) ? _uncap(field.type) + 'Name(' + ref + ')' : ref + ' == null ? null : ' + _uncap(field.type) + 'Name(' + ref + ')', enumName: field.type };
+    return { expr: ref };
+  }
+  return { expr: _defaultValue(field, zdl), todo: true };
+}
+
+/**
+ * Facade call that publishes an event from a generated service body: `deps.events.x(saved)` for @copy events of the
+ * aggregate, else the payload from the saved aggregate or the input, defaults marked TODO. role delete: no saved aggregate.
+ */
+function eventCall(eventName, method, service, options) {
+  const zdl = options.data.root.zdl;
+  const aggregate = zdl.entities[service.aggregates[0]];
+  const role = methodRole(method, service);
+  const saved = role === 'delete' ? null : 'saved';
+  const event = zdl.events[eventName];
+  const copy = event.options && event.options.copy;
+  const name = 'deps.events.' + _uncap(eventName);
+  if (copy) {
+    return copy === aggregate.name && saved ? name + '(' + saved + ');' : '// TODO: ' + name + '(' + zdl.entities[copy].instanceName + ');';
+  }
+  const lines = [];
+  let todo = false;
+  Object.values(event.fields).forEach(function (field) {
+    let value;
+    if (field.name === 'id') value = { expr: saved ? saved + '.id' : 'id' };
+    else value = _payloadValue(field, method, aggregate, zdl, saved);
+    if (value.todo) todo = true;
+    lines.push('        ' + (value.expr === field.name ? field.name : field.name + ': ' + value.expr) + ',');
+  });
+  const key = eventHasId(event) ? '' : (saved ? saved + '.id' : 'id') + ', ';
+  const head = (todo ? '// TODO: payload fields the aggregate and the input do not have\n      ' : '') + name + '(' + key;
+  if (lines.length === 0) return head + '{});';
+  return head + '{\n' + lines.join('\n') + '\n      });';
+}
+
+/** Enums whose `<enum>Name` function the generated service bodies call to fill event payloads. */
+function serviceEventEnums(service, zdl) {
+  const aggregate = zdl.entities[service.aggregates[0]];
+  const names = [];
+  Object.values(service.methods).forEach(function (method) {
+    const saved = methodRole(method, service) === 'delete' ? null : 'saved';
+    methodEvents(method).forEach(function (eventName) {
+      const event = zdl.events[eventName];
+      if (event.options && event.options.copy) return;
+      Object.values(event.fields).forEach(function (field) {
+        if (field.name === 'id') return;
+        const value = _payloadValue(field, method, aggregate, zdl, saved);
+        if (value.enumName && names.indexOf(value.enumName) < 0) names.push(value.enumName);
+      });
+    });
+  });
+  return names;
+}
+
+/** Kafka topics of the events (`@asyncapi({ topic })`, default `events`): { key, name }. */
+function eventTopics(zdl) {
+  const topics = [];
+  Object.values(zdl.events).forEach(function (event) {
+    const name = eventTopic(event);
+    if (!topics.find(function (t) { return t.name === name; })) {
+      topics.push({ key: _topicKey(name), name: name });
+    }
+  });
+  return topics;
+}
+
+/** Kafka topic of the event. */
+function eventTopic(event) {
+  return (event.options && event.options.asyncapi && event.options.asyncapi.topic) || 'events';
+}
+
+function _topicKey(name) {
+  return name.replace(/[^A-Za-z0-9]+(.)?/g, function (_m, c) { return c ? c.toUpperCase() : ''; }).replace(/^./, function (c) { return c.toLowerCase(); });
+}
+
+/** Key of the event's topic in `config.topics`. */
+function eventTopicKey(event) {
+  return _topicKey(eventTopic(event));
+}
+
+/** Enums the REST DTO mapping uses: { name, toName } (`<enum>FromName` always; `<enum>Name` when the aggregate DTO sends it). */
+function dtoEnumImports(entity, zdl) {
+  const found = {};
+  const order = [];
+  function add(fields, toName) {
+    Object.values(fields).forEach(function (field) {
+      if (!field.isEnum) return;
+      if (!found[field.type]) { found[field.type] = { name: field.type, toName: false }; order.push(field.type); }
+      if (toName) found[field.type].toName = true;
+    });
+  }
+  add(entity.fields, true);
+  _list(entity.relationships).forEach(function (rel) {
+    if (rel.ownerSide && zdl.entities[rel.otherEntityName]) add(zdl.entities[rel.otherEntityName].fields, true);
+  });
+  serviceInputs(entity, zdl).forEach(function (input) { add(zdl.inputs[input].fields, false); });
+  return order.map(function (name) { return found[name]; });
+}
+
+/** True if the DTO mapping reads an enum by name (enumValue): an enum field of the aggregate or of a service input. */
+function dtoReadsEnums(entity, zdl) {
+  if (aggregateEnums(entity).length > 0) return true;
+  return serviceInputs(entity, zdl).some(function (input) {
+    return Object.values(zdl.inputs[input].fields).some(function (field) { return field.isEnum; });
+  });
 }

@@ -1,5 +1,9 @@
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 import type { Logger } from 'pino';
+import type { AppConfig } from './config.js';
+{{~#each (eventAggregates zdl) as |aggregate|}}
+import type { {{aggregate.className}}IntegrationEvent } from './{{aggregate.kebabCase}}/domain/events.js';
+{{~/each}}
 import {
   encodeConfluentAvro,
   encodeLongKey,
@@ -8,22 +12,41 @@ import {
   registerSchema,
   requireSchema,
   type NamedAvroSchema,
-} from '../../../infrastructure/messaging/avro.js';
-import { EventPublishError } from '../../domain/errors.js';
-import type { IntegrationEvent } from '../../domain/events.js';
+} from './infrastructure/messaging/avro.js';
+import { EventPublishError } from './infrastructure/messaging/event-publish-error.js';
 
-export type {{entity.className}}EventPublisherOptions = {
+/** Every integration event of the app: the union of the events each aggregate declares. */
+export type IntegrationEvent =
+{{~#each (eventAggregates zdl) as |aggregate|}}
+  | {{aggregate.className}}IntegrationEvent
+{{~/each}};
+
+type EventKind = IntegrationEvent['kind'];
+
+export type EventPublisherOptions = {
   brokers: string[];
   clientId: string;
   schemaRegistryUrl: string;
-  topic: string;
+  topics: AppConfig['topics'];
   logger?: Logger;
 };
 
+/** Topic of each event (`@asyncapi({ topic })`), a key of `config.topics`. */
+const TOPICS: Record<EventKind, keyof AppConfig['topics']> = {
+{{~#each zdl.events as |event|}}
+  {{event.name}}: '{{eventTopicKey event}}',
+{{~/each}}
+};
+
+/** Aggregate that declares each event: the CloudEvents `ce-source`. */
+const SOURCES: Record<EventKind, string> = {
+{{~#each zdl.events as |event|}}
+  {{event.name}}: '{{eventSource event zdl}}',
+{{~/each}}
+};
+
 /** Writer schemas for the AsyncAPI messages, read from `specs/asyncapi/avro`. */
-export function load{{entity.className}}EventSchemas(
-  dir?: string,
-): Record<IntegrationEvent['kind'], NamedAvroSchema> {
+export function loadEventSchemas(dir?: string): Record<EventKind, NamedAvroSchema> {
   const schemas = loadAvroSchemas(dir);
   return {
 {{~#each zdl.events as |event|}}
@@ -33,12 +56,12 @@ export function load{{entity.className}}EventSchemas(
 }
 
 /**
- * Publishes AsyncAPI events as Confluent Avro records.
- * The message key is the {{entity.instanceName}} id, encoded as an 8-byte big-endian long
- * (the same encoding as Kafka's LongSerializer). Schemas share one topic via
- * TopicRecordNameStrategy, because each event is a different record.
+ * Publishes the integration events as Confluent Avro records, one Kafka producer for the app.
+ * Each event goes to its own topic. The message key is the aggregate id, encoded as an 8-byte
+ * big-endian long (the same encoding as Kafka's LongSerializer). Schemas are registered with
+ * TopicRecordNameStrategy, so events that share a topic keep their own record type.
  */
-export function create{{entity.className}}EventPublisher(options: {{entity.className}}EventPublisherOptions) {
+export function createEventPublisher(options: EventPublisherOptions) {
   const kafka = new KafkaJS.Kafka({
     kafkaJS: {
       clientId: options.clientId,
@@ -47,11 +70,15 @@ export function create{{entity.className}}EventPublisher(options: {{entity.class
     },
   });
   const producer: KafkaJS.Producer = kafka.producer();
-  const schemas = load{{entity.className}}EventSchemas();
-  const schemaIds = new Map<IntegrationEvent['kind'], number>();
+  const schemas = loadEventSchemas();
+  const schemaIds = new Map<EventKind, number>();
   let connected = false;
 
-  async function schemaId(kind: IntegrationEvent['kind']): Promise<number> {
+  function topic(kind: EventKind): string {
+    return options.topics[TOPICS[kind]];
+  }
+
+  async function schemaId(kind: EventKind): Promise<number> {
     const cached = schemaIds.get(kind);
     if (cached != null) {
       return cached;
@@ -59,7 +86,7 @@ export function create{{entity.className}}EventPublisher(options: {{entity.class
     const schema = schemas[kind];
     const id = await registerSchema(
       options.schemaRegistryUrl,
-      eventSubject(options.topic, schema),
+      eventSubject(topic(kind), schema),
       schema,
     );
     schemaIds.set(kind, id);
@@ -86,7 +113,7 @@ export function create{{entity.className}}EventPublisher(options: {{entity.class
           const id = await schemaId(event.kind);
           const recordedAt = new Date();
           await producer.send({
-            topic: options.topic,
+            topic: topic(event.kind),
             messages: [
               {
                 key: encodeLongKey(event.key),
@@ -107,12 +134,12 @@ export function create{{entity.className}}EventPublisher(options: {{entity.class
   };
 }
 
-export type {{entity.className}}EventPublisher = ReturnType<typeof create{{entity.className}}EventPublisher>;
+export type EventPublisher = ReturnType<typeof createEventPublisher>;
 
 function cloudEventHeaders(event: IntegrationEvent, recordedAt: Date): Record<string, Buffer> {
   const headers = {
     'ce-id': String(event.key),
-    'ce-source': '{{entity.className}}',
+    'ce-source': SOURCES[event.kind],
     'ce-specversion': '1.0',
     'ce-type': event.kind,
     'ce-time': recordedAt.toISOString(),
@@ -121,4 +148,8 @@ function cloudEventHeaders(event: IntegrationEvent, recordedAt: Date): Record<st
     Object.entries(headers).map(([name, value]) => [name, Buffer.from(value)]),
   );
 }
-{{!-- Kafka producer for the events in the ZDL (@asyncapi). Avro writer schemas are read at runtime from the files ZDLToAsyncAPIPlugin generates. Slot: entity (aggregate roots). --}}
+{{!--
+  Kafka producer for every event in the ZDL (@asyncapi), one per app: each event to the topic of its
+  @asyncapi (config.topics). Avro writer schemas are read at runtime from the files ZDLToAsyncAPIPlugin
+  generates. Slot: single (when the ZDL has events).
+--}}
