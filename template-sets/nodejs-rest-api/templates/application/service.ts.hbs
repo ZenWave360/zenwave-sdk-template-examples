@@ -41,7 +41,7 @@ import {
 {{~#if (usesLifecycleValue aggregate zdl)}}
 import { {{lifecycleType aggregate}} } from '../domain/{{kebabCase (lifecycleType aggregate)}}.js';
 {{~/if}}
-import { {{#each zdl.events as |event|}}{{#if (jsonPath service "$.methods.*[?(@.withEvents anyof ['" event.name "'])]")}}{{uncapFirst event.name}}, {{/if}}{{/each}}type IntegrationEvent } from '../domain/events.js';
+import { {{#each (serviceEvents service) as |eventName|}}{{uncapFirst eventName}}, {{/each}}type IntegrationEvent } from '../domain/events.js';
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
 
 export type EventQueue = {
@@ -68,6 +68,7 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~assign "role" (methodRole method service)}}
 {{~#unless @first}}
 {{/unless}}
+
 {{~#if (eq role "list")}}
     async {{method.name}}(
 {{~#if method.parameter}}
@@ -100,7 +101,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
         at: clock(),
 {{~/if}}
       });
-{{~#each method.withEvents as |eventName|}}
+{{~#each (methodEventAlternatives method) as |alternatives|}}
+      // TODO: enqueue one of {{alternatives}}
+{{~/each}}
+{{~#each (methodEvents method) as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}(saved));
 {{~/each}}
       return saved;
@@ -108,7 +112,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~else if (eq role "delete")}}
     async {{method.name}}(id: number): Promise<void> {
       await deps.{{aggregate.instanceNamePlural}}.deleteById(id);
-{{~#each method.withEvents as |eventName|}}
+{{~#each (methodEventAlternatives method) as |alternatives|}}
+      // TODO: enqueue one of {{alternatives}}
+{{~/each}}
+{{~#each (methodEvents method) as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}({ id }));
 {{~/each}}
     },
@@ -135,13 +142,16 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
         at: clock(),
 {{~/if}}
       });
-{{~#each method.withEvents as |eventName|}}
+{{~#each (methodEventAlternatives method) as |alternatives|}}
+      // TODO: enqueue one of {{alternatives}}
+{{~/each}}
+{{~#each (methodEvents method) as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}(saved));
 {{~/each}}
       return saved;
     },
 {{~else if (eq role "create")}}
-    /** Creates the {{lower (humanize aggregate.className)}} from the input; fields it does not have start empty. */
+    {{{methodDoc method service}}}
     async {{method.name}}(input: {{method.parameter}}): Promise<{{aggregate.className}}> {
       assert{{method.parameter}}(input);
       const saved = await deps.{{aggregate.instanceNamePlural}}.insert({
@@ -157,13 +167,16 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
         at: clock(),
 {{~/if}}
       });
-{{~#each method.withEvents as |eventName|}}
+{{~#each (methodEventAlternatives method) as |alternatives|}}
+      // TODO: enqueue one of {{alternatives}}
+{{~/each}}
+{{~#each (methodEvents method) as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}(saved));
 {{~/each}}
       return saved;
     },
 {{~else if (or (eq role "action") (eq role "update"))}}
-    /** Command on an existing {{lower (humanize aggregate.className)}}{{#if method.transition}}; its @transition is checked against the current {{aggregate.lifecycle.field}}{{/if}}. */
+    {{{methodDoc method service}}}
     async {{method.name}}(id: number{{#if method.parameter}}, input: {{method.parameter}}{{/if}}): Promise<{{#if method.returnType}}{{aggregate.className}} | null{{else}}void{{/if}}> {
       const existing = await deps.{{aggregate.instanceNamePlural}}.findById(id);
       if (!existing) {
@@ -175,12 +188,12 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~#if method.parameter}}
       assert{{method.parameter}}(input);
 {{~/if}}
-      const saved = await deps.{{aggregate.instanceNamePlural}}.update({
+      {{#if (or method.returnType (methodEvents method))}}const saved = {{/if}}await deps.{{aggregate.instanceNamePlural}}.update({
         id,
         expectedVersion: existing.version,
 {{~#each aggregate.fields as |field|}}
 {{~assign "source" (fieldSource field method aggregate zdl)}}
-        {{field.name}}: {{#if (and (eq source "lifecycle") method.transition.to)}}{{lifecycleType aggregate}}.{{method.transition.to}}{{else if (eq source "input")}}input.{{field.name}}{{else}}existing.{{field.name}}{{/if}},
+        {{field.name}}: {{#if (and (eq source "lifecycle") (transitionTo method))}}{{lifecycleType aggregate}}.{{transitionTo method}}{{else if (eq source "input")}}input.{{field.name}}{{else}}existing.{{field.name}}{{/if}},{{#if (and (eq source "lifecycle") (transitionToChoices method))}} // TODO: {{transitionToChoices method}}{{/if}}
 {{~/each}}
 {{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
         {{rel.fieldName}}: [],
@@ -190,7 +203,10 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
         at: clock(),
 {{~/if}}
       });
-{{~#each method.withEvents as |eventName|}}
+{{~#each (methodEventAlternatives method) as |alternatives|}}
+      // TODO: enqueue one of {{alternatives}}
+{{~/each}}
+{{~#each (methodEvents method) as |eventName|}}
       deps.events.enqueue({{uncapFirst eventName}}(saved));
 {{~/each}}
 {{~#if method.returnType}}
@@ -198,7 +214,8 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/if}}
     },
 {{~else}}
-    async {{method.name}}(): Promise<never> {
+    {{{methodDoc method service}}}
+    async {{method.name}}({{#if method.paramId}}_id: number{{/if}}{{#if method.parameter}}{{#if method.paramId}}, {{/if}}_input: {{method.parameter}}{{/if}}): Promise<{{{returnTsType method service}}}> {
       throw new Error('{{method.name}} is not implemented');
     },
 {{~/if}}

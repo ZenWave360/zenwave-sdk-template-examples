@@ -1,0 +1,28 @@
+{{~assign "outputs" (errorOutputs entity zdl)~}}
+import { CommandError } from './errors.js';
+{{~#if outputs}}
+import type { {{#each outputs as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from './{{entity.kebabCase}}.js';
+{{~/if}}
+{{~#each (aggregateErrors entity zdl) as |error|}}
+
+{{~#if error.output}}
+
+/** `{{error.name}}`, an error of the service methods, with its output as `data`. */
+export class {{error.className}} extends CommandError<{{error.name}}> {
+  constructor(data: {{error.name}}, message = '{{error.name}}') {
+    super('{{error.name}}', data, message);
+    this.name = '{{error.className}}';
+  }
+}
+{{~else}}
+
+/** `{{error.name}}`, an error of the service methods, with a message only. */
+export class {{error.className}} extends CommandError {
+  constructor(message = '{{error.name}}') {
+    super('{{error.name}}', undefined, message);
+    this.name = '{{error.className}}';
+  }
+}
+{{~/if}}
+{{~/each}}
+{{!-- One Error class per error of the aggregate service methods (spec:dsl-kotlin/command-outcomes#co-r12). Slot: entity (aggregate roots whose services declare errors). --}}

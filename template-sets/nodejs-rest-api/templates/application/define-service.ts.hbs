@@ -5,6 +5,9 @@ import type { TransactionManager } from '../../infrastructure/transactions/trans
 import type { IntegrationEvent } from '../domain/events.js';
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
 import { create{{aggregate.className}}Operations, type {{aggregate.className}}Operations } from './{{kebabCase service.name}}.js';
+{{~#if (hasCommitOn service)}}
+import { {{#each (serviceCommitOnClasses service) as |className|}}{{className}}{{#unless @last}}, {{/unless}}{{/each}} } from '../domain/{{aggregate.kebabCase}}-errors.js';
+{{~/if}}
 
 /** Operations that run in one transaction. Single-query reads are left out. */
 const transactional = [
@@ -14,6 +17,15 @@ const transactional = [
 {{~/unless}}
 {{~/each}}
 ] as const;
+{{~#if (hasCommitOn service)}}
+
+/** Errors that commit the transaction before they are rethrown (`@commitOn`): the state change is saved and the events published. */
+const commitOn = {
+{{~#each service.methods as |method|}}{{#if (commitOnClasses method)}}
+  {{method.name}}: [{{#each (commitOnClasses method) as |className|}}{{className}}{{#unless @last}}, {{/unless}}{{/each}}],
+{{~/if}}{{/each}}
+};
+{{~/if}}
 
 export function create{{service.name}}(deps: {
   {{aggregate.instanceNamePlural}}: {{aggregate.className}}Repository;
@@ -33,6 +45,9 @@ export function create{{service.name}}(deps: {
   });
   return defineService(operations, {
     transactional,
+{{~#if (hasCommitOn service)}}
+    commitOn,
+{{~/if}}
     transactions: deps.transactions,
   });
 }

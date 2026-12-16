@@ -8,7 +8,7 @@ requires:
   zenwave-sdk: '>=2.11'
 helpers:
   - zdl
-  - helpers/model.js   # from nodejs-rest-api: methodRole, lifecycle and input queries
+  - helpers/model.js   # from nodejs-rest-api: methodRole, lifecycle, input and error queries
   - helpers/ui.js      # routes, forms and actions of a @ui service
 generators:
   backend-node-ssr-htmx:
@@ -61,6 +61,10 @@ generators:
         target: 'src/{{entity.kebabCase}}/domain/errors.ts'
         raw: true
         when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/domain/command-errors.ts.hbs
+        target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}-errors.ts'
+        when: '{{#if (hasAggregateErrors entity zdl)}}{{entity.options.aggregate}}{{/if}}'
       - slot: entity
         template: templates/domain/events.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/events.ts'

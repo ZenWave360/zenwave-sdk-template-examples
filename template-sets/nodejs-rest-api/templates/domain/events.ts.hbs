@@ -1,6 +1,9 @@
 {{~#if (hasCopyEvents zdl)}}
 import type { {{entity.className}} } from './{{entity.kebabCase}}.js';
 {{~/if}}
+{{~#each (eventEnums zdl) as |enumName|}}
+import type { {{enumName}}Name } from './{{kebabCase enumName}}.js';
+{{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
 import { {{uncapFirst field.type}}Name, type {{field.type}}Name } from './{{kebabCase field.type}}.js';
 {{~/if}}{{/each}}{{/with}}{{/if}}{{/each}}
@@ -14,7 +17,7 @@ export type {{event.className}}Payload = {
 {{~#each nested.fields as |nestedField|}} {{nestedField.name}}: {{#if nestedField.isEnum}}{{nestedField.type}}Name{{else}}{{> templates/partials/ts-type field=nestedField}}{{/if}}{{#unless @last}};{{/unless}}{{/each}} }[];
 {{~/with}}
 {{~else}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#unless field.validations.required}} | null{{/unless}};
+  {{field.name}}: {{#if field.isEnum}}{{field.type}}Name{{else}}{{> templates/partials/ts-type field=field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
 {{~/if}}
 {{~/each}}
 };
@@ -54,10 +57,16 @@ export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.clas
 }
 {{~/with}}
 {{~else}}
-
+{{#if (eventHasId event)}}
 export function {{uncapFirst event.name}}(payload: {{event.className}}Payload): IntegrationEvent {
   return { kind: '{{event.name}}', key: payload.id, payload };
 }
+{{~else}}
+/** `key`: the id of the aggregate (the Kafka key); the event has no `id` field. */
+export function {{uncapFirst event.name}}(key: number, payload: {{event.className}}Payload): IntegrationEvent {
+  return { kind: '{{event.name}}', key, payload };
+}
+{{~/if}}
 {{~/if}}
 {{~/each}}
 {{!--

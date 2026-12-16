@@ -5,7 +5,9 @@ description: >-
 requires:
   zenwave-sdk: '>=2.11'
 helpers:
-  - helpers/model.js   # methodRole, lifecycle and input queries (also used by sets that include this one)
+  - zdl                # SDK library: httpOption, methodErrors, errorHttpStatus, isBlobReturnType
+  - helpers/model.js   # methodRole, lifecycle, input and error queries (also used by sets that include this one)
+  - helpers/rest.js    # REST routes from the HTTP annotations
 generators:
   backend-typescript:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -89,6 +91,10 @@ generators:
         target: 'src/{{entity.kebabCase}}/domain/errors.ts'
         raw: true
         when: '{{entity.options.aggregate}}'
+      - slot: entity
+        template: templates/domain/command-errors.ts.hbs
+        target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}-errors.ts'
+        when: '{{#if (hasAggregateErrors entity zdl)}}{{entity.options.aggregate}}{{/if}}'
       - slot: entity
         template: templates/domain/events.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/events.ts'

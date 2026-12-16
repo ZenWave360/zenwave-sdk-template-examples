@@ -28,6 +28,23 @@ export class InvalidTransitionError extends Error {
   }
 }
 
+/**
+ * An error of the result of a service method (`Payment | VoidFailed`), the base of the generated `<Error>Error`
+ * classes: `error` is the ZDL error name, `data` its output when the error is an `output`, the message the
+ * `detail` of its Problem Details response.
+ */
+export class CommandError<Data = undefined> extends Error {
+  readonly error: string;
+  readonly data: Data;
+
+  constructor(error: string, data: Data, message: string = error) {
+    super(message);
+    this.name = 'CommandError';
+    this.error = error;
+    this.data = data;
+  }
+}
+
 export class EventPublishError extends Error {
   override readonly cause: unknown;
 

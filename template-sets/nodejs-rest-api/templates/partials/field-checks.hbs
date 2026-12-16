@@ -4,6 +4,8 @@
   }
 {{~/with}}{{else if (eq field.type "LocalDate")}}
   checkDate(issues, '{{field.name}}', input.{{field.name}}, {{#if field.validations.required}}true{{else}}false{{/if}});
+{{~else if (eq field.type "BigDecimal")}}
+  checkDecimal(issues, '{{field.name}}', input.{{field.name}}, {{#if field.validations.required}}true{{else}}false{{/if}});
 {{~else if (eq field.type "String")}}
   checkText(issues, '{{field.name}}', input.{{field.name}}, {{#if field.validations.required}}true{{else}}false{{/if}}{{#if field.validations.maxlength}}, {{field.validations.maxlength.value}}{{/if}});
 {{~/if}}

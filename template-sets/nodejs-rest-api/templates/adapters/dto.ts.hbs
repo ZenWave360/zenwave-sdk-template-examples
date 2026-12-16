@@ -4,9 +4,12 @@ import type {
   {{field.type}},
 {{~/if}}{{/each}}
   {{entity.className}},
-{{~#if paginated}}
+{{~#if criteriaName}}
   {{criteriaName}},
 {{~/if}}
+{{~#each (serviceInputs entity zdl) as |inputName|}}
+  {{inputName}},
+{{~/each}}
   {{entity.className}}Write,
 {{~#if paginated}}
   Page,
@@ -16,6 +19,9 @@ import type {
 {{~/if}}
 } from '../../domain/{{entity.kebabCase}}.js';
 import { DomainError } from '../../domain/errors.js';
+{{~#each (aggregateEnums entity) as |enumName|}}
+import { {{uncapFirst enumName}}FromName, {{uncapFirst enumName}}Name } from '../../domain/{{kebabCase enumName}}.js';
+{{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |field|}}{{#if field.isEnum}}
 import {
   {{uncapFirst field.type}}FromName,
@@ -31,7 +37,7 @@ export type {{entity.className}}Body = {
 {{~#if field.options.json}}
   {{field.name}}?: {{> templates/partials/ts-type field=field}} | null;
 {{~else}}
-  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{> templates/partials/ts-type field=field}}{{#unless field.validations.required}} | null{{/unless}};
+  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{#if (eq field.type "BigDecimal")}}number{{else if field.isEnum}}string{{else}}{{> templates/partials/ts-type field=field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
 {{~/if}}
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
@@ -48,7 +54,7 @@ export type {{owned.className}}Body = {
 {{~/each}}
 };
 {{~/with}}{{/if}}{{/each}}
-{{~#if paginated}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if criteriaName}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
 
 export type {{criteria.className}}Body = {
 {{~#each criteria.fields as |field|}}
@@ -56,6 +62,31 @@ export type {{criteria.className}}Body = {
 {{~/each}}
 };
 {{~/with}}{{/if}}
+{{~#each (serviceInputs entity zdl) as |inputName|}}{{#with (jsonPath zdl "$.inputs." inputName) as |input|}}
+
+/** Request document of the `{{input.className}}` OpenAPI schema. */
+export type {{input.className}}Body = {
+{{~#each input.fields as |field|}}
+  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{#if (eq field.type "BigDecimal")}}number{{else}}{{> templates/partials/ts-type field=field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
+{{~/each}}
+};
+
+export function to{{input.className}}(body: {{input.className}}Body): {{input.className}} {
+  return {
+{{~#each input.fields as |field|}}
+{{~#if (eq field.type "BigDecimal")}}
+    {{field.name}}: body.{{field.name}} == null ? {{#if field.validations.required}}''{{else}}null{{/if}} : String(body.{{field.name}}),
+{{~else if field.validations.required}}
+    {{field.name}}: body.{{field.name}},
+{{~else if (eq field.type "String")}}
+    {{field.name}}: body.{{field.name}} ?? '',
+{{~else}}
+    {{field.name}}: body.{{field.name}} ?? null,
+{{~/if}}
+{{~/each}}
+  };
+}
+{{~/with}}{{/each}}
 
 export function to{{entity.className}}Write(body: {{entity.className}}Body): {{entity.className}}Write {
   return {
@@ -64,6 +95,12 @@ export function to{{entity.className}}Write(body: {{entity.className}}Body): {{e
 {{~#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
     {{field.name}}: body.{{field.name}} == null ? null : body.{{field.name}}.map(({{embedded.instanceName}}) => ({ ...{{embedded.instanceName}} })),
 {{~/with}}
+{{~else if (eq field.type "BigDecimal")}}
+    {{field.name}}: {{#if field.validations.required}}String(body.{{field.name}}){{else}}body.{{field.name}} == null ? null : String(body.{{field.name}}){{/if}},
+{{~else if field.isEnum}}
+    {{field.name}}: {{#unless field.validations.required}}body.{{field.name}} == null ? null : {{/unless}}enumValue('{{field.name}}', body.{{field.name}}, {{uncapFirst field.type}}FromName),
+{{~else if (and (eq field.type "String") (isFalsy field.validations.required))}}
+    {{field.name}}: body.{{field.name}} ?? '',
 {{~else}}
     {{field.name}}: body.{{field.name}},
 {{~/if}}
@@ -89,7 +126,7 @@ export function to{{entity.className}}Write(body: {{entity.className}}Body): {{e
 {{~/with}}{{/if}}{{/each}}
   };
 }
-{{~#if paginated}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if criteriaName}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
 
 export function to{{criteria.className}}(body: {{criteria.className}}Body): {{criteria.className}} {
   return {
@@ -105,7 +142,7 @@ export function to{{entity.className}}Dto({{entity.instanceName}}: {{entity.clas
     id: {{entity.instanceName}}.id,
     version: {{entity.instanceName}}.version,
 {{~#each entity.fields as |field|}}
-    {{field.name}}: {{entity.instanceName}}.{{field.name}},
+    {{field.name}}: {{#if (eq field.type "BigDecimal")}}{{#if field.validations.required}}Number({{entity.instanceName}}.{{field.name}}){{else}}{{entity.instanceName}}.{{field.name}} == null ? null : Number({{entity.instanceName}}.{{field.name}}){{/if}}{{else if field.isEnum}}{{#if field.validations.required}}{{uncapFirst field.type}}Name({{entity.instanceName}}.{{field.name}}){{else}}{{entity.instanceName}}.{{field.name}} == null ? null : {{uncapFirst field.type}}Name({{entity.instanceName}}.{{field.name}}){{/if}}{{else}}{{entity.instanceName}}.{{field.name}}{{/if}},
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
     {{rel.fieldName}}: {{entity.instanceName}}.{{rel.fieldName}}.map(({{owned.instanceName}}) => ({
@@ -146,6 +183,17 @@ export function parseSort(value: unknown): Sort[] {
       direction: (rawDirection ?? 'asc') as SortDirection,
     };
   });
+}
+{{~/if}}
+{{~#if (aggregateEnums entity)}}
+
+/** The enum member of a name, or a 400 naming the field. */
+function enumValue<T>(path: string, name: string, fromName: (name: string) => T | undefined): T {
+  const value = fromName(name);
+  if (value === undefined) {
+    throw new DomainError([{ path, message: 'unknown value' }]);
+  }
+  return value;
 }
 {{~/if}}
 {{!-- HTTP body types and DTO mapping functions. Slot: entity (aggregate roots). --}}
