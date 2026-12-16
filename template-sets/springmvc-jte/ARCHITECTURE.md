@@ -46,6 +46,7 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 - `"redirect:<page>"` redirects with a flash message (`message` or `error`). A bare `"<page>"` forwards: the handler of the page renders it in the same request, with the message in `layout`.
 - Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one. `<instance>Details` on failure needs the method's id.
 - An unknown page or error fails the generation. `springmvc` (Thymeleaf) does the same; `node-ssr-htmx` only `onSuccess`, always as a redirect.
+- Not yet: a path with parameters, `"redirect:/customers/{customerId}"` (the parameters from the method key or the returned aggregate). Planned, see the [UI navigation](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md) spec, UN-R6.
 
 ## How the views are typed
 

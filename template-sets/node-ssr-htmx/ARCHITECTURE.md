@@ -111,4 +111,6 @@ Partials: `field-meta`, `control`, `enum-names`, `fieldset`, `ts-type` and `fiel
 
 The templates cover what the reference shows: one `@aggregate` root per `@ui` service, CRUD plus one `@paginated` search, `String` fields as text inputs, enums of owned entities as selects, `@json` arrays and owned one-to-many as row fieldsets. Boolean fields are not mapped. Date and number fields are supported on the aggregate and on command inputs, not on owned entities or `@json` rows. Single sort field. One list, one get, one create and one update per service.
 
+`@ui` navigation: `onSuccess` only, always a redirect. `onFailure` fails the generation because `nodejs-rest-api` does not generate command outcomes yet (one error class per method error, `@commitOn`, REST errors); it is not a limit of Node or htmx. Nor `@natural id` keys or a redirect to a path with parameters. What is missing and how to add it: [UI navigation](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md), UN-R6 and UN-R7.
+
 SDK gaps that affect this set (`zenwave-sdk/plugins/backend-application-default/TEMPLATE-SETS-GAPS.md`): no formatter for `.ts`/`.tsx` output (run `npm run format` after generating), `}}}` after a mustache in TSX needs `~` (15).
