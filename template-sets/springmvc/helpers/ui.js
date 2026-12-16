@@ -63,6 +63,13 @@ function _target(value, plan, method, where) {
   const text = String(value);
   const redirect = text.indexOf('redirect:') === 0;
   const page = redirect ? text.slice('redirect:'.length).trim() : text.trim();
+  if (page.charAt(0) === '/') {
+    // spec:roadmap/ui-navigation#un-r6: an application path, outside the @ui base; parameters resolved by _resolvePath
+    if (!redirect) {
+      throw new Error('@ui ' + where + ' of ' + method + ': "' + page + '" is a path, valid only with redirect:');
+    }
+    return { redirect: true, forward: false, list: false, details: false, path: page };
+  }
   const list = page === plan.views + 'List';
   const details = page === plan.instance + 'Details';
   if (!list && !details) {
@@ -78,8 +85,39 @@ function _target(value, plan, method, where) {
   return { redirect: redirect, forward: !redirect, list: list, details: details };
 }
 
+// spec:roadmap/ui-navigation#un-r6: the Java expression of a redirect path, each {param} from the key of the method,
+// then (`entity`, onSuccess of a method that returns the aggregate) a field of the returned aggregate, URL-encoded
+function _resolvePath(target, item, plan, aggregate, entity, where) {
+  const keyNames = item.hasId ? plan.key.map(function (k) { return k.name; }) : [];
+  let usesEntity = false;
+  const parts = [];
+  let rest = target.path;
+  let match;
+  const re = /\{([^}]+)\}/;
+  while ((match = re.exec(rest)) !== null) {
+    if (match.index > 0) parts.push('"' + rest.slice(0, match.index) + '"');
+    const name = match[1];
+    if (keyNames.indexOf(name) >= 0) {
+      parts.push('segment(' + name + ')');
+    } else if (entity && (name === 'id' || aggregate.fields[name])) {
+      parts.push('segment(' + plan.instance + '.get' + _capital(name) + '())');
+      usesEntity = true;
+    } else {
+      throw new Error('@ui ' + where + ' of ' + item.name + ': unknown parameter {' + name + '} in "' + target.path
+          + '", expected ' + (keyNames.length ? 'the key of the method (' + keyNames.join(', ') + ')' : 'no key (the method has none)')
+          + (entity ? ' or a field of ' + aggregate.name : ''));
+    }
+    rest = rest.slice(match.index + match[0].length);
+  }
+  if (rest) parts.push('"' + rest + '"');
+  parts[0] = '"redirect:' + parts[0].slice(1); // a path starts with '/': the first part is text
+  target.pathExpr = parts.join(' + ');
+  target.usesEntity = usesEntity;
+  if (parts.length > 1 || target.pathExpr.indexOf('segment(') >= 0) plan.usesSegment = true;
+}
+
 // @ui(onSuccess: page, onFailure: { Error: page }) of a command; without it, the default navigation
-function _navigation(item, m, plan) {
+function _navigation(item, m, plan, aggregate) {
   const ui = m.options ? m.options.ui : null;
   item.onSuccess = null;
   item.onFailure = [];
@@ -89,6 +127,11 @@ function _navigation(item, m, plan) {
   }
   if (ui.onSuccess) {
     item.onSuccess = _target(ui.onSuccess, plan, item.name, 'onSuccess');
+    if (item.onSuccess.path) {
+      _resolvePath(item.onSuccess, item, plan, aggregate, item.returnsAggregate, 'onSuccess');
+      // the returned aggregate is assigned to a variable (create always does)
+      item.assignsEntity = item.onSuccess.usesEntity && item.kind !== 'create';
+    }
   }
   const errors = Array.from(helpers.zdl.methodErrors(m));
   const failures = ui.onFailure || {};
@@ -98,6 +141,9 @@ function _navigation(item, m, plan) {
       throw new Error('@ui onFailure of ' + item.name + ': ' + name + ' is not an error of the method');
     }
     const target = _target(failures[name], plan, item.name, 'onFailure');
+    if (target.path) {
+      _resolvePath(target, item, plan, aggregate, false, 'onFailure');
+    }
     if (target.details && !item.hasId) {
       throw new Error('@ui onFailure of ' + item.name + ': ' + failures[name] + ' needs the id, the method has none');
     }
@@ -309,7 +355,7 @@ function _plan(service, zdl) {
   methods.forEach(function (m) {
     const item = plan.methods.filter(function (i) { return i.name === String(m.name); })[0];
     if (item && item.kind !== 'skip' && item.kind !== 'list' && item.kind !== 'get') {
-      _navigation(item, m, plan);
+      _navigation(item, m, plan, aggregate);
     }
   });
   plan.methods.forEach(function (m) {
@@ -333,6 +379,7 @@ function _plan(service, zdl) {
     notFound: all.some(function (m) { return m.orElse || m.kind === 'get'; }),
     binding: hasFormMethod,
     forward: all.some(function (m) { return m.forwards; }),
+    segment: !!plan.usesSegment,
   };
   // the entity form is editable when it creates (aggregate input) or updates
   plan.createsWithForm = !!(plan.create && plan.create.input === aggregateName);

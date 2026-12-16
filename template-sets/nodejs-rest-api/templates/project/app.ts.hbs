@@ -4,9 +4,9 @@ import type { AppConfig } from './config.js';
 {{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
 import { create{{service.name}} } from './{{aggregate.kebabCase}}/application/define-{{kebabCase service.name}}.js';
 import { register{{aggregate.className}}Routes } from './{{aggregate.kebabCase}}/adapters/rest/{{aggregate.kebabCase}}-routes.js';
-import type { IntegrationEvent } from './{{aggregate.kebabCase}}/domain/events.js';
 import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
 {{~/with}}{{/each}}
+import type { IntegrationEvent } from './{{firstServiceAggregateFolder zdl}}/domain/events.js';
 {{~#if (hasAuditing zdl)}}
 import { currentActor } from './infrastructure/http/actor.js';
 {{~/if}}

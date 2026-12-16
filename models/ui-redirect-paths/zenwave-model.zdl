@@ -1,0 +1,55 @@
+/**
+ * Redirects to application paths with parameters (UN-R6): a command lands on another service's page.
+ * Each {param} comes from the key of the method, or on onSuccess from a field of the returned aggregate.
+ * spec:roadmap/ui-navigation#un-r6
+ */
+config {
+    title "UI redirect paths"
+    basePackage "com.example.redirects"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+@aggregate
+entity Customer {
+    name String required maxlength(100)
+}
+
+@aggregate
+entity Purchase {
+    customerId Long required
+    reference String required maxlength(40)
+}
+
+@ui("/customers")
+service CustomerService for (Customer) {
+    createCustomer(Customer) Customer
+
+    getCustomer(id) Customer?
+
+    updateCustomer(id, Customer) Customer?
+
+    @paginated
+    listCustomers() Customer[]
+}
+
+@ui("/purchases")
+service PurchaseService for (Purchase) {
+    // the id of the returned aggregate
+    @ui(onSuccess: "redirect:/purchases/{id}")
+    createPurchase(Purchase) Purchase
+
+    getPurchase(id) Purchase?
+
+    // a field of the returned aggregate: another service's page
+    @ui(onSuccess: "redirect:/customers/{customerId}")
+    updatePurchase(id, Purchase) Purchase?
+
+    // a path without parameters, and the key of the method on failure
+    @ui(onSuccess: "redirect:/customers", onFailure: { PurchaseLocked: "redirect:/purchases/{id}" })
+    deletePurchase(id) void | PurchaseLocked
+
+    @paginated
+    listPurchases() Purchase[]
+}

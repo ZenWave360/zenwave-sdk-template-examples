@@ -381,3 +381,9 @@ function lifecycleRequired(entity) {
   const field = entity.lifecycle ? entity.fields[entity.lifecycle.field] : null;
   return !!(field && field.validations && field.validations.required);
 }
+
+/** Folder (kebab-case) of the aggregate of the first service: where app.ts imports the IntegrationEvent type from (every events.ts declares the same union). */
+function firstServiceAggregateFolder(zdl) {
+  const service = Object.values(zdl.services)[0];
+  return service ? zdl.entities[service.aggregates[0]].kebabCase : '';
+}

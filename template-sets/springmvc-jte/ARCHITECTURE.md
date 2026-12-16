@@ -45,8 +45,8 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 - Pages by convention: `<instancePlural>List` (the list, needs a list method) and `<instance>Details` (the form page of an id, needs the get method).
 - `"redirect:<page>"` redirects with a flash message (`message` or `error`). A bare `"<page>"` forwards: the handler of the page renders it in the same request, with the message in `layout`.
 - Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one. `<instance>Details` on failure needs the method's id.
-- An unknown page or error fails the generation. `springmvc` (Thymeleaf) does the same; `node-ssr-htmx` only `onSuccess`, always as a redirect.
-- Not yet: a path with parameters, `"redirect:/customers/{customerId}"` (the parameters from the method key or the returned aggregate). Planned, see the [UI navigation](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md) spec, UN-R6.
+- `"redirect:/customers/{customerId}"`: a value starting with `/` is an application path, not under the `@ui` base, so a command can land on another service's page ([UN-R6](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md#un-r6)). Each `{param}` is the key of the method (`{id}`, or the `@naturalId` fields), else, on `onSuccess` of a method that returns the aggregate, a field of it (the handler keeps the returned aggregate in a variable). Values go through `segment(...)` (`UriUtils.encodePathSegment`). Only with `redirect:`. Example: `models/ui-redirect-paths`.
+- An unknown page, error or path parameter fails the generation. `springmvc` (Thymeleaf) does the same; `node-ssr-htmx` too, always as a redirect.
 
 ## How the views are typed
 

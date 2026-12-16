@@ -153,7 +153,10 @@ public class {{a}}Controller {
             return formView(model, form, {{{plan.keyPath}}}, {{#if plan.hasStatus}}{{#if plan.get}}statusOf({{plan.keyArgs}}){{else}}null{{/if}}{{else}}null{{/if}}, result, null);
         }
         try {
-            {{svc}}.{{plan.update.name}}({{plan.keyArgs}}, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{#if plan.update.assignsEntity}}var {{aggregate.instanceName}} = {{/if}}{{svc}}.{{plan.update.name}}({{plan.keyArgs}}, {{fm}}.{{plan.update.mapper}}(form)){{#if plan.update.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+{{~#if plan.update.assignsEntity}}
+{{> templates/partials/navigate navTarget=plan.update.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' plan.update.flash '"') navPad="            "}}
+{{~/if}}
 {{~#each plan.update.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
 {{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
@@ -162,7 +165,8 @@ public class {{a}}Controller {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:{{ui}}/" + {{{plan.keyPath}}};
         }
-{{~#if plan.update.onSuccess}}
+{{~#if plan.update.assignsEntity}}
+{{~else if plan.update.onSuccess}}
 {{> templates/jte/partials/navigate navTarget=plan.update.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' plan.update.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{plan.update.flash}}");
@@ -191,7 +195,10 @@ public class {{a}}Controller {
             return {{uncapFirst m.input}}View(model, form, {{{plan.keyPath}}}, result);
         }
         try {
-            {{svc}}.{{m.name}}({{plan.keyArgs}}, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{#if m.assignsEntity}}var {{aggregate.instanceName}} = {{/if}}{{svc}}.{{m.name}}({{plan.keyArgs}}, {{fm}}.{{m.mapper}}(form)){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+{{~#if m.assignsEntity}}
+{{> templates/partials/navigate navTarget=m.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' m.flash '"') navPad="            "}}
+{{~/if}}
 {{~#each m.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
 {{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
@@ -200,7 +207,8 @@ public class {{a}}Controller {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
         }
-{{~#if m.onSuccess}}
+{{~#if m.assignsEntity}}
+{{~else if m.onSuccess}}
 {{> templates/jte/partials/navigate navTarget=m.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' m.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{m.flash}}");
@@ -213,7 +221,10 @@ public class {{a}}Controller {
     @{{m.mapping}}("{{m.path}}")
     public String {{m.name}}({{{plan.pathParams}}}, {{#if m.forwards}}Model model, {{/if}}RedirectAttributes redirectAttributes) {
         try {
-            {{svc}}.{{m.name}}({{plan.keyArgs}}){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+            {{#if m.assignsEntity}}var {{aggregate.instanceName}} = {{/if}}{{svc}}.{{m.name}}({{plan.keyArgs}}){{#if m.orElse}}.orElseThrow({{a}}Controller::notFound){{/if}};
+{{~#if m.assignsEntity}}
+{{> templates/partials/navigate navTarget=m.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' m.flash '"') navPad="            "}}
+{{~/if}}
 {{~#each m.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
 {{> templates/jte/partials/navigate navTarget=f navId=plan.keyPath navArgs=plan.keyArgs navFlash="error" navText="e.getMessage()" navPad="            "}}
@@ -222,7 +233,8 @@ public class {{a}}Controller {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
             return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.keyPath}}}{{else}}"{{/if}};
         }
-{{~#if m.onSuccess}}
+{{~#if m.assignsEntity}}
+{{~else if m.onSuccess}}
 {{> templates/jte/partials/navigate navTarget=m.onSuccess navId=plan.keyPath navArgs=plan.keyArgs navFlash="message" navText=(concat '"' m.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{m.flash}}");
@@ -280,6 +292,13 @@ public class {{a}}Controller {
 
     private String statusOf({{plan.keyParams}}) {
         return {{#if plan.get.orElse}}{{svc}}.{{plan.get.name}}({{plan.keyArgs}}).map(e -> String.valueOf(e.get{{capitalize plan.statusField}}())).orElse(null){{else}}String.valueOf({{svc}}.{{plan.get.name}}({{plan.keyArgs}}).get{{capitalize plan.statusField}}()){{/if}};
+    }
+{{~/if}}
+{{~#if plan.uses.segment}}
+
+    /** A value of a redirect path, URL-encoded as one path segment. */
+    private static String segment(Object value) {
+        return org.springframework.web.util.UriUtils.encodePathSegment(String.valueOf(value), java.nio.charset.StandardCharsets.UTF_8);
     }
 {{~/if}}
 {{~#if plan.uses.notFound}}

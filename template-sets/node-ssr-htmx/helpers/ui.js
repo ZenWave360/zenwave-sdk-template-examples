@@ -44,7 +44,14 @@ function _isQuery(method, http) {
  * Post/Redirect/Get, so a bare page and "redirect:<page>" both redirect.
  */
 function _page(value, entity, m, method, where) {
-  const page = String(value).replace(/^redirect:/, '').trim();
+  const text = String(value).trim();
+  const page = text.replace(/^redirect:/, '').trim();
+  if (page.charAt(0) === '/') {
+    if (text.indexOf('redirect:') !== 0) {
+      throw new Error('@ui ' + where + ' of ' + method + ': "' + page + '" is a path, valid only with redirect:');
+    }
+    return { path: page };
+  }
   const list = String(entity.instanceNamePlural) + 'List';
   const details = String(entity.instanceName) + 'Details';
   if (page === list && m.list) return 'list';
@@ -58,13 +65,32 @@ function _successUrl(where, ui, idExpr) {
 }
 
 /**
+ * spec:roadmap/ui-navigation#un-r6: URL of a redirect path, each `{param}` from the key of the method (`{id}`), then,
+ * when `entityVar` is set (onSuccess of a method that returns the aggregate), a field of the returned aggregate;
+ * values URL-encoded as path segments.
+ */
+function _pathUrl(path, method, entity, entityVar, where) {
+  return '`' + path.replace(/\{([^}]+)\}/g, function (whole, name) {
+    let expr;
+    if (name === 'id' && method.paramId) expr = 'id';
+    else if (entityVar && (name === 'id' || entity.fields[name])) expr = entityVar + '.' + name;
+    else {
+      throw new Error('@ui ' + where + ' of ' + method.name + ': unknown parameter {' + name + '} in "' + path + '", expected '
+        + (method.paramId ? 'id' : 'no key (the method has none)') + (entityVar ? ' or a field of ' + entity.name : ''));
+    }
+    return '${encodeURIComponent(String(' + expr + '))}';
+  }) + '`';
+}
+
+/**
  * Where a command goes: `item.successUrl` from `@ui(onSuccess)`, else `fallback` ('list' or 'details'), and
  * `item.failures` (`[{className, url}]`) from `@ui(onFailure: { Error: page })`, each key an error of the method's
  * result (spec:roadmap/ui-navigation#un-r4). Errors without a page keep the default: back to the form page with the message.
  */
-function _navigation(item, method, entity, m, fallback, idExpr) {
+function _navigation(item, method, entity, m, fallback, idExpr, entityVar) {
   const ui = method.options && typeof method.options.ui === 'object' ? method.options.ui : null;
-  item.successUrl = _successUrl(ui && ui.onSuccess ? _page(ui.onSuccess, entity, m, method.name, 'onSuccess') : fallback, m.ui, idExpr);
+  const success = ui && ui.onSuccess ? _page(ui.onSuccess, entity, m, method.name, 'onSuccess') : fallback;
+  item.successUrl = success.path ? _pathUrl(success.path, method, entity, entityVar, 'onSuccess') : _successUrl(success, m.ui, idExpr);
   const errors = commandErrors(method);
   item.hasErrors = errors.length > 0;
   item.failures = [];
@@ -78,7 +104,8 @@ function _navigation(item, method, entity, m, fallback, idExpr) {
     if (page === 'details' && !method.paramId) {
       throw new Error('@ui onFailure of ' + method.name + ': ' + failures[name] + ' needs the id, the method has none');
     }
-    item.failures.push({ className: error.className, url: _successUrl(page, m.ui, 'id') });
+    const url = page.path ? _pathUrl(page.path, method, entity, '', 'onFailure') : _successUrl(page, m.ui, 'id');
+    item.failures.push({ className: error.className, url: url });
     if (m.errorClasses.indexOf(error.className) < 0) m.errorClasses.push(error.className);
   });
   if (item.hasErrors) m.hasErrors = true;
@@ -158,14 +185,14 @@ function uiModel(service, options) {
     }
   });
   const methods = service.methods;
-  const url = function (item, fallback, idExpr) {
-    if (item) _navigation(item, methods[item.method], entity, result, fallback, idExpr);
+  const url = function (item, fallback, idExpr, entityVar) {
+    if (item) _navigation(item, methods[item.method], entity, result, fallback, idExpr, entityVar);
   };
-  url(result.create, 'details', 'created.id');
+  url(result.create, 'details', 'created.id', 'created');
   if (result.create) result.create.usesCreated = result.create.successUrl.indexOf('created') >= 0;
-  url(result.update, 'details', 'id');
-  url(result.delete, 'list', 'id');
-  result.actions.forEach(function (action) { url(action, action.returnsAggregate ? 'details' : 'list', 'id'); });
+  url(result.update, 'details', 'id', 'updated');
+  url(result.delete, 'list', 'id', '');
+  result.actions.forEach(function (action) { url(action, action.returnsAggregate ? 'details' : 'list', 'id', action.returnsAggregate ? 'result' : ''); });
   const createOnAggregate = !!(result.create && result.create.onAggregate);
   const aggSend = createOnAggregate || !!result.update;
   result.flags = {

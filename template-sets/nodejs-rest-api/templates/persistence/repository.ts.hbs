@@ -227,7 +227,7 @@ function to{{entity.className}}(row: {{entity.className}}Row): {{entity.classNam
     id: asId(row.id),
     version: row.version,
 {{~#each entity.fields as |field|}}
-    {{field.name}}: {{#if field.options.json}}read{{capitalize field.name}}(row.{{field.name}}){{else if (eq field.type "BigDecimal")}}{{#if field.validations.required}}row.{{field.name}}.toString(){{else}}row.{{field.name}} == null ? null : row.{{field.name}}.toString(){{/if}}{{else if (and (eq field.type "String") (isFalsy field.validations.required))}}row.{{field.name}} ?? ''{{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}fromDbDate(row.{{field.name}}){{else}}row.{{field.name}} == null ? null : fromDbDate(row.{{field.name}}){{/if}}{{else}}row.{{field.name}}{{/if}},
+    {{field.name}}: {{#if field.options.json}}read{{capitalize field.name}}(row.{{field.name}}){{else if (eq field.type "BigDecimal")}}{{#if field.validations.required}}row.{{field.name}}.toString(){{else}}row.{{field.name}} == null ? null : row.{{field.name}}.toString(){{/if}}{{else if (and (eq field.type "String") (isFalsy field.validations.required))}}row.{{field.name}} ?? ''{{else if (eq field.type "Long")}}{{#if field.validations.required}}Number(row.{{field.name}}){{else}}row.{{field.name}} == null ? null : Number(row.{{field.name}}){{/if}}{{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}fromDbDate(row.{{field.name}}){{else}}row.{{field.name}} == null ? null : fromDbDate(row.{{field.name}}){{/if}}{{else}}row.{{field.name}}{{/if}},
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
     {{rel.fieldName}}: row.{{rel.fieldName}}.map(to{{rel.otherEntityName}}),

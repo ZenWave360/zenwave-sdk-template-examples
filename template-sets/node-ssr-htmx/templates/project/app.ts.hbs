@@ -8,9 +8,9 @@ import { create{{service.name}} } from './{{aggregate.kebabCase}}/application/de
 {{~#if service.options.ui}}
 import { {{aggregate.instanceName}}Routes } from './{{aggregate.kebabCase}}/adapters/web/{{aggregate.kebabCase}}-routes.js';
 {{~/if}}
-import type { IntegrationEvent } from './{{aggregate.kebabCase}}/domain/events.js';
 import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
 {{~/with}}{{/each}}
+import type { IntegrationEvent } from './{{firstServiceAggregateFolder zdl}}/domain/events.js';
 import {
   createTransactionManager,
   type PublishEvents,
