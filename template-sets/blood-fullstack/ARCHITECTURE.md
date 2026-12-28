@@ -1,0 +1,136 @@
+# blood-fullstack: architecture
+
+A full-stack Blood service for one or more aggregates: REST from OpenAPI, domain and HTML pages from the ZDL, PostgreSQL with explicit SQL.
+
+## Stack
+
+| Concern | Choice |
+|---|---|
+| Language | Blood 0.0.25 (pinned), in a Linux container |
+| HTTP | `http` package, `@derive(http.Api)` |
+| Pages | `blood-html` (package `whatwg`), pinned to a commit and without capabilities; HTML checked by the compiler, no JavaScript, no CSS build |
+| Persistence | PostgreSQL 16, `sql` and `sql.pg` packages, no ORM |
+| Tests | `blood test` over PostgreSQL, `verify` (property tests), `yaml` (reads the contract) |
+| Tooling | Docker Compose, `blood check`, `blood lint` |
+
+## Layout
+
+```
+main.blood, migrations.blood    composition and schema
+apis.blood                      with several APIs or with pages: serves them together
+web/                            only with @ui: layout (yours); redirects, error pages and origin check
+<aggregate>/
+  <aggregate>.blood             entity, constraints, search criteria, errors
+  enums.blood                   only with enums: their names, and how they are stored
+  nested.blood                  only with @json fields or relationships: the types inside the aggregate
+  inputs.blood                  only with inputs: the ones of the commands, and the data of their errors
+  commands.blood                one transaction per command
+  command_bodies.blood          yours
+  repository.blood              port and PostgreSQL adapter
+  search.blood                  yours: the search query
+  http_status.blood             the HTTP status of each error, shared by the API and the pages
+  api/                          <aggregate>_api, _api_live (yours), _dtos, _mapping
+  web/                          only with @ui: <aggregate>_web, _pages (yours), _web_live (yours)
+runtime/                        no entity names, no HTTP
+runtime/web/                    422 answers, paging and sorting of a request, Problem Details for 404 and 405, values of a form
+tests/
+```
+
+Everything is one Blood package. Namespaces follow the folders (`app.customer`, `app.customer.api`), so two aggregates cannot clash and `priv` hides what belongs to one of them.
+
+## How it works
+
+- **REST comes only from `openapi.yml`**: paths, verbs, parameters, statuses and DTOs. `@rest`, `@get` and `@post` in the ZDL are ignored. The contract is the primary model of the API and the ZDL the secondary one: it only says which command an operation calls. A ZDL method without an operation gets a command and no route. An operation without a ZDL method answers 501 with a `TODO`: it goes to the aggregate that has other operations with its tag, or to an API of its own, `<tag>/api/`, when there is none.
+- **Contract changes do not compile.** `<X>Api.Live` is a layer of the generated service and is written once: a new or changed operation is a compiler error in it.
+- **Transactions.** `commands.blood` opens the transaction and provides the repository adapter inside it. The bodies need only the repository. The adapter is `priv`: the API cannot use it.
+- **Validation is in the DTOs and in the domain**, like the annotations of the Spring sets. `<Schema>Dto.validate` checks the constraints of `openapi.yml`, and `_api_live` calls it. `<Entity>.validate` checks the ones of the ZDL, and the commands call it, whoever calls them. The two can differ: a request must meet both.
+- **A constraint cannot be forgotten by an API.** Commands check their input before the transaction and fail with `InvalidField`, which has no HTTP status: an API that does not translate it does not compile.
+- **Types must match.** The generation refuses a contract with a property, a type or a `required` that differs from the ZDL, because the mapping between them would not compile, and a request with a constraint that `validate` does not check.
+- **The role of a command** comes from its signature, as in the other sets: create, get, update, delete, search, action (a key, with or without an input) or other.
+- **States.** `@lifecycle` gives the first state and `@transition` the next one. Only the commands change the state: the one in a request or in a form is ignored, so the contract can leave it out. An action in a state that is not in `from` fails with `InvalidState` (409).
+- **Actions** load the aggregate, check the state, copy the fields of the input that have the same name and type, set the state and save.
+- **Declared errors** (`Payment | VoidFailed`) are variants of the error of the aggregate, with their data when there is an `output` with that name. In the API they answer 422, or the status of `@post(errors: { VoidFailed: 409 })`, with `error` and `data` in the Problem Details. With `@commitOn`, the command commits before it fails.
+- **Natural ids and `unique`** are constraints of the database. A repeated value fails with `AlreadyExists` (409). An update never changes the natural key.
+- **What is inside an aggregate is read in one query.** A `@json` field is a `JSONB` column. A `OneToMany` has its table, and the query of the aggregate gives its rows as JSON, so a page of customers needs no query for each one. `<X>Row` is the row as it comes, and it is converted to the entity.
+- **Children are saved with their aggregate:** the ones with an `id` are updated, the others added, and the ones that are missing deleted. An `id` of another aggregate is refused (409). Only the aggregate has a version.
+- **Concurrency.** `UPDATE ... WHERE id AND version`, and the version is incremented. No row is 404 or 409.
+- **Errors** are `application/problem+json`: 404, 409, 422 with the field, 500 without the cause.
+
+## How the pages work
+
+- **A controller of their own.** `<X>Web` comes from the ZDL and `<X>Api` from the contract. Neither uses the other: the pages have every command of the service, also the ones without an operation in `openapi.yml`. They share only `http_status.blood`, `main` and `apis`, which serve both, and the check that their paths do not clash.
+- **HTML first.** A page is one struct with its whole HTML above it, from `<h1>` to the last link. There are no components: a label and its control are written out, so a page is changed as any HTML.
+- **Pages call commands, not the REST API.** They check the constraints of the ZDL. The ones that only `openapi.yml` has do not apply to them.
+- **Post/Redirect/Get.** A command that works answers 303 to a page, with what it did in the address (`?notice=saved`), so there are no cookies. A form with a mistake is answered with 422 and what the user wrote. An update of an old version is answered with 409 and nothing is saved.
+- **A form is text.** `<Entity>Form` has only `str` fields, so a wrong number can be shown again. `to_<entity>` converts it, and an empty optional control is `None`.
+- **Lists without scripts.** Each row sends the same names, so the form has one `Vec<str>` for each. The buttons to add and remove a row send the form, and the server shows it again without saving. A hidden field, `rows_shown`, is required: a request that does not know about the lists answers 400 instead of erasing them.
+- **Errors of a command** (`InvalidState`, `AlreadyExists`, the declared ones) show the page again with a message. `explained` in `_web_live` has the texts.
+- **Errors.** `app.web.WebApp` answers with an HTML page when the request accepts `text/html`, also under `/api`, and with Problem Details otherwise.
+- **Requests from other sites are refused** (403), by `Sec-Fetch-Site` or `Origin`, for the pages and for the API. There is no login, so any site open in the same browser could send a form here. Clients that are not browsers send neither header and pass.
+- **Escaping** is done by blood-html for each place. The `Content-Security-Policy` allows no scripts and no frames.
+
+## Generated, runtime, extension points
+
+| Kind | Files | On regeneration |
+|---|---|---|
+| Generated | `main`, `migrations`, `apis`, entity, `nested`, `inputs`, `enums`, `repository`, `commands`, `http_status`, `_api`, `_dtos`, `_mapping`, `_web`, `web/web_app`, `tests/support`, `tests/contract_tests` | overwritten |
+| Runtime | `runtime/**` | overwritten |
+| Extension points | `command_bodies`, `search`, `_api_live`, `web/layout`, `_pages`, `_web_live`, `tests/<aggregate>_api_tests`, `_command_tests`, `_web_tests` | kept |
+
+## Template inventory
+
+| Template | Slot | Target |
+|---|---|---|
+| `helpers/model.js` | helper | the view of an aggregate and of the project; refuses what is not supported (no output) |
+| `helpers/web.js` | helper | the pages of a service with `@ui`, and the data of their tests (no output) |
+| `helpers/tests.js` | helper | sample data of the tests (no output) |
+| `runtime/**` | single, raw | `runtime/**` |
+| `project/migrations` | single | `migrations.blood` |
+| `project/main` | single | `main.blood` |
+| `project/apis` | single (two or more APIs or services with pages) | `apis.blood` |
+| `web/layout`, `web/web_app` | single (`@ui`) | `web/` |
+| `web/web`, `pages`, `live` | service (`@ui`) | `<a>/web/<a>_web.blood`, `_pages.blood`, `_web_live.blood` |
+| `aggregate/entity`, `repository`, `commands`, `command_bodies`, `search`, `http_status`, `enums`, `nested`, `inputs` | service | `<a>/` |
+| `api/api`, `dtos`, `mapping`, `live` | openApiByService | `<a>/api/<a>_*.blood` |
+| `tests/support` | single | `tests/support.blood` |
+| `tests/contract_tests` | openApiByApi | `tests/contract_tests.blood` |
+| `tests/api_tests` | openApiByService | `tests/<a>_api_tests.blood` |
+| `tests/command_tests` | service | `tests/<a>_command_tests.blood` |
+| `tests/web_tests` | service (`@ui`) | `tests/<a>_web_tests.blood` |
+
+## Decisions
+
+- **`openApiByService` and `restApi`.** That slot puts the operations without a ZDL method in a group of their tag. `restApi` (`helpers/model.js`) moves them to the service that has other operations with the tag, so that a new operation of `openapi.yml` appears in the API that you already have, and `when` skips the group that is left empty.
+- **Types of our own for dates, decimals and UUIDs.** Blood has them (`std.time.Date`, `decimal.Decimal`...), but without support for `sql`, and `std.Json` only for the decimal. A package cannot add it to a type of another one ("orphan_impl"), so `runtime/` has a small type around each. Only the ones that the model uses are generated.
+- **Each aggregate has its own enums.** Two aggregates that use the same enum of the ZDL get a copy each, so none of them depends on the other. They are stored as text.
+- **Events and listeners wait for a design** of Kafka and of a local bus. A model that has them is generated, with a `TODO` in the bodies, because refusing it would leave out most of the models.
+- **A list is never optional.** One that is missing in a request is empty, so `minlength(1)` makes it required.
+- **Names.** A field with a name that Blood reserves, like `region`, is `region_` in the code and in the form. Its column and its JSON name do not change.
+- **Moments are UTC in the pages.** The control of a browser has no time zone, and without scripts the server cannot know the one of the user. The label says it.
+- **No refined types.** Blood has `type Name = str where self.len() >= 1`, and the JSON decoder checks it, but 0.0.25 refuses it in the places that this set needs: `sql.Row` has no refined fields, `Option<Name>` has no `Json`, and a rule cannot have a loop or a regular expression, so it cannot count characters or check a `pattern`. The 422 would say "expected Name, found string". So the constraints are generated functions.
+- **Tests are generated.** In the reference app, most of the defects injected on purpose compile and only a test catches them, for example the adapter provided outside the transaction. The contract test and the helpers with the sample data are overwritten, because they follow the model. The behaviour tests are written once: they start as the guarantees of the generated code, and they must change when you change a body.
+- **Sample data.** A value for each `pattern` is built from the pattern. If that is not possible, the tests of the REST API ask for an `example` in the contract, and the ones of the commands and the pages are not generated.
+- **A refused model writes nothing.** There is no partial output to clean.
+- **`[[ ]]` in the templates of the pages.** Handlebars and blood-html both use `{{ }}`. Changing the delimiters of the generator, instead of escaping each `\{{`, keeps the HTML as it is.
+- **`apis.blood` only when it is needed**: a single API, or a single service with pages, is served directly.
+
+## Differences from the reference app
+
+The application code, `runtime/` and the contract test are identical for `customer-flat`. What differs:
+
+- `tests/support.blood` has `long_text`, and its sample email is `a@a.a`, built from the pattern.
+- The behaviour tests do the same checks with data that can be derived from any model. The reference has five more wrong emails and random emails in the property test; the generated ones have one wrong value for each pattern and a fixed email.
+- The tests of the reference app also pass over the generated code.
+
+## Limits
+
+- **Model:** `@aggregate` entities, one service for each. Fields `String`, `Integer`, `Long`, `Boolean`, `BigDecimal`, `LocalDate`, `Instant`, `UUID` and enums, with `required`, `minlength`, `maxlength`, `pattern`, `min` and `max`; `@auditing` (dates only). An `Instant` keeps milliseconds, and a `BigDecimal` 28 digits. Also `unique`, `@naturalId` (`String`, `Integer`, `Long`), `@lifecycle`, `@json` fields, arrays of `String`, and `OneToMany` from an aggregate to entities that are not aggregates. No other relationships, nothing nested inside a relationship, and no events or listeners.
+- **A project must serve something:** a ZDL without `openapi(provider)` and without `@ui` is refused.
+- **Natural keys with `/`** cannot be opened: the HTTP server of Blood refuses `%2F` in a path (400).
+- **Methods:** one `@paginated` search for each service. An operation of the contract whose command returns something else than the aggregate (`count() Long`, a `Blob`) answers 501: write it in `_api_live`.
+- **Contract:** constraints `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `minItems`, `maxItems` and `required` in requests; the formats `date`, `date-time` and `uuid`; an `enum` with the values of one of the ZDL; JSON bodies with schemas of `components.schemas`; integer ids of 64 bits; path and query names in lower case; one success status; a search has `page`, `limit` and `sort`.
+- **Behaviour tests** need create and get, and a required `String` without a pattern that accepts from 3 to 60 characters. The ones of the REST API need those two operations in the contract, with the same schema. The ones of the commands and of the pages come only from the ZDL, and need a sample for each `pattern`. A `unique` field with a pattern has no sample that is different each time. What does not meet this gets no tests. The ones of the REST API are not generated for aggregates with `unique`, with a create that takes an input, or with a relationship with `minlength`. They send empty relationships; the ones of the pages send a row.
+- **Pages:** `@ui("/path")` on a service; every method with a key must use the same one (`id` or the natural one). No nested type inside another one. No sorting of the table. A missing constraint of `openapi.yml` is not noticed. A single-line text that has line breaks, saved through the API, loses them when its form is saved.
+- **Pages in blood-html:** a struct used by a page cannot have `i32` fields, because the reader that it derives does not compile (seen at commit `6e2ab5e`).
+- **Migrations:** the schema is migration 1. After a change of the model `sql.migrate` refuses it on a database that already has it: write the next migration by hand, or start with an empty database.
+- The cause of a 500 is not logged.

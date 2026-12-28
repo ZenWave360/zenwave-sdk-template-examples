@@ -1,0 +1,56 @@
+{{#with (restApi groupKind groupName openapi zdl)}}/// Extension point: from HTTP to the commands. Generated once; regeneration keeps your changes.
+/// The DTO checks the constraints of the contract; the command checks again the ones of the domain.
+namespace {{{namespace}}}.api
+
+pub layer {{{api}}}.Live: {{{api}}}{{{needs}}} {
+{{~#each operations}}
+    fn {{{this.fn}}}({{{this.params}}}){{{this.returns}}} fails { {{{../fails}}} } {
+{{~#unless this.method}}
+        // TODO: {{#if this.command}}answer with what `{{{this.command}}}` returns{{else}}the ZDL has no method for this operation of the contract{{/if}}
+        fail http.Answered { answer: http.Response.status_problem(501) }
+{{~/unless}}
+{{~#if this.plain}}
+{{~#each this.lines}}
+        {{{this}}}
+{{~/each}}
+{{~/if}}
+{{~#if this.tries}}
+        try {
+{{~#if this.body}}
+            body.validate()?
+{{~/if}}
+{{~#if this.checkVersion}}
+            app.runtime.web.required("version", body.version)?
+{{~/if}}
+{{~#each this.lines}}
+            {{{this}}}
+{{~/each}}
+        } catch {
+{{~#if this.body}}
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+{{~/if}}
+{{~#each this.failures}}
+            {{{this.pattern}}} => fail {{{this.answer}}}
+{{~/each}}
+            e => fail e
+        }
+{{~/if}}
+{{~#if this.method.search}}
+        try {
+{{~#if this.body}}
+            body.validate()?
+{{~/if}}
+            let page = app.runtime.web.page_request(query.page, query.limit)?
+            let sort = {{{../sortFn}}}(query.sort)?
+            {{{this.response.name}}}.of({{{../namespace}}}.{{{this.method.fn}}}({{#if this.body}}body.to_criteria(), {{/if}}page, sort)?)
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+{{~/if}}
+    }
+{{~#unless @last}}
+{{/unless}}
+{{~/each}}
+}
+{{~/with}}

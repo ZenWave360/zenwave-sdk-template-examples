@@ -1,0 +1,8 @@
+/// A text as one segment of a path or one value of a query.
+namespace app.runtime.web
+
+pub fn segment(text: str) -> str {
+    let out: str = ""
+    std.url.encode_component(mut out, text)
+    out
+}

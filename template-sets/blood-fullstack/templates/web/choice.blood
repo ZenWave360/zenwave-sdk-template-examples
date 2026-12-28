@@ -1,0 +1,9 @@
+/// An option of a `<select>`.
+namespace app.web
+
+@derive(Eq, Show)
+pub struct Choice {
+    pub value: str,
+    pub label: str,
+    pub selected: bool,
+}

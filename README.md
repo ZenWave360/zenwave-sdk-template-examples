@@ -9,6 +9,7 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | [springmvc](template-sets/springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | spring-boot | customer, ui-controls |
 | [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | spring-boot | customer, ui-controls |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
+| [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL | blood | customer-flat, customer, ui-controls, subscriptions, ... |
 
 Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
 
@@ -16,7 +17,7 @@ Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HT
 
 ```
 template-sets/<set>/   zenwave-templates.yml, templates/, helpers/ (JS), _generate.config, README.md, ARCHITECTURE.md
-archetypes/<stack>/    build files and configuration a generated project needs (node, quarkus, spring-boot)
+archetypes/<stack>/    build files and configuration a generated project needs (node, quarkus, spring-boot, blood)
 models/<model>/        zenwave-model.zdl and the contracts a stack reads (OpenAPI, AsyncAPI, Avro)
 showcase/<set>-<model>/  generated projects kept in git (see below)
 target/                generated projects (gitignored)
@@ -34,13 +35,13 @@ A **template set** is a folder with a `zenwave-templates.yml` manifest, Handleba
 ./clean.sh showcase springmvc-jte subscriptions && ./generate.sh showcase springmvc-jte subscriptions   # refresh a showcase
 ```
 
-`./generate.sh [target] [set] [model]` and `./clean.sh [target] [set] [model]` take the same parameters: `target` defaults to `target/`, `set` to every set with a `_generate.config`, `model` to the `MODELS` of that file. Each project goes to `<target>/<set>-<model>/`: the script copies the archetype, then runs the set's `prepare` and `generate` (model, contracts, generators), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked.
+`./generate.sh [target] [set] [model]` and `./clean.sh [target] [set] [model]` take the same parameters: `target` defaults to `target/`, `set` to every set with a `_generate.config`, `model` to the `MODELS` of that file. Each project goes to `<target>/<set>-<model>/`: the script copies the archetype, then runs the set's `prepare` and `generate` (model, contracts, generators), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked. The `blood` archetype is the exception: it runs the generated tests, in Docker against PostgreSQL, because what the toolchain can verify is the point of that experiment. Because of `blood-fullstack`, `./generate.sh` without parameters needs Docker running.
 
 Each set's `_generate.config` holds its archetype, its models and its generation commands; the build per archetype is in `generate.sh`.
 
 ## Showcase
 
-`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`. The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
+`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`, blood-fullstack with `subscriptions` (pages) and `customer-flat` (REST from OpenAPI and pages). The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
 
 1. `clean.sh`: the old project removed
 2. `generate.sh`: the archetype copied
@@ -48,7 +49,7 @@ Each set's `_generate.config` holds its archetype, its models and its generation
 
 ## Requirements
 
-Template sets need ZenWave SDK 2.11 or later. `jbang-catalog.json` at the root defines the `zw` alias (CLI plus the plugins the sets and `generate.sh` use); it shadows a global `zw` alias inside this repo.
+Template sets need ZenWave SDK 2.11 or later (`blood-fullstack`: 2.12). `jbang-catalog.json` at the root defines the `zw` alias (CLI plus the plugins the sets and `generate.sh` use); it shadows a global `zw` alias inside this repo.
 
 ## Create a new example
 

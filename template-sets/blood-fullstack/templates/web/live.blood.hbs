@@ -1,0 +1,233 @@
+{{#with (webPages service zdl)}}/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no form explains is answered by `app.web.WebApp` with a page.
+namespace {{{this.namespace}}}
+
+const PAGE_SIZE: i64 = 20
+
+pub layer {{{this.service}}}.Live: {{{this.service}}} needs { sql.Db } {
+    fn list(search: {{{this.name}}}Search) -> http.Response fails { {{{this.domain}}}.{{{this.error}}}, http.Answered } {
+{{~#if this.criteria}}
+        let found = try {
+            {{{this.domain}}}.{{{this.search.fn}}}(search.to_criteria()?, app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+{{~else}}
+        let found = {{{this.domain}}}.{{{this.search.fn}}}(app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+{{~/if}}
+        let page = found.number + 1
+        app.web.page(200, "{{{this.title}}}", search.notice, whatwg.render({{{this.name}}}ListPage {
+{{~#if this.criteria}}
+            search: search.clone(),
+{{~/if}}
+{{~#each this.criteriaChoices}}
+            {{{this.snake}}}_yes: search.{{{this.snake}}} == "true",
+            {{{this.snake}}}_no: search.{{{this.snake}}} == "false",
+{{~/each}}
+{{~#each this.criteriaSelects}}
+            {{{this.snake}}}_options: {{{this.enumFn}}}_options(search.{{{this.snake}}}),
+{{~/each}}
+            total: found.total_elements,
+            {{{this.list}}}: [{{{this.name}}}Row.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+{{~#if this.create}}
+
+    fn new_form() -> http.Response { new_page(200, .None, {{{this.createForm.name}}}Form.empty()) }
+
+    fn create(form: {{{this.createForm.name}}}Form) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} } {
+{{~#if this.createForm.hasRows}}
+        if form.with_rows() is .Some(next) { return new_page(200, .None, next) }
+{{~/if}}
+        try {
+            let {{#if this.create.usesReturned}}made{{else}}_{{/if}} = {{{this.domain}}}.{{{this.create.fn}}}(form.{{{this.createForm.to}}}()?)?
+            app.web.see_other({{{this.create.success}}})
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+{{~#each this.create.redirects}}
+            {{{../domain}}}.{{{../error}}}.{{{this.any}}} => app.web.see_other({{{this.goTo}}})
+{{~/each}}
+{{~#if this.explains}}
+            e => match explained(e) {
+                .Some(message) => new_page(http.Status.status(e), .Some(message), form)
+                .None => fail e
+            }
+{{~else}}
+            e => fail e
+{{~/if}}
+        }
+    }
+{{~/if}}
+
+    fn edit_form({{{this.key.params}}}, query: app.web.NoticeQuery) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} } {
+{{~#if this.whole}}
+        let found = current({{{this.key.args}}})?
+{{~else}}
+        let .Some(found) = {{{this.domain}}}.{{{this.get.fn}}}({{{this.key.args}}})? else { fail {{{this.domain}}}.{{{this.error}}}.NotFound }
+{{~/if}}
+        edit_page(200, query.notice, {{#if this.showsError}}.None, {{/if}}{{#if this.hasUrl}}{{{this.key.args}}}, {{/if}}{{{this.editForm.name}}}Form.of(found){{#if this.whole}}, found{{/if}})
+    }
+{{~#if this.update}}
+
+    fn update({{{this.key.params}}}, form: {{{this.editForm.name}}}Form) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} } {
+{{~#if this.editForm.hasRows}}
+        if form.with_rows() is .Some(next) { return edit_page(200, .None, .None, {{{this.key.args}}}, next{{#if this.whole}}, current({{{this.key.args}}})?{{/if}}) }
+{{~/if}}
+        try {
+{{~#if this.update.optional}}
+            let .Some({{#if this.update.usesReturned}}saved{{else}}_{{/if}}) = {{{this.domain}}}.{{{this.update.fn}}}({{{this.key.args}}}, form.{{{this.editForm.to}}}()?)? else { fail {{{this.domain}}}.{{{this.error}}}.NotFound }
+{{~else}}
+            let {{#if this.update.usesReturned}}saved{{else}}_{{/if}} = {{{this.domain}}}.{{{this.update.fn}}}({{{this.key.args}}}, form.{{{this.editForm.to}}}()?)?
+{{~/if}}
+            app.web.see_other({{{this.update.success}}})
+        } catch {
+            app.runtime.InvalidField { detail, .. } => edit_page(422, .None, .Some(detail), {{{this.key.args}}}, form{{#if this.whole}}, current({{{this.key.args}}})?{{/if}})
+{{~#unless this.explains}}
+            {{{this.domain}}}.{{{this.error}}}.VersionConflict =>
+                edit_page(409, .None, .Some("Somebody changed this {{{this.label}}} while you were editing it. Open it again to see the current data."), {{{this.key.args}}}, form{{#if this.whole}}, current({{{this.key.args}}})?{{/if}})
+{{~/unless}}
+{{~#each this.update.redirects}}
+            {{{../domain}}}.{{{../error}}}.{{{this.any}}} => app.web.see_other({{{this.goTo}}})
+{{~/each}}
+{{~#if this.explains}}
+            e => match explained(e) {
+                .Some(message) => edit_page(http.Status.status(e), .None, .Some(message), {{{this.key.args}}}, form{{#if this.whole}}, current({{{this.key.args}}})?{{/if}})
+                .None => fail e
+            }
+{{~else}}
+            e => fail e
+{{~/if}}
+        }
+    }
+{{~/if}}
+{{~#if this.remove}}
+
+    fn delete({{{this.key.params}}}) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} } {
+{{~#if this.remove.redirects}}
+        try {
+            {{{this.domain}}}.{{{this.remove.fn}}}({{{this.key.args}}})?
+            app.web.see_other({{{this.remove.success}}})
+        } catch {
+{{~#each this.remove.redirects}}
+            {{{../domain}}}.{{{../error}}}.{{{this.any}}} => app.web.see_other({{{this.goTo}}})
+{{~/each}}
+            e => fail e
+        }
+{{~else}}
+        {{{this.domain}}}.{{{this.remove.fn}}}({{{this.key.args}}})?
+        app.web.see_other({{{this.remove.success}}})
+{{~/if}}
+    }
+{{~/if}}
+{{~#each this.actions}}
+{{~#if this.form}}
+
+    fn {{{this.fn}}}_form({{{../key.params}}}) -> http.Response { {{{this.fn}}}_page(200, .None, {{{../key.args}}}, {{{this.form.name}}}Form.empty()) }
+{{~/if}}
+
+    fn {{{this.fn}}}({{{../key.params}}}{{#if this.form}}, form: {{{this.form.name}}}Form{{/if}}) -> http.Response fails { {{{../domain}}}.{{{../error}}} } {
+{{~#if this.form}}
+{{~#if this.form.hasRows}}
+        if form.with_rows() is .Some(next) { return {{{this.fn}}}_page(200, .None, {{{../key.args}}}, next) }
+{{~/if}}
+{{~/if}}
+        try {
+            {{#unless this.nothing}}let {{#if this.usesReturned}}saved{{else}}_{{/if}} = {{/unless}}{{{../domain}}}.{{{this.fn}}}({{{../key.args}}}{{#if this.form}}, form.{{{this.form.to}}}()?{{/if}})?
+            app.web.see_other({{{this.success}}})
+        } catch {
+{{~#if this.form}}
+            app.runtime.InvalidField { detail, .. } => {{{this.fn}}}_page(422, .Some(detail), {{{../key.args}}}, form)
+{{~/if}}
+{{~#each this.redirects}}
+            {{{../../domain}}}.{{{../../error}}}.{{{this.any}}} => app.web.see_other({{{this.goTo}}})
+{{~/each}}
+            e => match explained(e) {
+                .Some(message) => {{#if this.form}}{{{this.fn}}}_page(http.Status.status(e), .Some(message), {{{../key.args}}}, form){{else}}refused_page(http.Status.status(e), message, {{{../key.args}}})?{{/if}}
+                .None => fail e
+            }
+        }
+    }
+{{~/each}}
+}
+{{~#if this.whole}}
+
+priv fn current({{{this.key.params}}}) -> {{{this.domain}}}.{{{this.name}}} needs { sql.Db } fails { {{{this.domain}}}.{{{this.error}}} } {
+    let .Some(found) = {{{this.domain}}}.{{{this.get.fn}}}({{{this.key.args}}})? else { fail {{{this.domain}}}.{{{this.error}}}.NotFound }
+    found
+}
+{{~/if}}
+{{~#if this.explains}}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: {{{this.domain}}}.{{{this.error}}}) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this {{{this.label}}} while you were editing it. Open it again to see the current data.")
+{{~#each this.explained}}
+        .{{{this.any}}} => .Some("{{{this.text}}}")
+{{~/each}}
+        _ => .None
+    }
+}
+{{~/if}}
+{{~#if this.create}}
+
+priv fn new_page(status: u16, error: Option<str>, form: {{{this.createForm.name}}}Form) -> http.Response {
+{{~#if this.createForm.fixed}}
+    let existing = false // the key can be written
+{{~/if}}
+    app.web.page(status, "New {{{this.label}}}", .None, whatwg.render(New{{{this.name}}}Page {
+        error: error.clone(),
+        fields: {{#with this.createForm}}{{> templates/partials/web_fields}}{{/with}},
+    }))
+}
+{{~/if}}
+
+priv fn edit_page(status: u16, notice: Option<app.web.Notice>, {{#if this.showsError}}error: Option<str>, {{/if}}{{#if this.hasUrl}}{{{this.key.params}}}, {{/if}}form: {{{this.editForm.name}}}Form{{#if this.whole}}, c: {{{this.domain}}}.{{{this.name}}}{{/if}}) -> http.Response {
+{{~#if this.editForm.fixed}}
+    let existing = true // the key cannot change
+{{~/if}}
+    app.web.page(status, "{{#if this.update}}Edit{{else}}View{{/if}} {{{this.label}}}", notice, whatwg.render(Edit{{{this.name}}}Page {
+{{~#if this.showsError}}
+        error: error.clone(),
+{{~/if}}
+{{~#if this.hasUrl}}
+        url: {{{this.folder}}}_url({{{this.key.args}}}),
+{{~/if}}
+{{~#if this.badge}}
+        state: {{{this.badge.fn}}}_label({{{this.badge.value}}}),
+{{~/if}}
+{{~#each this.states}}
+        {{{this.can}}}: {{{this.canValue}}},
+{{~/each}}
+{{~#if this.editVersion}}
+        version: form.version,
+{{~/if}}
+        fields: {{#with this.editForm}}{{> templates/partials/web_fields}}{{/with}},
+    }))
+}
+{{~#if this.plainActions}}
+
+/// The page again, after an action that was refused.
+priv fn refused_page(status: u16, message: str, {{{this.key.params}}}) -> http.Response needs { sql.Db } fails { {{{this.domain}}}.{{{this.error}}} } {
+    let found = current({{{this.key.args}}})?
+    edit_page(status, .None, .Some(message.clone()), {{{this.key.args}}}, {{{this.editForm.name}}}Form.of(found), found)
+}
+{{~/if}}
+{{~#each this.actions}}
+{{~#if this.form}}
+
+priv fn {{{this.fn}}}_page(status: u16, error: Option<str>, {{{../key.params}}}, form: {{{this.form.name}}}Form) -> http.Response {
+    app.web.page(status, "{{{this.label}}} {{{../label}}}", .None, whatwg.render({{{this.pascal}}}Page {
+        error: error.clone(),
+        url: {{{../folder}}}_url({{{../key.args}}}),
+        fields: {{#with this.form}}{{> templates/partials/web_fields}}{{/with}},
+    }))
+}
+{{~/if}}
+{{~/each}}
+{{~/with}}

@@ -1,0 +1,13 @@
+/// A list of texts in a `<textarea>`, one in each line.
+namespace app.runtime.web
+
+pub fn text_lines(value: str) -> Vec<str> { [line.trim().clone() for line in lines(value).split("\n") if !line.trim().is_empty()] }
+
+pub fn joined(values: Vec<str>) -> str {
+    let out: str = ""
+    for v in values {
+        if !out.is_empty() { out.push("\n") }
+        out.push(v)
+    }
+    out
+}

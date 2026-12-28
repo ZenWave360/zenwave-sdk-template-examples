@@ -1,0 +1,206 @@
+/// Extension point: the pages of Subscription. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Subscriptions</h1>
+    <p><a href="/subscriptions/new">New subscription</a></p>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Customer email</th>
+          <th scope="col">Plan</th>
+          <th scope="col">Start date</th>
+          <th scope="col">Resume on</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each subscriptions as subscription}}
+        <tr>
+          <td><a href="{{subscription.edit_url}}">{{subscription.customer_email}}</a></td>
+          <td>{{subscription.plan}}</td>
+          <td>{{subscription.start_date}}</td>
+          <td>{{subscription.resume_on}}</td>
+          <td>{{subscription.status}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct SubscriptionListPage {
+    pub total: i64,
+    pub subscriptions: Vec<SubscriptionRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>New subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="/subscriptions">
+      {{fields}}
+      <button type="submit">Create</button>
+    </form>
+
+    <p><a href="/subscriptions">Back to the list</a></p>
+    """)
+pub struct NewSubscriptionPage {
+    pub error: Option<str>,
+    pub fields: SubscribeInputFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>View subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+    <p>Status: <strong>{{state}}</strong></p>
+
+    <fieldset disabled>
+      {{fields}}
+    </fieldset>
+
+    {{#if can_pause_subscription}}
+    <p><a href="{{url}}/pause">Pause</a></p>
+    {{/if}}
+
+    {{#if can_resume_subscription}}
+    <details>
+      <summary>Resume</summary>
+      <form method="post" action="{{url}}/resume">
+        <button type="submit">Resume this subscription</button>
+      </form>
+    </details>
+    {{/if}}
+
+    {{#if can_cancel_subscription}}
+    <p><a href="{{url}}/cancel">Cancel</a></p>
+    {{/if}}
+
+    <p><a href="/subscriptions">Back to the list</a></p>
+    """)
+pub struct EditSubscriptionPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub state: str,
+    pub can_pause_subscription: bool,
+    pub can_resume_subscription: bool,
+    pub can_cancel_subscription: bool,
+    pub fields: SubscriptionFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Pause subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}/pause">
+      {{fields}}
+      <button type="submit">Pause</button>
+    </form>
+
+    <p><a href="{{url}}">Back to the subscription</a></p>
+    """)
+pub struct PauseSubscriptionPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub fields: PauseInputFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Cancel subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}/cancel">
+      {{fields}}
+      <button type="submit">Cancel</button>
+    </form>
+
+    <p><a href="{{url}}">Back to the subscription</a></p>
+    """)
+pub struct CancelSubscriptionPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub fields: CancelInputFields,
+}
+
+/// The controls of a SubscribeInput.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="customer_email">Customer email</label>
+    <input id="customer_email" name="customer_email" value="{{form.customer_email}}" maxlength="254">
+
+    <label for="plan">Plan</label>
+    <select id="plan" name="plan" required>
+      <option value=""></option>
+      {{#each plan_options as option}}
+      <option value="{{option.value}}" selected="{{option.selected}}">{{option.label}}</option>
+      {{/each}}
+    </select>
+
+    <label for="start_date">Start date</label>
+    <input type="date" id="start_date" name="start_date" value="{{form.start_date}}" required>
+    """)
+pub struct SubscribeInputFields {
+    pub form: SubscribeInputForm,
+    pub plan_options: Vec<app.web.Choice>,
+}
+
+/// The controls.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="customer_email">Customer email</label>
+    <input id="customer_email" name="customer_email" value="{{form.customer_email}}" maxlength="254">
+
+    <label for="plan">Plan</label>
+    <select id="plan" name="plan" required>
+      <option value=""></option>
+      {{#each plan_options as option}}
+      <option value="{{option.value}}" selected="{{option.selected}}">{{option.label}}</option>
+      {{/each}}
+    </select>
+
+    <label for="start_date">Start date</label>
+    <input type="date" id="start_date" name="start_date" value="{{form.start_date}}" required>
+
+    <label for="resume_on">Resume on</label>
+    <input type="date" id="resume_on" name="resume_on" value="{{form.resume_on}}">
+    """)
+pub struct SubscriptionFields {
+    pub form: SubscriptionForm,
+    pub plan_options: Vec<app.web.Choice>,
+}
+
+/// The controls of a PauseInput.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="resume_on">Resume on</label>
+    <input type="date" id="resume_on" name="resume_on" value="{{form.resume_on}}" required>
+    """)
+pub struct PauseInputFields {
+    pub form: PauseInputForm,
+}
+
+/// The controls of a CancelInput.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="reason">Reason</label>
+    <textarea id="reason" name="reason" rows="4" maxlength="500">{{form.reason}}</textarea>
+    """)
+pub struct CancelInputFields {
+    pub form: CancelInputForm,
+}

@@ -1,0 +1,36 @@
+{{#with (aggregate service zdl)}}/// The inputs of the commands{{#if outputs}} and the data of their errors{{/if}}. The commands check the constraints of the ZDL, whoever calls them.
+namespace {{{namespace}}}
+{{~#each inputs}}
+
+/// {{{this.doc}}}.
+@derive(Eq, Show)
+pub struct {{{this.name}}} {
+{{~#each this.fields}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~#each this.patterns}}
+
+const {{{this.patternConst}}}: Option<regex.Matcher> =
+    (try regex.Matcher.compile({{{this.patternText}}}, regex.CompileOptions {})).ok()
+{{~/each}}
+
+pub fn {{{this.name}}}.validate(c: {{{this.name}}}) fails { app.runtime.InvalidField } {
+{{~#each this.fields}}{{> templates/partials/checks}}{{~/each}}
+}
+{{~/each}}
+{{~#each outputs}}
+
+/// {{{this.doc}}}.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct {{{this.name}}} {
+{{~#each this.fields}}
+    {{{this.jsonAttribute}}}pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~/each}}
+{{~/with}}

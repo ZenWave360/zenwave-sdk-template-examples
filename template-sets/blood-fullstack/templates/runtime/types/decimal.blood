@@ -1,0 +1,53 @@
+/// An exact decimal number. In JSON it is a number.
+/// Blood does not let a package give `sql` or JSON support to a type of another one, so this type wraps it.
+namespace app.runtime
+
+@derive(Copy, Eq, Ord)
+pub struct Decimal { pub value: decimal.Decimal }
+
+pub fn Decimal.parse(text: str) -> Option<Decimal> {
+    let parsed: Option<decimal.Decimal> = try decimal.Decimal.parse(text)
+    let .Some(value) = parsed else { return .None }
+    .Some(Decimal { value })
+}
+
+pub fn Decimal.text(x: Decimal) -> str { x.value.to_str() }
+
+impl std.Show for Decimal {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for Decimal {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for Decimal {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for Decimal {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        Decimal.parse(text) ?? fail sql.Error.Decode
+    }
+}
+
+impl std.Json for Decimal {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { x.value.to_json_number(mut out, mut at) }
+
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        Decimal { value: std.Json.from_json_at(bytes, mut at, depth)? }
+    }
+
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a decimal number", found: .Missing } }
+}
+
+pub fn min_decimal(field: str, value: Decimal, min: str) fails { InvalidField } {
+    if Decimal.parse(min) is .Some(limit) && value.value.lt(limit.value) { fail invalid_field(field, "must be $min or more") }
+}
+
+pub fn max_decimal(field: str, value: Decimal, max: str) fails { InvalidField } {
+    if Decimal.parse(max) is .Some(limit) && value.value.gt(limit.value) { fail invalid_field(field, "must be $max or less") }
+}

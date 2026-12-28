@@ -1,0 +1,11 @@
+{{#with (aggregate service zdl)}}/// The HTTP status of each error, for the REST API and for the pages. The answer has the status and its title, never the cause.
+namespace {{{namespace}}}
+
+impl http.Status for {{{error}}} {
+    fn status(e: Self) -> u16 {
+        match e {
+{{#each errors}}            .{{{this.any}}} => {{{this.status}}}
+{{/each}}        }
+    }
+}
+{{~/with}}

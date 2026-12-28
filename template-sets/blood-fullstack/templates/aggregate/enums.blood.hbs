@@ -1,0 +1,40 @@
+{{#with (aggregate service zdl)}}/// The enums of the {{{name}}} aggregate. The API, the forms and the database use the names of the ZDL.
+namespace {{{namespace}}}
+{{~#each enums}}
+
+/// {{{this.doc}}}.
+@derive(Copy, Eq, std.Json)
+pub enum {{{this.name}}} { {{#each this.values}}{{{this.name}}}{{#unless @last}}, {{/unless}}{{/each}} }
+
+pub fn {{{this.name}}}.all() -> Vec<{{{this.name}}}> { [{{#each this.values}}.{{{this.name}}}{{#unless @last}}, {{/unless}}{{/each}}] }
+
+pub fn {{{this.name}}}.text(x: {{{this.name}}}) -> str {
+    match x {
+{{~#each this.values}}
+        .{{{this.name}}} => "{{{this.name}}}"
+{{~/each}}
+    }
+}
+
+pub fn {{{this.name}}}.parse(text: str) -> Option<{{{this.name}}}> { {{{this.name}}}.all().find(|x| x.text() == text) }
+
+impl std.Show for {{{this.name}}} {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for {{{this.name}}} {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for {{{this.name}}} {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for {{{this.name}}} {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        {{{this.name}}}.parse(text) ?? fail sql.Error.Decode
+    }
+}
+{{~/each}}
+{{~/with}}

@@ -1,0 +1,122 @@
+{{#with (aggregate service zdl)}}/// Persistence of the {{{name}}} aggregate: the port that the command bodies use, and its PostgreSQL adapter.
+namespace {{{namespace}}}
+
+pub service {{{repository}}} {
+    fn insert(c: {{{name}}}) -> {{{name}}} fails { {{#if children}}{{{error}}}, {{/if}}sql.Error }
+
+    fn find(id: i64) -> Option<{{{name}}}> fails { sql.Error }
+
+{{#if findByKey}}    fn {{{findByKey.finder}}}({{{findByKey.params}}}) -> Option<{{{name}}}> fails { sql.Error }
+
+{{/if}}    /// Saves the {{{label}}} if the stored version is still `c.version`, and increments it.
+    /// `None` if there is no {{{label}}} with that id.
+    fn update(c: {{{name}}}) -> Option<{{{name}}}> fails { {{{error}}}, sql.Error }
+
+    /// `false` if there is no {{{label}}} with that id.
+    fn delete(id: i64) -> bool fails { sql.Error }
+{{~#if search}}
+
+    fn search({{{search.params}}}) -> app.runtime.Page<{{{name}}}> fails { sql.Error }
+{{~/if}}
+}
+
+/// Provide it only inside the transaction of a command (`commands.blood`). A layer keeps the `sql.Db` of the place
+/// where it is provided: provided outside, it writes outside the transaction, and nothing refuses it.
+priv layer {{{adapter}}}: {{{repository}}} needs { sql.Db } {
+    fn insert(c: {{{name}}}) -> {{{name}}} fails { {{#if children}}{{{error}}}, {{/if}}sql.Error } {
+{{~#each own}}
+        let {{{this.snake}}}{{{this.savedType}}} = {{{this.saved}}}
+{{~/each}}
+{{#if rowed}}        let row = sql"INSERT INTO {{{table}}} ({{{insertColumns}}}) VALUES ({{{insertValues}}}) RETURNING {{{columns}}}".returning_one<{{{name}}}Row>()?
+{{#if children}}{{#each children}}        {{{this.saveFn}}}(row.id, [{{{this.nested.name}}} { id: 0, ..x.clone() } for x in c.{{{this.snake}}}])?
+{{/each}}        let .Some(saved) = find_{{{folder}}}(row.id)? else { fail {{{error}}}.NotFound }
+        saved
+{{else}}        {{{folder}}}_of(row)?
+{{/if}}{{else}}        sql"INSERT INTO {{{table}}} ({{{insertColumns}}}) VALUES ({{{insertValues}}}) RETURNING {{{columns}}}".returning_one<{{{name}}}>()?
+{{/if}}    }
+
+    fn find(id: i64) -> Option<{{{name}}}> fails { sql.Error } {
+        {{#if rowed}}find_{{{folder}}}(id)?{{else}}sql"SELECT {{{columns}}} FROM {{{table}}} WHERE id = $id".query_opt<{{{name}}}>()?{{/if}}
+    }
+
+{{#if findByKey}}    fn {{{findByKey.finder}}}({{{findByKey.params}}}) -> Option<{{{name}}}> fails { sql.Error } {
+        {{#if rowed}}{{{folder}}}_or_none(sql"SELECT {{{columns}}} FROM {{{table}}} WHERE {{{findByKey.where}}}".query_opt<{{{name}}}Row>()?)?{{else}}sql"SELECT {{{columns}}} FROM {{{table}}} WHERE {{{findByKey.where}}}".query_opt<{{{name}}}>()?{{/if}}
+    }
+
+{{/if}}    fn update(c: {{{name}}}) -> Option<{{{name}}}> fails { {{{error}}}, sql.Error } {
+        let id = c.id
+        let version = c.version
+{{~#each own}}
+        let {{{this.snake}}}{{{this.savedType}}} = {{{this.saved}}}
+{{~/each}}
+        let saved = sql"UPDATE {{{table}}} SET {{{assignments}}} WHERE id = $id AND version = $version RETURNING {{{columns}}}".returning_opt<{{{name}}}{{#if rowed}}Row{{/if}}>()?
+        if saved is .None && sql"SELECT count(*) FROM {{{table}}} WHERE id = $id".scalar<i64>()? > 0 { fail {{{error}}}.VersionConflict }
+{{#if children}}        if saved is .None { return .None }
+{{#each children}}        {{{this.saveFn}}}(id, c.{{{this.snake}}})?
+{{/each}}        find_{{{folder}}}(id)?
+{{else}}        {{#if rowed}}{{{folder}}}_or_none(saved)?{{else}}saved{{/if}}
+{{/if}}    }
+
+    fn delete(id: i64) -> bool fails { sql.Error } {
+        sql"DELETE FROM {{{table}}} WHERE id = $id".exec()? > 0
+    }
+{{~#if search}}
+
+    fn search({{{search.params}}}) -> app.runtime.Page<{{{name}}}> fails { sql.Error } {
+        {{{search.fn}}}_query({{{search.args}}})?
+    }
+{{~/if}}
+}
+{{~#if rowed}}
+
+/// A row as the database gives it: the nested values are JSON.
+@derive(sql.Row)
+priv struct {{{name}}}Row {
+    id: i64,
+    version: i64,
+{{~#each fields}}
+    {{{this.rowAttribute}}}{{{this.snake}}}: {{#if this.structured}}{{#if this.optional}}Option<str>{{else}}str{{/if}}{{else}}{{{this.type}}}{{/if}},
+{{~/each}}
+}
+
+priv fn {{{folder}}}_of(r: {{{name}}}Row) -> {{{name}}} fails { sql.Error } {
+    {{{name}}} {
+        id: r.id,
+        version: r.version,
+{{~#each fields}}
+        {{{this.snake}}}: {{#if this.structured}}{{#if this.optional}}if r.{{{this.snake}}} is .Some(v) { .Some(app.runtime.stored_json(v)?) } else { .None }{{else}}app.runtime.stored_json(r.{{{this.snake}}})?{{/if}}{{else}}r.{{{this.snake}}}{{{this.clone}}}{{/if}},
+{{~/each}}
+    }
+}
+
+priv fn {{{folder}}}_or_none(row: Option<{{{name}}}Row>) -> Option<{{{name}}}> fails { sql.Error } {
+    if row is .Some(r) { .Some({{{folder}}}_of(r)?) } else { .None }
+}
+
+priv fn find_{{{folder}}}(id: i64) -> Option<{{{name}}}> needs { sql.Db } fails { sql.Error } {
+    {{{folder}}}_or_none(sql"SELECT {{{columns}}} FROM {{{table}}} WHERE id = $id".query_opt<{{{name}}}Row>()?)?
+}
+{{~#each children}}
+
+/// Leaves in the database only these {{{this.words}}}: the ones with an `id` are updated and the others are added.
+/// An `id` that is not of this {{{../label}}} is a conflict: somebody deleted it, or it never was.
+priv fn {{{this.saveFn}}}(owner: i64, items: Vec<{{{this.nested.name}}}>) needs { sql.Db } fails { {{{../error}}}, sql.Error } {
+    let ids: Vec<i64> = [x.id for x in items]
+    let kept = std.json.encode(ids)
+    let _ = sql"DELETE FROM {{{this.table}}} WHERE {{{this.foreign}}} = $owner AND id NOT IN (SELECT value::bigint FROM jsonb_array_elements_text($kept::jsonb))".exec()?
+    for x in items {
+        let id = x.id
+{{~#each this.nested.fields}}
+        let {{{this.snake}}} = x.{{{this.snake}}}{{{this.clone}}}
+{{~/each}}
+        let saved = if id == 0 {
+            sql"INSERT INTO {{{this.table}}} ({{{this.columns}}}) VALUES ({{{this.values}}})".exec()?
+        } else {
+            sql"UPDATE {{{this.table}}} SET {{{this.assignments}}} WHERE id = $id AND {{{this.foreign}}} = $owner".exec()?
+        }
+        if saved == 0 { fail {{{../error}}}.VersionConflict }
+    }
+}
+{{~/each}}
+{{~/if}}
+{{~/with}}

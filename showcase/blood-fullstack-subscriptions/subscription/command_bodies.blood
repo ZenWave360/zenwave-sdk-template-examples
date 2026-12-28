@@ -1,0 +1,40 @@
+/// Extension point: the bodies of the commands. Generated once; regeneration keeps your changes.
+/// They run inside the transaction that `commands.blood` opens.
+namespace app.subscription
+
+pub fn create_subscription_body(input: SubscribeInput) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } {
+    SubscriptionRepository.insert(Subscription { customer_email: input.customer_email.clone(), plan: input.plan, start_date: input.start_date, status: .ACTIVE })?
+}
+
+pub fn pause_subscription_body(id: i64, input: PauseInput) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } {
+    let .Some(found) = SubscriptionRepository.find(id)? else { fail SubscriptionError.NotFound }
+    if !(found.status is .ACTIVE) { fail SubscriptionError.InvalidState }
+    let .Some(saved) = SubscriptionRepository.update(Subscription { resume_on: .Some(input.resume_on), status: .PAUSED, ..found.clone() })? else { fail SubscriptionError.NotFound }
+    saved
+}
+
+pub fn resume_subscription_body(id: i64) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } {
+    let .Some(found) = SubscriptionRepository.find(id)? else { fail SubscriptionError.NotFound }
+    if !(found.status is .PAUSED) { fail SubscriptionError.InvalidState }
+    let .Some(saved) = SubscriptionRepository.update(Subscription { status: .ACTIVE, ..found.clone() })? else { fail SubscriptionError.NotFound }
+    saved
+}
+
+pub fn cancel_subscription_body(id: i64, input: CancelInput) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } {
+    let .Some(found) = SubscriptionRepository.find(id)? else { fail SubscriptionError.NotFound }
+    if !(found.status is .ACTIVE | .PAUSED) { fail SubscriptionError.InvalidState }
+    // TODO: use `input.reason`
+    let .Some(saved) = SubscriptionRepository.update(Subscription { status: .CANCELLED, ..found.clone() })? else { fail SubscriptionError.NotFound }
+    saved
+}
+
+pub fn get_subscription_body(id: i64) -> Option<Subscription> needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } {
+    SubscriptionRepository.find(id)?
+}
+
+pub fn list_subscriptions_body(
+    page: app.runtime.PageRequest,
+    sort: Vec<SubscriptionSort>,
+) -> app.runtime.Page<Subscription> needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } {
+    SubscriptionRepository.search(page, sort)?
+}

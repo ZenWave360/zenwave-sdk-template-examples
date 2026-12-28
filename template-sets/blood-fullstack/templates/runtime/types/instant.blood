@@ -1,0 +1,58 @@
+/// A moment in UTC with milliseconds, as `2026-02-03T10:00:00Z`.
+/// Blood does not let a package give `sql` or JSON support to a type of another one, so this type wraps it.
+namespace app.runtime
+
+@derive(Copy, Eq, Ord)
+pub struct Instant { pub value: std.time.Timestamp }
+
+/// Reads RFC 3339, and also what PostgreSQL writes: `2026-02-03 10:00:00.5+00`. What is smaller than a millisecond is cut,
+/// because the date control of a browser does not have it.
+pub fn Instant.parse(text: str) -> Option<Instant> {
+    let full = if text.contains(" ") { "${text.replace(" ", "T")}:00" } else { text.clone() }
+    let parsed: Option<std.time.Timestamp> = try std.time.parse_rfc3339(full)
+    let .Some(t) = parsed else { return .None }
+    .Some(Instant { value: std.time.Timestamp { ns: t.ns - t.ns % 1_000_000 } })
+}
+
+pub fn Instant.text(x: Instant) -> str { std.time.format_rfc3339(x.value) }
+
+/// The value of a `<input type="datetime-local">`, which has no time zone: the pages show and read UTC.
+pub fn Instant.local_text(x: Instant) -> str { x.text().replace("Z", "") }
+
+/// Browsers leave out the seconds when they are zero.
+pub fn Instant.parse_local(text: str) -> Option<Instant> {
+    Instant.parse(if text.len() == 16 { "$text:00Z" } else { "${text}Z" })
+}
+
+impl std.Show for Instant {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for Instant {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for Instant {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for Instant {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        Instant.parse(text) ?? fail sql.Error.Decode
+    }
+}
+
+impl std.Json for Instant {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.text(), mut out, mut at) }
+
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let text: str = std.Json.from_json_at(bytes, mut at, depth)?
+        Instant.parse(text) ?? fail std.json.Bad { at: start, field: .None, expected: "a moment like 2026-02-03T10:00:00Z", found: .Str }
+    }
+
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a moment like 2026-02-03T10:00:00Z", found: .Missing } }
+}

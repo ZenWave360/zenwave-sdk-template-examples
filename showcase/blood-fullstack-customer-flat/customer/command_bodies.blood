@@ -1,0 +1,27 @@
+/// Extension point: the bodies of the commands. Generated once; regeneration keeps your changes.
+/// They run inside the transaction that `commands.blood` opens.
+namespace app.customer
+
+pub fn create_customer_body(input: Customer) -> Customer needs { CustomerRepository } fails { CustomerError, sql.Error } {
+    CustomerRepository.insert(input)?
+}
+
+pub fn get_customer_body(id: i64) -> Option<Customer> needs { CustomerRepository } fails { CustomerError, sql.Error } {
+    CustomerRepository.find(id)?
+}
+
+pub fn update_customer_body(id: i64, input: Customer) -> Option<Customer> needs { CustomerRepository } fails { CustomerError, sql.Error } {
+    CustomerRepository.update(Customer { id, ..input.clone() })?
+}
+
+pub fn delete_customer_body(id: i64) needs { CustomerRepository } fails { CustomerError, sql.Error } {
+    if !CustomerRepository.delete(id)? { fail CustomerError.NotFound }
+}
+
+pub fn search_customers_body(
+    criteria: CustomerSearchCriteria,
+    page: app.runtime.PageRequest,
+    sort: Vec<CustomerSort>,
+) -> app.runtime.Page<Customer> needs { CustomerRepository } fails { CustomerError, sql.Error } {
+    CustomerRepository.search(criteria, page, sort)?
+}

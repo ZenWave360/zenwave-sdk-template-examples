@@ -1,0 +1,76 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no form explains is answered by `app.web.WebApp` with a page.
+namespace app.customer.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer CustomerWeb.Live: CustomerWeb needs { sql.Db } {
+    fn list(search: CustomerSearch) -> http.Response fails { app.customer.CustomerError, http.Answered } {
+        let found = try {
+            app.customer.search_customers(search.to_criteria()?, app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+        let page = found.number + 1
+        app.web.page(200, "Customers", search.notice, whatwg.render(CustomerListPage {
+            search: search.clone(),
+            total: found.total_elements,
+            customers: [CustomerRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn new_form() -> http.Response { new_page(200, .None, CustomerForm.empty()) }
+
+    fn create(form: CustomerForm) -> http.Response fails { app.customer.CustomerError } {
+        try {
+            let made = app.customer.create_customer(form.to_customer()?)?
+            app.web.see_other("/customers/${made.id}?notice=created")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+            e => fail e
+        }
+    }
+
+    fn edit_form(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.customer.CustomerError } {
+        let .Some(found) = app.customer.get_customer(id)? else { fail app.customer.CustomerError.NotFound }
+        edit_page(200, query.notice, .None, id, CustomerForm.of(found))
+    }
+
+    fn update(id: i64, form: CustomerForm) -> http.Response fails { app.customer.CustomerError } {
+        try {
+            let .Some(_) = app.customer.update_customer(id, form.to_customer()?)? else { fail app.customer.CustomerError.NotFound }
+            app.web.see_other("/customers/$id?notice=saved")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => edit_page(422, .None, .Some(detail), id, form)
+            app.customer.CustomerError.VersionConflict =>
+                edit_page(409, .None, .Some("Somebody changed this customer while you were editing it. Open it again to see the current data."), id, form)
+            e => fail e
+        }
+    }
+
+    fn delete(id: i64) -> http.Response fails { app.customer.CustomerError } {
+        app.customer.delete_customer(id)?
+        app.web.see_other("/customers?notice=deleted")
+    }
+}
+
+priv fn new_page(status: u16, error: Option<str>, form: CustomerForm) -> http.Response {
+    app.web.page(status, "New customer", .None, whatwg.render(NewCustomerPage {
+        error: error.clone(),
+        fields: CustomerFields { form: form.clone() },
+    }))
+}
+
+priv fn edit_page(status: u16, notice: Option<app.web.Notice>, error: Option<str>, id: i64, form: CustomerForm) -> http.Response {
+    app.web.page(status, "Edit customer", notice, whatwg.render(EditCustomerPage {
+        error: error.clone(),
+        url: customer_url(id),
+        version: form.version,
+        fields: CustomerFields { form: form.clone() },
+    }))
+}

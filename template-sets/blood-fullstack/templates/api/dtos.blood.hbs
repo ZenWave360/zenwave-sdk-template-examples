@@ -1,0 +1,26 @@
+{{#with (restApi groupKind groupName openapi zdl)}}/// The schemas of `openapi.yml`. The JSON decoder checks types and required fields; `validate` checks the constraints.
+namespace {{{namespace}}}.api
+{{~#each dtos}}
+
+@derive(std.Json, Eq, Show)
+pub struct {{{this.name}}} {
+{{~#each this.properties}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    {{{this.attribute}}}pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~#if this.request}}
+{{~#each this.patterns}}
+
+const {{{this.patternConst}}}: Option<regex.Matcher> =
+    (try regex.Matcher.compile({{{this.patternText}}}, regex.CompileOptions {})).ok()
+{{~/each}}
+
+pub fn {{{this.name}}}.validate(dto: {{{this.name}}}) fails { app.runtime.InvalidField } {
+{{~#each this.properties}}{{> templates/partials/checks}}{{~/each}}
+}
+{{~/if}}
+{{~/each}}
+{{~/with}}

@@ -1,0 +1,58 @@
+/// The commands without the API, as another inbound adapter calls them. Generated once; regeneration keeps your changes.
+namespace app.subscription
+
+/// The field that a command refuses, or "" when it accepts the input.
+fn refused_by_create(c: SubscribeInput) -> str needs { sql.Db } fails { SubscriptionError } {
+    try {
+        let _ = create_subscription(c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+
+test "the commands refuse an invalid subscription without the API" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool) } {
+            app.migrate()?
+            let customer_email = app.testing.unique("command")?
+            let ok = SubscribeInput { customer_email: customer_email.clone(), plan: app.subscription.Plan.BASIC, start_date: app.runtime.Date { value: std.time.Date { year: 2026, month: 2, day: 3 } } }
+            assert refused_by_create(SubscribeInput { customer_email: app.testing.long_text(255), ..ok.clone() })? == "customerEmail"
+            assert refused_by_create(SubscribeInput { customer_email: "a\0b", ..ok.clone() })? == "customerEmail"
+            assert sql"SELECT count(*) FROM subscription WHERE customer_email = $customer_email".scalar<i64>()? == 0
+        }
+    }
+}
+
+test "each action runs only in the states that allow it" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool) } {
+            app.migrate()?
+            {
+                let customer_email = app.testing.unique("state")?
+                let made = create_subscription(SubscribeInput { customer_email: customer_email.clone(), plan: app.subscription.Plan.BASIC, start_date: app.runtime.Date { value: std.time.Date { year: 2026, month: 2, day: 3 } } })?
+                let _ = pause_subscription(made.id, PauseInput { resume_on: app.runtime.Date { value: std.time.Date { year: 2026, month: 2, day: 3 } } })?
+                let .Some(now) = get_subscription(made.id)? else { assert false; return }
+                assert now.status == .PAUSED && now.version == 1
+            }
+            {
+                let customer_email = app.testing.unique("state")?
+                let made = create_subscription(SubscribeInput { customer_email: customer_email.clone(), plan: app.subscription.Plan.BASIC, start_date: app.runtime.Date { value: std.time.Date { year: 2026, month: 2, day: 3 } } })?
+                assert (try resume_subscription(made.id)) is .Err(SubscriptionError.InvalidState)
+                assert get_subscription(made.id)? == .Some(made)
+            }
+            {
+                let customer_email = app.testing.unique("state")?
+                let made = create_subscription(SubscribeInput { customer_email: customer_email.clone(), plan: app.subscription.Plan.BASIC, start_date: app.runtime.Date { value: std.time.Date { year: 2026, month: 2, day: 3 } } })?
+                let _ = cancel_subscription(made.id, CancelInput { reason: "reason" })?
+                let .Some(now) = get_subscription(made.id)? else { assert false; return }
+                assert now.status == .CANCELLED && now.version == 1
+            }
+        }
+    }
+}

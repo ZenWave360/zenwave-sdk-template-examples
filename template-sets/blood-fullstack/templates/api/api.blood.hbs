@@ -1,0 +1,38 @@
+{{#with (restApi groupKind groupName openapi zdl)}}/// The operations of `openapi.yml`. `{{{api}}}.Live` implements them: when the contract changes,
+/// the layer does not compile until it is changed too.
+namespace {{{namespace}}}.api
+{{~#each operations}}
+
+{{~#if this.query}}
+
+/// Query parameters of {{{this.id}}}.
+@derive(http.Query, Eq, Show)
+pub struct {{{this.queryName}}} {
+{{~#each this.query}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    pub {{{this.name}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~/if}}
+{{~/each}}
+
+@derive(http.Api)
+@http.Api(prefix: "{{{prefix}}}")
+pub service {{{api}}} {
+{{~#each operations}}
+    /// {{{this.doc}}}
+    @http.{{{this.verb}}}(path: "{{{this.path}}}", status: {{{this.status}}})
+{{~#if this.query}}
+    @http.query_struct(query)
+{{~/if}}
+{{~#if this.body}}
+    @http.body(body)
+{{~/if}}
+    fn {{{this.fn}}}({{{this.params}}}){{{this.returns}}} fails { {{{../fails}}} }
+{{~#unless @last}}
+{{/unless}}
+{{~/each}}
+}
+{{~/with}}

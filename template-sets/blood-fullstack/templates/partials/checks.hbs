@@ -1,0 +1,17 @@
+{{~#if this.checks}}
+{{~#if this.optional}}
+{{~#if this.checksOnOneLine}}
+    if {{{this.owner}}}.{{{this.snake}}} is .Some(v) { {{#each this.checks}}{{{this}}}{{/each}} }
+{{~else}}
+    if {{{this.owner}}}.{{{this.snake}}} is .Some(v) {
+{{~#each this.checks}}
+        {{{this}}}
+{{~/each}}
+    }
+{{~/if}}
+{{~else}}
+{{~#each this.checks}}
+    {{{this}}}
+{{~/each}}
+{{~/if}}
+{{~/if}}

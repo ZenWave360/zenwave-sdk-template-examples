@@ -1,0 +1,7 @@
+/// Limits of lists.
+namespace app.runtime
+
+pub fn items(field: str, count: u64, min: u64, max: u64) fails { InvalidField } {
+    if count < min { fail invalid_field(field, "must have at least $min") }
+    if count > max { fail invalid_field(field, "must have at most $max") }
+}

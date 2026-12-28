@@ -1,0 +1,193 @@
+/// Behaviour of the pages of Customer over PostgreSQL, as a browser without scripts sees them. Generated once; regeneration keeps your changes.
+namespace app.customer.web
+
+/// A page that a browser asks for.
+priv fn open(path: str) -> http.TestRes needs { http.App } {
+    http.call_req(http.TestReq.get(path).header("Accept", "text/html"))
+}
+
+/// A form that a browser sends from a page of this site.
+priv fn send(path: str, form: CustomerForm) -> http.TestRes needs { http.App } {
+    http.call_req(post(path, form).header("Sec-Fetch-Site", "same-origin"))
+}
+
+priv fn post(path: str, form: CustomerForm) -> http.TestReq {
+    http.TestReq.post(path).header("Accept", "text/html").header("Content-Type", "application/x-www-form-urlencoded").body_text(http.format_query(form))
+}
+
+/// A valid form.
+priv fn filled(name: str) -> CustomerForm {
+    CustomerForm { name: name.clone(), email: "a@a.a" }
+}
+
+/// Where a redirect goes, without the notice.
+priv fn target(answer: http.TestRes) -> str {
+    let location: str = (answer.header("Location") ?? "").to_owned()
+    location.split("?").get_cloned(0) ?? ""
+}
+
+/// The values that the form of a page shows.
+@derive(whatwg.Extract, Eq, Show)
+priv struct Shown {
+    @whatwg.Extract(select: "h1")
+    heading: str
+    @whatwg.Extract(select: "[role=alert]")
+    alert: Option<str>
+    @whatwg.Extract(select: "input[name=name]", attr: "value")
+    value: str
+}
+
+@derive(whatwg.Extract, Eq, Show)
+priv struct Listed {
+    @whatwg.Extract(select: "caption")
+    found: str
+    @whatwg.Extract(select: "tbody a")
+    names: Vec<str>
+    @whatwg.Extract(select: "a[rel=next]", attr: "href")
+    next: Option<html.Url>
+}
+
+/// The form of a page. It fails when the page has none.
+priv fn shown(answer: http.TestRes) -> Shown fails { std.Malformed } {
+    let .Some(form) = whatwg.extract<Shown>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
+    form
+}
+
+priv fn listed(answer: http.TestRes) -> Listed fails { std.Malformed } {
+    let .Some(list) = whatwg.extract<Listed>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
+    list
+}
+
+test "a customer is created, changed and deleted with forms" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let made = send("/customers", filled("<b>Ada</b> & \"co\""))
+            assert made.status == 303
+            let url = target(made)
+            let page = open(url)
+            assert page.status == 200
+            assert shown(page)? == Shown { heading: "Edit customer", alert: .None, value: "<b>Ada</b> & \"co\"" }
+
+            let saved = send(url, filled("Grace"))
+            assert saved.status == 303 && target(saved) == url
+            assert shown(open(url))? == Shown { heading: "Edit customer", alert: .None, value: "Grace" }
+
+            let gone = send("$url/delete", filled("Ada"))
+            assert gone.status == 303 && target(gone) == "/customers"
+            assert open(url).status == 404
+        }
+    }
+}
+
+test "a form with a mistake is shown again with what the user wrote" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let refused = send("/customers", CustomerForm { email: "!", ..filled("Ada") })
+            assert refused.status == 422
+            let answer = shown(refused)?
+            assert answer.heading == "New customer" && answer.alert is .Some(_)
+            assert answer.value == "Ada"
+
+            let url = target(send("/customers", filled("Ada")))
+            assert send(url, CustomerForm { email: "!", ..filled("Grace") }).status == 422
+
+            let incomplete = http.TestReq.post(url).header("Content-Type", "application/x-www-form-urlencoded").body_text("name=Grace")
+            assert http.call_req(incomplete).status == 400
+            assert shown(open(url))?.value == "Ada"
+        }
+    }
+}
+
+test "a form opened before somebody else saved does not overwrite the change" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let url = target(send("/customers", filled("Ada")))
+            assert send(url, filled("first")).status == 303
+            let late = send(url, filled("second"))
+            assert late.status == 409
+            let answer = shown(late)?
+            assert answer.value == "second" && answer.alert is .Some(_)
+            let stored = shown(open(url))?
+            assert stored.value == "first"
+        }
+    }
+}
+
+test "the list finds by name, page by page" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let mark = app.testing.unique("list & more")?
+            for n in 10..31 { assert send("/customers", filled("$mark $n")).status == 303 }
+            let search = CustomerSearch { name: mark.clone() }
+            let first = open("/customers?${http.format_query(search)}")
+            assert first.status == 200
+            let page = listed(first)?
+            assert page.found == "21 found" && page.names.len() == 20 && page.names.get_cloned(0) == .Some("$mark 10")
+            let next = page.next ?? html.Url.invalid()
+            let last = listed(open(next.as_str().clone()))?
+            assert last.names == ["$mark 30"] && last.next is .None
+        }
+    }
+}
+
+test "every page is valid HTML and its links have an id" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let mark = app.testing.unique("valid")?
+            let url = target(send("/customers", filled(mark)))
+            // One row: `whatwg.check` has a limit of steps, and a full list of a wide table exceeds it.
+            for path in ["/customers?name=$mark&notice=deleted", "/customers/new", "$url?notice=saved", "/customers/-1", "/customers/x"] {
+                let page = open(path).body_text()?
+                assert whatwg.check(page) is .None
+                assert whatwg.id_problems(page).is_empty()
+            }
+        }
+    }
+}
+
+test "a form sent from another site changes nothing" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let form = filled(app.testing.unique("forged")?)
+            assert http.call_req(post("/customers", form).header("Sec-Fetch-Site", "cross-site")).status == 403
+            assert http.call_req(post("/customers", form).header("Origin", "http://evil.example")).status == 403
+            let list = open("/customers?${http.format_query(CustomerSearch { name: form.name.clone() })}")
+            let page = listed(list)?
+            assert page.names.is_empty()
+        }
+    }
+}
+
+test "an error is a page for a browser and Problem Details for other clients" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), CustomerWeb.Live, CustomerWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            for path in ["/customers/-1", "/nothing-here"] {
+                let page = open(path)
+                assert page.status == 404 && (page.content_type() ?? "").starts_with("text/html")
+                let other = http.call_req(http.TestReq.get(path))
+                assert other.status == 404 && !(other.content_type() ?? "").starts_with("text/html")
+            }
+        }
+    }
+}

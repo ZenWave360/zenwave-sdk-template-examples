@@ -1,0 +1,72 @@
+/// The enums of the Subscription aggregate. The API, the forms and the database use the names of the ZDL.
+namespace app.subscription
+
+/// Plan.
+@derive(Copy, Eq, std.Json)
+pub enum Plan { BASIC, PRO, TEAM }
+
+pub fn Plan.all() -> Vec<Plan> { [.BASIC, .PRO, .TEAM] }
+
+pub fn Plan.text(x: Plan) -> str {
+    match x {
+        .BASIC => "BASIC"
+        .PRO => "PRO"
+        .TEAM => "TEAM"
+    }
+}
+
+pub fn Plan.parse(text: str) -> Option<Plan> { Plan.all().find(|x| x.text() == text) }
+
+impl std.Show for Plan {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for Plan {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for Plan {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for Plan {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        Plan.parse(text) ?? fail sql.Error.Decode
+    }
+}
+
+/// SubscriptionStatus.
+@derive(Copy, Eq, std.Json)
+pub enum SubscriptionStatus { ACTIVE, PAUSED, CANCELLED }
+
+pub fn SubscriptionStatus.all() -> Vec<SubscriptionStatus> { [.ACTIVE, .PAUSED, .CANCELLED] }
+
+pub fn SubscriptionStatus.text(x: SubscriptionStatus) -> str {
+    match x {
+        .ACTIVE => "ACTIVE"
+        .PAUSED => "PAUSED"
+        .CANCELLED => "CANCELLED"
+    }
+}
+
+pub fn SubscriptionStatus.parse(text: str) -> Option<SubscriptionStatus> { SubscriptionStatus.all().find(|x| x.text() == text) }
+
+impl std.Show for SubscriptionStatus {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for SubscriptionStatus {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for SubscriptionStatus {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for SubscriptionStatus {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        SubscriptionStatus.parse(text) ?? fail sql.Error.Decode
+    }
+}

@@ -1,0 +1,93 @@
+/// The commands of SubscriptionService. Each one is one transaction: it commits when the body returns
+/// and rolls back when it fails. The input is checked first. The bodies are in `command_bodies.blood`.
+namespace app.subscription
+
+/// Takes only `sql.Error`: a new `SubscriptionError` that a command does not handle does not compile.
+priv fn database_failure(_e: sql.Error) -> SubscriptionError { .Database }
+
+pub fn create_subscription(input: SubscribeInput) -> Subscription needs { sql.Db } fails { SubscriptionError, app.runtime.InvalidField } {
+    input.validate()?
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> Subscription {
+            provide { sql.InTx(tx.id()), PostgresSubscriptions } { create_subscription_body(input)? }
+        })?
+    } catch {
+        SubscriptionError.NotFound => fail .NotFound
+        SubscriptionError.VersionConflict => fail .VersionConflict
+        SubscriptionError.InvalidState => fail .InvalidState
+        SubscriptionError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn pause_subscription(id: i64, input: PauseInput) -> Subscription needs { sql.Db } fails { SubscriptionError, app.runtime.InvalidField } {
+    input.validate()?
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> Subscription {
+            provide { sql.InTx(tx.id()), PostgresSubscriptions } { pause_subscription_body(id, input)? }
+        })?
+    } catch {
+        SubscriptionError.NotFound => fail .NotFound
+        SubscriptionError.VersionConflict => fail .VersionConflict
+        SubscriptionError.InvalidState => fail .InvalidState
+        SubscriptionError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn resume_subscription(id: i64) -> Subscription needs { sql.Db } fails { SubscriptionError } {
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> Subscription {
+            provide { sql.InTx(tx.id()), PostgresSubscriptions } { resume_subscription_body(id)? }
+        })?
+    } catch {
+        SubscriptionError.NotFound => fail .NotFound
+        SubscriptionError.VersionConflict => fail .VersionConflict
+        SubscriptionError.InvalidState => fail .InvalidState
+        SubscriptionError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn cancel_subscription(id: i64, input: CancelInput) -> Subscription needs { sql.Db } fails { SubscriptionError, app.runtime.InvalidField } {
+    input.validate()?
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> Subscription {
+            provide { sql.InTx(tx.id()), PostgresSubscriptions } { cancel_subscription_body(id, input)? }
+        })?
+    } catch {
+        SubscriptionError.NotFound => fail .NotFound
+        SubscriptionError.VersionConflict => fail .VersionConflict
+        SubscriptionError.InvalidState => fail .InvalidState
+        SubscriptionError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn get_subscription(id: i64) -> Option<Subscription> needs { sql.Db } fails { SubscriptionError } {
+    try {
+        sql.tx_with(.ReadOnly, |mut tx: sql.Tx| -> Option<Subscription> {
+            provide { sql.InTx(tx.id()), PostgresSubscriptions } { get_subscription_body(id)? }
+        })?
+    } catch {
+        SubscriptionError.NotFound => fail .NotFound
+        SubscriptionError.VersionConflict => fail .VersionConflict
+        SubscriptionError.InvalidState => fail .InvalidState
+        SubscriptionError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn list_subscriptions(page: app.runtime.PageRequest, sort: Vec<SubscriptionSort>) -> app.runtime.Page<Subscription> needs { sql.Db } fails { SubscriptionError } {
+    try {
+        sql.tx_with(.ReadOnly, |mut tx: sql.Tx| -> app.runtime.Page<Subscription> {
+            provide { sql.InTx(tx.id()), PostgresSubscriptions } { list_subscriptions_body(page, sort)? }
+        })?
+    } catch {
+        SubscriptionError.NotFound => fail .NotFound
+        SubscriptionError.VersionConflict => fail .VersionConflict
+        SubscriptionError.InvalidState => fail .InvalidState
+        SubscriptionError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}

@@ -1,0 +1,65 @@
+{{#with (aggregate service zdl)}}/// The {{{name}}} aggregate.
+namespace {{{namespace}}}
+
+/// {{{doc}}}. A new {{{label}}} has `id` 0; the database gives it its `id` and `version`.
+@derive({{#unless rowed}}sql.Row, {{/unless}}Eq, Show)
+pub struct {{{name}}} {
+    pub id: i64 = 0,
+    pub version: i64 = 0,
+{{~#each fields}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    {{#unless ../rowed}}{{{this.rowAttribute}}}{{/unless}}pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~#if ownCriteria}}
+
+@derive(Eq, Show)
+pub struct {{{criteria.name}}} {
+{{~#each criteria.fields}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~/if}}
+{{~#if search}}
+
+@derive(Copy, Eq, Show)
+pub enum {{{sort}}}Field { Id{{#each sortable}}, {{{this.pascal}}}{{/each}} }
+
+@derive(Copy, Eq, Show)
+pub struct {{{sort}}} {
+    pub field: {{{sort}}}Field,
+    pub direction: app.runtime.Direction,
+}
+{{~/if}}
+
+@derive({{#unless errorPayloads}}Copy, {{/unless}}Eq, Show)
+pub enum {{{error}}} {
+{{~#each errors}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    {{{this.name}}}{{#if this.payload}}({{{this.payload}}}){{/if}}
+{{~/each}}
+}
+{{~#each patterns}}
+
+const {{{this.patternConst}}}: Option<regex.Matcher> =
+    (try regex.Matcher.compile({{{this.patternText}}}, regex.CompileOptions {})).ok()
+{{~/each}}
+
+/// The constraints of the ZDL. The commands check them, whoever calls them.
+pub fn {{{name}}}.validate(c: {{{name}}}) fails { app.runtime.InvalidField } {
+{{~#each fields}}{{> templates/partials/checks}}{{~/each}}
+}
+{{~#if ownCriteria}}
+
+pub fn {{{criteria.name}}}.validate(c: {{{criteria.name}}}) fails { app.runtime.InvalidField } {
+{{~#each criteria.fields}}{{> templates/partials/checks}}{{~/each}}
+}
+{{~/if}}
+{{~/with}}

@@ -1,0 +1,12 @@
+/// The HTTP status of each error, for the REST API and for the pages. The answer has the status and its title, never the cause.
+namespace app.customer
+
+impl http.Status for CustomerError {
+    fn status(e: Self) -> u16 {
+        match e {
+            .NotFound => 404
+            .VersionConflict => 409
+            .Database => 500
+        }
+    }
+}

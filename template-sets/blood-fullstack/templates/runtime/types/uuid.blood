@@ -1,0 +1,47 @@
+/// A UUID.
+/// Blood does not let a package give `sql` or JSON support to a type of another one, so this type wraps it.
+namespace app.runtime
+
+@derive(Copy, Eq, Ord)
+pub struct Uuid { pub value: std.Uuid }
+
+pub fn Uuid.parse(text: str) -> Option<Uuid> {
+    let parsed: Option<std.Uuid> = try std.Uuid.parse(text)
+    let .Some(value) = parsed else { return .None }
+    .Some(Uuid { value })
+}
+
+pub fn Uuid.text(x: Uuid) -> str { x.value.text() }
+
+impl std.Show for Uuid {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for Uuid {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for Uuid {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for Uuid {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        Uuid.parse(text) ?? fail sql.Error.Decode
+    }
+}
+
+impl std.Json for Uuid {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.text(), mut out, mut at) }
+
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let text: str = std.Json.from_json_at(bytes, mut at, depth)?
+        Uuid.parse(text) ?? fail std.json.Bad { at: start, field: .None, expected: "a UUID", found: .Str }
+    }
+
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a UUID", found: .Missing } }
+}

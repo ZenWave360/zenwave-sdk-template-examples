@@ -1,0 +1,336 @@
+{{=[[ ]]=}}[[#with (webPages service zdl) as |web|]]/// Extension point: the pages of [[web.name]]. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace [[web.namespace]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[web.title]]</h1>
+[[~#if web.create]]
+    <p><a href="[[web.path]]/new">New [[web.label]]</a></p>
+[[~/if]]
+
+[[#if web.criteria]]    <search>
+      <form method="get" action="[[web.path]]">
+[[~#each web.criteria as |f|]]
+        <label for="[[f.snake]]">[[f.label]]</label>
+[[~#if f.choice]]
+        <select id="[[f.snake]]" name="[[f.snake]]">
+          <option value="">Any</option>
+          <option value="true" selected="{{[[f.snake]]_yes}}">Yes</option>
+          <option value="false" selected="{{[[f.snake]]_no}}">No</option>
+        </select>
+[[~else if f.select]]
+        <select id="[[f.snake]]" name="[[f.snake]]">
+          <option value="">Any</option>
+          {{#each [[f.snake]]_options as option}}
+          <option value="{{option.value}}" selected="{{option.selected}}">{{option.label}}</option>
+          {{/each}}
+        </select>
+[[~else if f.date]]
+        <input type="date" id="[[f.snake]]" name="[[f.snake]]" value="{{search.[[f.snake]]}}">
+[[~else]]
+        <input type="search" id="[[f.snake]]" name="[[f.snake]]" value="{{search.[[f.snake]]}}">
+[[~/if]]
+
+[[~#unless @last]]
+[[/unless]]
+[[~/each]]
+
+        <button type="submit">Search</button>
+      </form>
+    </search>
+
+[[/if]]    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+[[~#each web.columns as |f|]]
+          <th scope="col">[[f.label]]</th>
+[[~/each]]
+        </tr>
+      </thead>
+      <tbody>
+        {{#each [[web.list]] as [[web.folder]]}}
+        <tr>
+[[~#each web.columns as |f|]]
+[[~#if @first]]
+          <td><a href="{{[[web.folder]].edit_url}}">{{[[web.folder]].[[f.snake]]}}</a></td>
+[[~else]]
+          <td>{{[[web.folder]].[[f.snake]]}}</td>
+[[~/if]]
+[[~/each]]
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct [[web.name]]ListPage {
+[[~#if web.criteria]]
+    pub search: [[web.name]]Search,
+[[~/if]]
+[[~#each web.criteriaChoices as |f|]]
+    pub [[f.snake]]_yes: bool,
+    pub [[f.snake]]_no: bool,
+[[~/each]]
+[[~#each web.criteriaSelects as |f|]]
+    pub [[f.snake]]_options: Vec<app.web.Choice>,
+[[~/each]]
+    pub total: i64,
+    pub [[web.list]]: Vec<[[web.name]]Row>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}
+[[~#if web.create]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>New [[web.label]]</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="[[web.path]]">
+      {{fields}}
+      <button type="submit">Create</button>
+    </form>
+
+    <p><a href="[[web.path]]">Back to the list</a></p>
+    """)
+pub struct New[[web.name]]Page {
+    pub error: Option<str>,
+    pub fields: [[web.createForm.name]]Fields,
+}
+[[~/if]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[#if web.update]]Edit[[else]]View[[/if]] [[web.label]]</h1>
+[[~#if web.showsError]]
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+[[~/if]]
+[[~#if web.badge]]
+    <p>[[web.badge.label]]: <strong>{{state}}</strong></p>
+[[~/if]]
+
+[[#if web.update]]    <form method="post" action="{{url}}">
+[[~#if web.editVersion]]
+      <input type="hidden" name="version" value="{{version}}">
+[[~/if]]
+      {{fields}}
+      <button type="submit">Save</button>
+    </form>
+[[~else]]    <fieldset disabled>
+      {{fields}}
+    </fieldset>
+[[~/if]]
+[[~#each web.actions as |a|]]
+
+[[#if a.can]]    {{#if [[a.can]]}}
+[[/if]][[#if a.form]]    <p><a href="{{url}}/[[a.suffix]]">[[a.label]]</a></p>
+[[~else]]    <details>
+      <summary>[[a.label]]</summary>
+      <form method="post" action="{{url}}/[[a.suffix]]">
+        <button type="submit">[[a.label]] this [[web.label]]</button>
+      </form>
+    </details>
+[[~/if]]
+[[~#if a.can]]
+    {{/if}}
+[[~/if]]
+[[~/each]]
+[[~#if web.remove]]
+
+    <details>
+      <summary>Delete</summary>
+      <form method="post" action="{{url}}/delete">
+        <p>This cannot be undone.</p>
+        <button type="submit">Delete this [[web.label]]</button>
+      </form>
+    </details>
+[[~/if]]
+
+    <p><a href="[[web.path]]">Back to the list</a></p>
+    """)
+pub struct Edit[[web.name]]Page {
+[[~#if web.showsError]]
+    pub error: Option<str>,
+[[~/if]]
+[[~#if web.hasUrl]]
+    pub url: html.Url,
+[[~/if]]
+[[~#if web.badge]]
+    pub state: str,
+[[~/if]]
+[[~#each web.states as |a|]]
+    pub [[a.can]]: bool,
+[[~/each]]
+[[~#if web.editVersion]]
+    pub version: i64,
+[[~/if]]
+    pub fields: [[web.editForm.name]]Fields,
+}
+[[~#each web.actions as |a|]]
+[[~#if a.form]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[a.label]] [[web.label]]</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}/[[a.suffix]]">
+      {{fields}}
+      <button type="submit">[[a.label]]</button>
+    </form>
+
+    <p><a href="{{url}}">Back to the [[web.label]]</a></p>
+    """)
+pub struct [[a.pascal]]Page {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub fields: [[a.form.name]]Fields,
+}
+[[~/if]]
+[[~/each]]
+[[~#each web.forms as |form|]]
+
+/// The controls[[#if form.entity]][[#if web.twoForms]] that the two forms share[[/if]][[else]] of a [[form.name]][[/if]].
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+[[~#if form.hasRows]]
+    <button type="submit" hidden>Save</button>
+    <input type="hidden" name="rows_shown" value="yes">
+
+[[~/if]]
+[[~#each form.fields as |f|]]
+[[~#if f.opens]]
+    <fieldset>
+      <legend>[[f.opens]]</legend>
+[[~/if]]
+[[~#if f.rows]]
+    <fieldset>
+      <legend>[[f.label]]</legend>
+      {{#each [[f.snake]] as row}}
+      <fieldset>
+        <legend>{{row.number}}</legend>
+[[~#if f.child]]
+        <input type="hidden" name="[[f.snake]]_id" value="{{row.id}}">
+[[~/if]]
+[[~#each f.controls as |g|]]
+[[~#if g.text]]
+        <label>[[g.label]] <input name="[[g.input]]" value="{{row.[[g.field.snake]]}}"[[#if g.required]] required[[/if]][[#if g.maxlength]] maxlength="[[g.maxlength]]"[[/if]]></label>
+[[~/if]]
+[[~#if g.textarea]]
+        <label>[[g.label]] <textarea name="[[g.input]]" rows="2"[[#if g.required]] required[[/if]][[#if g.maxlength]] maxlength="[[g.maxlength]]"[[/if]]>{{row.[[g.field.snake]]}}</textarea></label>
+[[~/if]]
+[[~#if g.number]]
+        <label>[[g.label]] <input name="[[g.input]]" value="{{row.[[g.field.snake]]}}" inputmode="numeric"[[#if g.required]] required[[/if]]></label>
+[[~/if]]
+[[~#if g.decimal]]
+        <label>[[g.label]] <input name="[[g.input]]" value="{{row.[[g.field.snake]]}}" inputmode="decimal"[[#if g.required]] required[[/if]]></label>
+[[~/if]]
+[[~#if g.uuid]]
+        <label>[[g.label]] <input name="[[g.input]]" value="{{row.[[g.field.snake]]}}"[[#if g.required]] required[[/if]]></label>
+[[~/if]]
+[[~#if g.date]]
+        <label>[[g.label]] <input type="date" name="[[g.input]]" value="{{row.[[g.field.snake]]}}"[[#if g.required]] required[[/if]]></label>
+[[~/if]]
+[[~#if g.datetime]]
+        <label>[[g.label]] <input type="datetime-local" step="0.001" name="[[g.input]]" value="{{row.[[g.field.snake]]}}"[[#if g.required]] required[[/if]]></label>
+[[~/if]]
+[[~#if g.choice]]
+        <label>[[g.label]] <select name="[[g.input]]"[[#if g.required]] required[[/if]]>
+          <option value=""></option>
+          <option value="true" selected="{{row.[[g.field.snake]]_yes}}">Yes</option>
+          <option value="false" selected="{{row.[[g.field.snake]]_no}}">No</option>
+        </select></label>
+[[~/if]]
+[[~#if g.select]]
+        <label>[[g.label]] <select name="[[g.input]]"[[#if g.required]] required[[/if]]>
+          <option value=""></option>
+          {{#each row.[[g.field.snake]]_options as option}}
+          <option value="{{option.value}}" selected="{{option.selected}}">{{option.label}}</option>
+          {{/each}}
+        </select></label>
+[[~/if]]
+[[~/each]]
+        <button type="submit" name="rows" value="{{row.remove}}" formnovalidate>Remove</button>
+      </fieldset>
+      {{/each}}
+      <button type="submit" name="rows" value="[[f.snake]]+" formnovalidate>Add [[f.one]]</button>
+    </fieldset>
+[[~else]]
+    <label for="[[f.snake]]">[[f.label]]</label>
+[[~/if]]
+[[~#if f.text]]
+    <input id="[[f.snake]]" name="[[f.snake]]" value="{{form.[[f.snake]]}}"[[#if f.required]] required[[/if]][[#if f.maxlength]] maxlength="[[f.maxlength]]"[[/if]][[#if f.fixed]] readonly="{{existing}}"[[/if]]>
+[[~/if]]
+[[~#if f.textarea]]
+    <textarea id="[[f.snake]]" name="[[f.snake]]" rows="4"[[#if f.required]] required[[/if]][[#if f.maxlength]] maxlength="[[f.maxlength]]"[[/if]]>{{form.[[f.snake]]}}</textarea>
+[[~/if]]
+[[~#if f.number]]
+    <input id="[[f.snake]]" name="[[f.snake]]" value="{{form.[[f.snake]]}}" inputmode="numeric"[[#if f.required]] required[[/if]][[#if f.fixed]] readonly="{{existing}}"[[/if]]>
+[[~/if]]
+[[~#if f.checkbox]]
+    <input type="checkbox" id="[[f.snake]]" name="[[f.snake]]" value="true" checked="{{[[f.snake]]_on}}">
+[[~/if]]
+[[~#if f.choice]]
+    <select id="[[f.snake]]" name="[[f.snake]]">
+      <option value=""></option>
+      <option value="true" selected="{{[[f.snake]]_yes}}">Yes</option>
+      <option value="false" selected="{{[[f.snake]]_no}}">No</option>
+    </select>
+[[~/if]]
+[[~#if f.select]]
+    <select id="[[f.snake]]" name="[[f.snake]]"[[#if f.required]] required[[/if]]>
+      <option value=""></option>
+      {{#each [[f.snake]]_options as option}}
+      <option value="{{option.value}}" selected="{{option.selected}}">{{option.label}}</option>
+      {{/each}}
+    </select>
+[[~/if]]
+[[~#if f.date]]
+    <input type="date" id="[[f.snake]]" name="[[f.snake]]" value="{{form.[[f.snake]]}}"[[#if f.required]] required[[/if]]>
+[[~/if]]
+[[~#if f.datetime]]
+    <input type="datetime-local" step="0.001" id="[[f.snake]]" name="[[f.snake]]" value="{{form.[[f.snake]]}}"[[#if f.required]] required[[/if]]>
+[[~/if]]
+[[~#if f.decimal]]
+    <input id="[[f.snake]]" name="[[f.snake]]" value="{{form.[[f.snake]]}}" inputmode="decimal"[[#if f.required]] required[[/if]]>
+[[~/if]]
+[[~#if f.uuid]]
+    <input id="[[f.snake]]" name="[[f.snake]]" value="{{form.[[f.snake]]}}"[[#if f.required]] required[[/if]]>
+[[~/if]]
+[[~#if f.closes]]
+    </fieldset>
+[[~/if]]
+[[~#unless @last]]
+[[/unless]]
+[[~/each]]
+    """)
+pub struct [[form.name]]Fields {
+    pub form: [[form.name]]Form,
+[[~#each form.checkboxes as |f|]]
+    pub [[f.snake]]_on: bool,
+[[~/each]]
+[[~#each form.choices as |f|]]
+    pub [[f.snake]]_yes: bool,
+    pub [[f.snake]]_no: bool,
+[[~/each]]
+[[~#each form.selects as |f|]]
+    pub [[f.snake]]_options: Vec<app.web.Choice>,
+[[~/each]]
+[[~#each form.rowLists as |f|]]
+    pub [[f.snake]]: Vec<[[f.type]]>,
+[[~/each]]
+[[~#if form.fixed]]
+    pub existing: bool,
+[[~/if]]
+}
+[[~/each]]
+[[~/with]]

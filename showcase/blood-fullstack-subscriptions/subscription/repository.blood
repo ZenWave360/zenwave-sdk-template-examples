@@ -1,0 +1,55 @@
+/// Persistence of the Subscription aggregate: the port that the command bodies use, and its PostgreSQL adapter.
+namespace app.subscription
+
+pub service SubscriptionRepository {
+    fn insert(c: Subscription) -> Subscription fails { sql.Error }
+
+    fn find(id: i64) -> Option<Subscription> fails { sql.Error }
+
+    /// Saves the subscription if the stored version is still `c.version`, and increments it.
+    /// `None` if there is no subscription with that id.
+    fn update(c: Subscription) -> Option<Subscription> fails { SubscriptionError, sql.Error }
+
+    /// `false` if there is no subscription with that id.
+    fn delete(id: i64) -> bool fails { sql.Error }
+
+    fn search(page: app.runtime.PageRequest, sort: Vec<SubscriptionSort>) -> app.runtime.Page<Subscription> fails { sql.Error }
+}
+
+/// Provide it only inside the transaction of a command (`commands.blood`). A layer keeps the `sql.Db` of the place
+/// where it is provided: provided outside, it writes outside the transaction, and nothing refuses it.
+priv layer PostgresSubscriptions: SubscriptionRepository needs { sql.Db } {
+    fn insert(c: Subscription) -> Subscription fails { sql.Error } {
+        let customer_email = c.customer_email.clone()
+        let plan = c.plan
+        let start_date = c.start_date
+        let resume_on = c.resume_on
+        let status = c.status
+        sql"INSERT INTO subscription (version, customer_email, plan, start_date, resume_on, status) VALUES (0, $customer_email, $plan, $start_date, $resume_on, $status) RETURNING id, version, customer_email, plan, start_date, resume_on, status".returning_one<Subscription>()?
+    }
+
+    fn find(id: i64) -> Option<Subscription> fails { sql.Error } {
+        sql"SELECT id, version, customer_email, plan, start_date, resume_on, status FROM subscription WHERE id = $id".query_opt<Subscription>()?
+    }
+
+    fn update(c: Subscription) -> Option<Subscription> fails { SubscriptionError, sql.Error } {
+        let id = c.id
+        let version = c.version
+        let customer_email = c.customer_email.clone()
+        let plan = c.plan
+        let start_date = c.start_date
+        let resume_on = c.resume_on
+        let status = c.status
+        let saved = sql"UPDATE subscription SET version = version + 1, customer_email = $customer_email, plan = $plan, start_date = $start_date, resume_on = $resume_on, status = $status WHERE id = $id AND version = $version RETURNING id, version, customer_email, plan, start_date, resume_on, status".returning_opt<Subscription>()?
+        if saved is .None && sql"SELECT count(*) FROM subscription WHERE id = $id".scalar<i64>()? > 0 { fail SubscriptionError.VersionConflict }
+        saved
+    }
+
+    fn delete(id: i64) -> bool fails { sql.Error } {
+        sql"DELETE FROM subscription WHERE id = $id".exec()? > 0
+    }
+
+    fn search(page: app.runtime.PageRequest, sort: Vec<SubscriptionSort>) -> app.runtime.Page<Subscription> fails { sql.Error } {
+        list_subscriptions_query(page, sort)?
+    }
+}

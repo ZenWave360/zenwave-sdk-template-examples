@@ -1,0 +1,24 @@
+{{#with (domain zdl)}}/// The database schema. The audit dates are set by the database and are not part of the entity.
+namespace app
+
+pub fn migrations() -> Vec<sql.Migration> {
+    [
+        sql.Migration { version: 1, name: "init", up: """
+{{~#each statements}}
+{{{this}}}{{#unless @last}};{{/unless}}
+{{~/each}}
+""" },
+    ]
+}
+
+/// Applies the pending migrations. The lock makes a second process (or test) wait for the first one.
+pub fn migrate() needs { sql.Db } fails { sql.Error } {
+    sql.tx_write(|mut tx: sql.Tx| -> () {
+        let _ = tx.query_as<LockRow>(sql"SELECT 1 AS locked FROM pg_advisory_xact_lock(360)")?
+        let _ = sql.migrate(migrations())?
+    })?
+}
+
+@derive(Copy, sql.Row)
+priv struct LockRow { priv locked: i64 }
+{{~/with}}

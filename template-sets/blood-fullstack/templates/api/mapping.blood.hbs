@@ -1,0 +1,71 @@
+{{#with (restApi groupKind groupName openapi zdl)}}/// Mapping between the schemas of `openapi.yml` and the domain.
+namespace {{{namespace}}}.api
+{{~#each entityDtos}}
+
+{{~#if this.input}}
+
+{{#if this.readOnlyId}}/// `id` is read-only in the contract, so the one in the body is ignored.
+{{/if}}pub fn {{{this.dto}}}.to_{{{../folder}}}(dto: {{{this.dto}}}) -> {{{../namespace}}}.{{{../name}}} {
+    {{{../namespace}}}.{{{../name}}} {
+{{~#each this.toFields}}
+        {{{this.snake}}}: {{{this.value}}},
+{{~/each}}
+    }
+}
+{{~/if}}
+{{~#if this.output}}
+
+pub fn {{{this.dto}}}.of(c: {{{../namespace}}}.{{{../name}}}) -> {{{this.dto}}} {
+    {{{this.dto}}} {
+{{~#each this.ofFields}}
+        {{{this.snake}}}: {{{this.value}}},
+{{~/each}}
+    }
+}
+{{~/if}}
+{{~/each}}
+{{~#each nestedDtos}}
+
+pub fn {{{this.dto}}}.{{{this.fn}}}(dto: {{{this.dto}}}) -> {{{this.type}}} {
+    {{{this.type}}} { {{#each this.toFields}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
+}
+
+pub fn {{{this.dto}}}.of(c: {{{this.type}}}) -> {{{this.dto}}} {
+    {{{this.dto}}} { {{#each this.ofFields}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
+}
+{{~/each}}
+{{~#each inputDtos}}
+
+pub fn {{{this.dto}}}.{{{this.fn}}}(dto: {{{this.dto}}}) -> {{{this.type}}} {
+    {{{this.type}}} { {{{this.fields}}} }
+}
+{{~/each}}
+{{~#each pageDtos}}
+
+pub fn {{{this.dto}}}.of(page: app.runtime.Page<{{{../namespace}}}.{{{../name}}}>) -> {{{this.dto}}} {
+    {{{this.dto}}} {
+{{~#each this.fields}}
+        {{{this.snake}}}: {{{this.value}}},
+{{~/each}}
+    }
+}
+{{~/each}}
+{{~#if pageDtos}}
+
+pub fn {{{sortFn}}}(items: Vec<str>) -> Vec<{{{namespace}}}.{{{sort}}}> fails { app.runtime.InvalidField } {
+    let sort: Vec<{{{namespace}}}.{{{sort}}}> = []
+    for item in items {
+        let (name, direction) = app.runtime.web.sort_item(item)?
+        let field: {{{namespace}}}.{{{sort}}}Field = match name {
+            "id" => .Id
+{{~#each sortable}}
+            "{{{this.name}}}" => .{{{this.pascal}}}
+{{~/each}}
+            _ => fail app.runtime.invalid_field("sort", "has an unknown field")
+        }
+        sort.push({{{namespace}}}.{{{sort}}} { field, direction })
+    }
+    sort
+}
+{{~/if}}
+{{~/with}}

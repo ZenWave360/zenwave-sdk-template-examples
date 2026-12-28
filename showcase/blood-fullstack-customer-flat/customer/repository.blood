@@ -1,0 +1,49 @@
+/// Persistence of the Customer aggregate: the port that the command bodies use, and its PostgreSQL adapter.
+namespace app.customer
+
+pub service CustomerRepository {
+    fn insert(c: Customer) -> Customer fails { sql.Error }
+
+    fn find(id: i64) -> Option<Customer> fails { sql.Error }
+
+    /// Saves the customer if the stored version is still `c.version`, and increments it.
+    /// `None` if there is no customer with that id.
+    fn update(c: Customer) -> Option<Customer> fails { CustomerError, sql.Error }
+
+    /// `false` if there is no customer with that id.
+    fn delete(id: i64) -> bool fails { sql.Error }
+
+    fn search(criteria: CustomerSearchCriteria, page: app.runtime.PageRequest, sort: Vec<CustomerSort>) -> app.runtime.Page<Customer> fails { sql.Error }
+}
+
+/// Provide it only inside the transaction of a command (`commands.blood`). A layer keeps the `sql.Db` of the place
+/// where it is provided: provided outside, it writes outside the transaction, and nothing refuses it.
+priv layer PostgresCustomers: CustomerRepository needs { sql.Db } {
+    fn insert(c: Customer) -> Customer fails { sql.Error } {
+        let name = c.name.clone()
+        let email = c.email.clone()
+        sql"INSERT INTO customer (version, name, email) VALUES (0, $name, $email) RETURNING id, version, name, email".returning_one<Customer>()?
+    }
+
+    fn find(id: i64) -> Option<Customer> fails { sql.Error } {
+        sql"SELECT id, version, name, email FROM customer WHERE id = $id".query_opt<Customer>()?
+    }
+
+    fn update(c: Customer) -> Option<Customer> fails { CustomerError, sql.Error } {
+        let id = c.id
+        let version = c.version
+        let name = c.name.clone()
+        let email = c.email.clone()
+        let saved = sql"UPDATE customer SET version = version + 1, last_modified_date = now(), name = $name, email = $email WHERE id = $id AND version = $version RETURNING id, version, name, email".returning_opt<Customer>()?
+        if saved is .None && sql"SELECT count(*) FROM customer WHERE id = $id".scalar<i64>()? > 0 { fail CustomerError.VersionConflict }
+        saved
+    }
+
+    fn delete(id: i64) -> bool fails { sql.Error } {
+        sql"DELETE FROM customer WHERE id = $id".exec()? > 0
+    }
+
+    fn search(criteria: CustomerSearchCriteria, page: app.runtime.PageRequest, sort: Vec<CustomerSort>) -> app.runtime.Page<Customer> fails { sql.Error } {
+        search_customers_query(criteria, page, sort)?
+    }
+}

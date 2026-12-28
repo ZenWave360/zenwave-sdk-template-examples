@@ -1,0 +1,40 @@
+{{#with (aggregate service zdl)}}/// Extension point: the search query of the PostgreSQL adapter. Generated once; regeneration keeps your changes.
+namespace {{{namespace}}}
+
+priv fn {{{search.fn}}}_query(
+{{#if criteria}}    criteria: {{{criteria.name}}},
+{{/if}}    page: app.runtime.PageRequest,
+    sort: Vec<{{{sort}}}>,
+) -> app.runtime.Page<{{{name}}}> needs { sql.Db } fails { sql.Error } {
+{{#if criteria}}    let filter = sql.where_all([
+{{~#each criteria.fields}}
+{{~#if this.unmapped}}
+        // TODO: filter by `criteria.{{{this.snake}}}`, which is not a field of {{{../name}}}
+{{~else}}
+{{~#if this.text}}
+        sql.opt(app.runtime.contains_pattern({{{this.option}}}), |p| sql"{{{this.column}}} ILIKE $p ESCAPE '!'"),
+{{~else}}
+        sql.opt({{{this.option}}}, |v| sql"{{{this.column}}} = $v"),
+{{~/if}}
+{{~/if}}
+{{~/each}}
+    ])
+{{/if}}    let order: Vec<sql.Query> = []
+    for s in sort {
+        let column = match s.field {
+            .Id => "id"
+{{~#each sortable}}
+            .{{{this.pascal}}} => "{{{this.columnName}}}"
+{{~/each}}
+        }
+        order.push(if s.direction is .Desc { sql.desc(sql.ident(column)) } else { sql.asc(sql.ident(column)) })
+    }
+    order.push(sql.asc(sql.ident("id")))
+    let order_by = sql.order_by(order)
+    let limit = page.size
+    let offset = page.offset()
+    let total = sql"SELECT count(*) FROM {{{table}}}{{#if criteria}} $filter{{/if}}".scalar<i64>()?
+    let content = sql"SELECT {{{columns}}} FROM {{{table}}}{{#if criteria}} $filter{{/if}} $order_by LIMIT $limit OFFSET $offset".query_as<{{{name}}}{{#if rowed}}Row{{/if}}>()?
+    app.runtime.Page { content{{#if rowed}}: [{{{folder}}}_of(r)? for r in content]{{/if}}, number: page.number, size: page.size, total_elements: total }
+}
+{{~/with}}

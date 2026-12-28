@@ -1,0 +1,45 @@
+/// The schemas of `openapi.yml`. The JSON decoder checks types and required fields; `validate` checks the constraints.
+namespace app.customer.api
+
+@derive(std.Json, Eq, Show)
+pub struct CustomerDto {
+    @std.Json(omit_empty: true) pub id: Option<i64> = .None,
+    /// Version of the document (required in PUT for concurrency control, should be null in POSTs).
+    @std.Json(omit_empty: true) pub version: Option<i64> = .None,
+    /// Customer name
+    pub name: str,
+    pub email: str,
+}
+
+const CUSTOMER_EMAIL: Option<regex.Matcher> =
+    (try regex.Matcher.compile("^[^@]+@[^\\s@]+\\.[^\\s@]+$", regex.CompileOptions {})).ok()
+
+pub fn CustomerDto.validate(dto: CustomerDto) fails { app.runtime.InvalidField } {
+    app.runtime.storable("name", dto.name)?
+    app.runtime.min_length("name", dto.name, 1)?
+    app.runtime.max_length("name", dto.name, 254)?
+    app.runtime.storable("email", dto.email)?
+    app.runtime.max_length("email", dto.email, 254)?
+    app.runtime.pattern("email", dto.email, CUSTOMER_EMAIL)?
+}
+
+@derive(std.Json, Eq, Show)
+pub struct CustomerSearchCriteriaDto {
+    @std.Json(omit_empty: true) pub name: Option<str> = .None,
+    @std.Json(omit_empty: true) pub email: Option<str> = .None,
+}
+
+pub fn CustomerSearchCriteriaDto.validate(dto: CustomerSearchCriteriaDto) fails { app.runtime.InvalidField } {
+    if dto.name is .Some(v) { app.runtime.storable("name", v)? }
+    if dto.email is .Some(v) { app.runtime.storable("email", v)? }
+}
+
+@derive(std.Json, Eq, Show)
+pub struct CustomerPaginatedDto {
+    pub number: i64,
+    @std.Json(rename: "numberOfElements", omit_empty: true) pub number_of_elements: Option<i64> = .None,
+    pub size: i64,
+    @std.Json(rename: "totalElements") pub total_elements: i64,
+    @std.Json(rename: "totalPages") pub total_pages: i64,
+    pub content: Vec<CustomerDto>,
+}

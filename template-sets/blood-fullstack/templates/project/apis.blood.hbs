@@ -1,0 +1,19 @@
+{{#with (project zdl)}}/// The {{#if rest}}APIs of the contract{{#if pages}} and the pages{{/if}}{{else}}pages{{/if}}, served together. Each one already has {{#if pages}}its whole path{{else}}the prefix of the contract{{/if}}, so all are mounted at the root.
+namespace app
+
+@derive(http.Api)
+pub service Apis {
+{{~#each mounts}}
+    @http.mount(path: "/")
+    fn {{{this.fn}}}(mut r: http.At<{{{this.service}}}.Http.Routes>) -> http.Response
+{{~#unless @last}}
+{{/unless}}
+{{~/each}}
+}
+
+pub layer Apis.Mounted: Apis needs { {{#each mounts}}{{{this.service}}}{{#unless @last}}, {{/unless}}{{/each}} } {
+{{~#each mounts}}
+    fn {{{this.fn}}}(mut r: http.At<{{{this.service}}}.Http.Routes>) -> http.Response { {{{this.service}}}.Http.handle(mut r) }
+{{~/each}}
+}
+{{~/with}}

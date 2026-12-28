@@ -1,0 +1,56 @@
+/// The commands without the API, as another inbound adapter calls them. Generated once; regeneration keeps your changes.
+namespace app.customer
+
+/// The field that a command refuses, or "" when it accepts the input.
+fn refused_by_create(c: Customer) -> str needs { sql.Db } fails { CustomerError } {
+    try {
+        let _ = create_customer(c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+
+fn refused_by_update(id: i64, c: Customer) -> str needs { sql.Db } fails { CustomerError } {
+    try {
+        let _ = update_customer(id, c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+
+fn refused_by_search(criteria: CustomerSearchCriteria) -> str needs { sql.Db } fails { CustomerError } {
+    try {
+        let _ = search_customers(criteria, app.runtime.PageRequest { number: 0, size: 1 }, [])?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+
+test "the commands refuse an invalid customer without the API" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool) } {
+            app.migrate()?
+            let name = app.testing.unique("command")?
+            let ok = Customer { name: name.clone(), email: "a@a.a" }
+            assert refused_by_create(Customer { name: "", ..ok.clone() })? == "name"
+            assert refused_by_create(Customer { name: app.testing.long_text(255), ..ok.clone() })? == "name"
+            assert refused_by_create(Customer { name: "a\0b", ..ok.clone() })? == "name"
+            assert refused_by_create(Customer { email: app.testing.long_text(255), ..ok.clone() })? == "email"
+            assert refused_by_create(Customer { email: "a\0b", ..ok.clone() })? == "email"
+            assert refused_by_create(Customer { email: "", ..ok.clone() })? == "email"
+            assert sql"SELECT count(*) FROM customer WHERE name = $name".scalar<i64>()? == 0
+            let made = create_customer(ok)?
+            assert refused_by_update(made.id, Customer { name: "a\0b", ..made.clone() })? == "name"
+            assert get_customer(made.id)? == .Some(made)
+            assert refused_by_search(CustomerSearchCriteria { name: .Some("a\0b") })? == "name"
+        }
+    }
+}

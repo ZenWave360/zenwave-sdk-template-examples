@@ -1,0 +1,17 @@
+namespace app
+
+pub fn database_url() -> str needs { std.sys.Env } {
+    std.sys.Env.var("DATABASE_URL") ?? "postgres://postgres:admin123@127.0.0.1:5432/app"
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error } {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool), app.customer.api.CustomerApi.Live, app.customer.web.CustomerWeb.Live, app.Apis.Mounted, app.Apis.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            migrate()?
+            std.sys.Stdio.eprintln("http://localhost:8080/customers, API in http://localhost:8080/api")
+            http.serve_with(8080, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?
+        }
+    }
+}

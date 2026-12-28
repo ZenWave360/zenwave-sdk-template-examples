@@ -1,0 +1,29 @@
+{{#with (aggregate service zdl)}}/// The types inside a {{{name}}}. They are saved and read with it.
+namespace {{{namespace}}}
+{{~#each nested}}
+
+/// {{{this.doc}}}.{{#if this.child}} A new one has `id` 0; the database gives it its `id`.{{/if}}
+@derive(std.Json, Eq, Show)
+@std.Json(rename_all: "camelCase")
+pub struct {{{this.name}}} {
+{{~#if this.child}}
+    pub id: i64 = 0,
+{{~/if}}
+{{~#each this.fields}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    {{{this.jsonAttribute}}}pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~#each this.patterns}}
+
+const {{{this.patternConst}}}: Option<regex.Matcher> =
+    (try regex.Matcher.compile({{{this.patternText}}}, regex.CompileOptions {})).ok()
+{{~/each}}
+
+pub fn {{{this.name}}}.validate(c: {{{this.name}}}) fails { app.runtime.InvalidField } {
+{{~#each this.fields}}{{> templates/partials/checks}}{{~/each}}
+}
+{{~/each}}
+{{~/with}}

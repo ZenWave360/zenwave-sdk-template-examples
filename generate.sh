@@ -11,6 +11,7 @@
 #   2. prepare: copy the model and the contracts the stack reads (_generate.config)
 #   3. generate with the set and the generators it builds on (_generate.config)
 #   4. build: main and test sources compile (generated tests are not run: many need data the model does not give)
+#      Exception: blood also runs its tests, in Docker against PostgreSQL. What the toolchain can verify is the point of that set.
 # When <target> is tracked by this repo (showcase/), steps 1 and 2-4 are committed separately,
 # so the diff of the second commit is what the template set generates. Run ./clean.sh first.
 set -euo pipefail
@@ -30,6 +31,11 @@ build() { # $1 archetype, in the project folder
       mvn -B -ntp -q $BUILD_ARGS -Dskip.installnodenpm -Dskip.npm test-compile ;;
     quarkus)
       mvn -B -ntp -q $BUILD_ARGS test-compile ;;
+    blood) # needs Docker; tests run against PostgreSQL
+      local rc=0
+      docker compose run --rm -T blood sh -c "blood pkg fetch && blood check && blood lint && blood test" || rc=$?
+      docker compose down --remove-orphans # some Compose versions ignore run --rm. Keeps the volumes: the next build is incremental
+      return $rc ;;
   esac
 }
 
@@ -52,6 +58,7 @@ one() { # $1 set, $2 model (in a subshell: each _generate.config defines its own
   SET="$1"; MODEL="$2"; SETDIR="$ROOT/template-sets/$SET"; BUILD_ARGS=""
   source "$SETDIR/_generate.config"
   [ -d "$ROOT/models/$MODEL" ] || { echo "no model: models/$MODEL" >&2; return 1; }
+  [ "$ARCHETYPE" != blood ] || docker info >/dev/null 2>&1 || { echo "$SET needs Docker, and it is not running: start it and try again" >&2; return 1; }
   local out="$TARGET/$SET-$MODEL" name="${TARGET#$ROOT/}/$SET-$MODEL"
   [ ! -e "$out" ] || { echo "$name exists: run ./clean.sh first" >&2; return 1; }
   echo "generate: $SET + models/$MODEL + archetypes/$ARCHETYPE -> $name"

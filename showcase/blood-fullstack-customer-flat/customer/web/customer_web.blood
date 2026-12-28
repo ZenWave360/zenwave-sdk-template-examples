@@ -1,0 +1,95 @@
+/// The routes of the pages of Customer, and what their forms send. `CustomerWeb.Live` implements them.
+namespace app.customer.web
+
+@derive(http.Api)
+pub service CustomerWeb {
+    @http.get(path: "/customers")
+    @http.query_struct(search)
+    fn list(search: CustomerSearch) -> http.Response fails { app.customer.CustomerError, http.Answered }
+
+    @http.get(path: "/customers/new")
+    fn new_form() -> http.Response
+
+    @http.post(path: "/customers")
+    @http.form(form)
+    fn create(form: CustomerForm) -> http.Response fails { app.customer.CustomerError }
+
+    @http.get(path: "/customers/{id}")
+    @http.query_struct(query)
+    fn edit_form(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.customer.CustomerError }
+
+    @http.post(path: "/customers/{id}")
+    @http.form(form)
+    fn update(id: i64, form: CustomerForm) -> http.Response fails { app.customer.CustomerError }
+
+    @http.post(path: "/customers/{id}/delete")
+    fn delete(id: i64) -> http.Response fails { app.customer.CustomerError }
+}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct CustomerForm {
+    pub version: i64 = 0,
+    pub name: str,
+    pub email: str,
+}
+
+pub fn CustomerForm.empty() -> CustomerForm {
+    CustomerForm { name: "", email: "" }
+}
+
+pub fn CustomerForm.of(c: app.customer.Customer) -> CustomerForm {
+    CustomerForm {
+        version: c.version,
+        name: c.name.clone(),
+        email: c.email.clone(),
+    }
+}
+
+pub fn CustomerForm.to_customer(form: CustomerForm) -> app.customer.Customer fails { app.runtime.InvalidField } {
+    app.customer.Customer {
+        version: form.version,
+        name: form.name.clone(),
+        email: form.email.clone(),
+    }
+}
+
+/// The search form and the page number, which starts at 1.
+@derive(http.Query, Eq, Show)
+pub struct CustomerSearch {
+    pub name: str = "",
+    pub email: str = "",
+    pub page: i64 = 1,
+    pub notice: Option<app.web.Notice> = .None,
+}
+
+pub fn CustomerSearch.to_criteria(search: CustomerSearch) -> app.customer.CustomerSearchCriteria fails { app.runtime.InvalidField } {
+    app.customer.CustomerSearchCriteria {
+        name: app.runtime.web.optional_text(search.name),
+        email: app.runtime.web.optional_text(search.email),
+    }
+}
+
+/// The address of another page of the same search.
+pub fn CustomerSearch.page_url(search: CustomerSearch, page: i64) -> html.Url {
+    let query = http.format_query(CustomerSearch { page, notice: .None, ..search.clone() })
+    html.Url.parse("/customers?$query") ?? html.Url.invalid()
+}
+
+/// A row of the list. Its values are text, ready to show.
+pub struct CustomerRow {
+    pub edit_url: html.Url,
+    pub name: str,
+    pub email: str,
+}
+
+pub fn CustomerRow.of(c: app.customer.Customer) -> CustomerRow {
+    CustomerRow {
+        edit_url: customer_url(c.id),
+        name: c.name.clone(),
+        email: c.email.clone(),
+    }
+}
+
+pub fn customer_url(id: i64) -> html.Url { html.Url.parse("/customers/$id") ?? html.Url.invalid() }

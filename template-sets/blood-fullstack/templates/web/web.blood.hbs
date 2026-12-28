@@ -1,0 +1,234 @@
+{{#with (webPages service zdl)}}/// The routes of the pages of {{{this.name}}}, and what their forms send. `{{{this.service}}}.Live` implements them.
+namespace {{{this.namespace}}}
+
+@derive(http.Api)
+pub service {{{this.service}}} {
+    @http.get(path: "{{{this.path}}}")
+    @http.query_struct(search)
+    fn list(search: {{{this.name}}}Search) -> http.Response fails { {{{this.domain}}}.{{{this.error}}}, http.Answered }
+{{~#if this.create}}
+
+    @http.get(path: "{{{this.path}}}/new")
+    fn new_form() -> http.Response
+
+    @http.post(path: "{{{this.path}}}")
+    @http.form(form)
+    fn create(form: {{{this.createForm.name}}}Form) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} }
+{{~/if}}
+
+    @http.get(path: "{{{this.path}}}{{{this.keyPath}}}")
+    @http.query_struct(query)
+    fn edit_form({{{this.key.params}}}, query: app.web.NoticeQuery) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} }
+{{~#if this.update}}
+
+    @http.post(path: "{{{this.path}}}{{{this.keyPath}}}")
+    @http.form(form)
+    fn update({{{this.key.params}}}, form: {{{this.editForm.name}}}Form) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} }
+{{~/if}}
+{{~#if this.remove}}
+
+    @http.post(path: "{{{this.path}}}{{{this.keyPath}}}/delete")
+    fn delete({{{this.key.params}}}) -> http.Response fails { {{{this.domain}}}.{{{this.error}}} }
+{{~/if}}
+{{~#each this.actions}}
+{{~#if this.form}}
+
+    @http.get(path: "{{{../path}}}{{{../keyPath}}}/{{{this.suffix}}}")
+    fn {{{this.fn}}}_form({{{../key.params}}}) -> http.Response
+
+    @http.post(path: "{{{../path}}}{{{../keyPath}}}/{{{this.suffix}}}")
+    @http.form(form)
+    fn {{{this.fn}}}({{{../key.params}}}, form: {{{this.form.name}}}Form) -> http.Response fails { {{{../domain}}}.{{{../error}}} }
+{{~else}}
+
+    @http.post(path: "{{{../path}}}{{{../keyPath}}}/{{{this.suffix}}}")
+    fn {{{this.fn}}}({{{../key.params}}}) -> http.Response fails { {{{../domain}}}.{{{../error}}} }
+{{~/if}}
+{{~/each}}
+}
+{{~#each this.forms}}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct {{{this.name}}}Form {
+{{~#if this.entity}}
+    pub version: i64 = 0,
+{{~/if}}
+{{~#each this.members}}
+    pub {{{this.snake}}}: {{{this.type}}}
+{{~/each}}
+{{~#if this.hasRows}}
+    /// The button of a list that was pressed, to add or remove a row.
+    pub rows: Vec<str> = [],
+    /// The page sends it always: a request without it does not know about the lists, and would erase them.
+    pub rows_shown: str,
+{{~/if}}
+}
+{{~#if this.created}}
+
+pub fn {{{this.name}}}Form.empty() -> {{{this.name}}}Form {
+    {{{this.name}}}Form { {{#each this.blank}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
+}
+{{~/if}}
+{{~#if this.shown}}
+
+pub fn {{{this.name}}}Form.of(c: {{{../domain}}}.{{{../name}}}) -> {{{this.name}}}Form {
+    {{{this.name}}}Form {
+{{~#if this.entity}}
+        version: c.version,
+{{~/if}}
+{{~#each this.inits}}
+        {{{this.snake}}}: {{{this.value}}},
+{{~/each}}
+    }
+}
+{{~/if}}
+{{~#if this.sent}}
+
+pub fn {{{this.name}}}Form.{{{this.to}}}(form: {{{this.name}}}Form) -> {{{this.type}}} fails { app.runtime.InvalidField } {
+    {{{this.type}}} {
+{{~#if this.entity}}
+        version: form.version,
+{{~/if}}
+{{~#each this.parts}}
+        {{{this.snake}}}: {{{this.toDomain}}},
+{{~/each}}
+{{~#if this.state}}
+        {{{this.state.snake}}}: {{{this.state.value}}}, // the commands set it
+{{~/if}}
+    }
+}
+{{~/if}}
+{{~#if this.hasRows}}
+
+/// The form after a button that adds or removes a row, or `None` if the user pressed another one.
+pub fn {{{this.name}}}Form.with_rows(form: {{{this.name}}}Form) -> Option<{{{this.name}}}Form> {
+    let .Some(button) = form.rows.get_cloned(0) else { return .None }
+    .Some({{{this.name}}}Form {
+        rows: [],
+{{~#each this.rowLists as |list|}}
+{{~#each list.columns as |column|}}
+        {{{column}}}: app.runtime.web.rows_after("{{{list.snake}}}", button, form.{{{column}}}),
+{{~/each}}
+{{~/each}}
+        ..form.clone()
+    })
+}
+{{~#each this.rowLists as |list|}}
+{{~#if list.sent}}
+
+priv fn {{{list.form}}}Form.{{{list.snake}}}_items(form: {{{list.form}}}Form) -> Vec<{{{list.itemType}}}> fails { app.runtime.InvalidField } {
+    let items: Vec<{{{list.itemType}}}> = []
+    for n in 0..form.{{{list.first}}}.len() {
+        items.push({{{list.literal}}})
+    }
+    items
+}
+{{~/if}}
+
+/// A row of {{{list.label}}} in the form.
+pub struct {{{list.type}}} {
+    pub number: u64,
+    pub remove: str,
+{{~#if list.child}}
+    pub id: str,
+{{~/if}}
+{{~#each list.controls}}
+{{~#if this.select}}
+    pub {{{this.field.snake}}}_options: Vec<app.web.Choice>,
+{{~else}}
+{{~#if this.choice}}
+    pub {{{this.field.snake}}}_yes: bool,
+    pub {{{this.field.snake}}}_no: bool,
+{{~else}}
+    pub {{{this.field.snake}}}: str,
+{{~/if}}
+{{~/if}}
+{{~/each}}
+}
+
+pub fn {{{list.type}}}.all(form: {{{list.form}}}Form) -> Vec<{{{list.type}}}> {
+    [{{{list.type}}} {
+        number: n + 1,
+        remove: "{{{list.snake}}}-$n",
+{{~#if list.child}}
+        id: app.runtime.web.at(form.{{{list.snake}}}_id, n),
+{{~/if}}
+{{~#each list.controls}}
+{{~#if this.select}}
+        {{{this.field.snake}}}_options: {{{this.enumFn}}}_options({{{this.at}}}),
+{{~else}}
+{{~#if this.choice}}
+        {{{this.field.snake}}}_yes: {{{this.at}}} == "true",
+        {{{this.field.snake}}}_no: {{{this.at}}} == "false",
+{{~else}}
+        {{{this.field.snake}}}: {{{this.at}}},
+{{~/if}}
+{{~/if}}
+{{~/each}}
+    } for n in 0..form.{{{list.first}}}.len()]
+}
+{{~/each}}
+{{~/if}}
+{{~/each}}
+
+/// The {{#if this.criteria}}search form and the {{/if}}page number, which starts at 1.
+@derive(http.Query, Eq, Show)
+pub struct {{{this.name}}}Search {
+{{~#each this.criteria}}
+    pub {{{this.snake}}}: str = "",
+{{~/each}}
+    pub page: i64 = 1,
+    pub notice: Option<app.web.Notice> = .None,
+}
+
+{{#if this.criteria}}pub fn {{{this.name}}}Search.to_criteria(search: {{{this.name}}}Search) -> {{{this.domain}}}.{{{this.model.criteria.name}}} fails { app.runtime.InvalidField } {
+    {{{this.domain}}}.{{{this.model.criteria.name}}} {
+{{~#each this.criteria}}
+        {{{this.snake}}}: {{{this.toDomain}}},
+{{~/each}}
+    }
+}
+
+{{/if}}/// The address of another page of the same {{#if this.criteria}}search{{else}}list{{/if}}.
+pub fn {{{this.name}}}Search.page_url(search: {{{this.name}}}Search, page: i64) -> html.Url {
+    let query = http.format_query({{{this.name}}}Search { page, notice: .None, ..search.clone() })
+    html.Url.parse("{{{this.path}}}?$query") ?? html.Url.invalid()
+}
+
+/// A row of the list. Its values are text, ready to show.
+pub struct {{{this.name}}}Row {
+    pub edit_url: html.Url,
+{{~#each this.columns}}
+    pub {{{this.snake}}}: str,
+{{~/each}}
+}
+
+pub fn {{{this.name}}}Row.of(c: {{{this.domain}}}.{{{this.name}}}) -> {{{this.name}}}Row {
+    {{{this.name}}}Row {
+        edit_url: {{{this.folder}}}_url({{{this.keyArgs}}}),
+{{~#each this.columns}}
+        {{{this.snake}}}: {{{this.shown}}},
+{{~/each}}
+    }
+}
+
+pub fn {{{this.folder}}}_url({{{this.key.params}}}) -> html.Url { html.Url.parse("{{{this.path}}}{{{this.keyUrl}}}") ?? html.Url.invalid() }
+{{~#each this.enums}}
+
+pub fn {{{this.fn}}}_label(value: Option<{{{this.type}}}>) -> str {
+    match value {
+{{~#each this.values}}
+        .Some(.{{{this.name}}}) => "{{{this.label}}}"
+{{~/each}}
+        .None => ""
+    }
+}
+
+/// The options of a `<select>`, with the one of the form selected.
+pub fn {{{this.fn}}}_options(selected: str) -> Vec<app.web.Choice> {
+    [app.web.Choice { value: x.text(), label: {{{this.fn}}}_label(.Some(x)), selected: x.text() == selected } for x in {{{this.type}}}.all()]
+}
+{{~/each}}
+{{~/with}}

@@ -1,0 +1,74 @@
+/// The commands of CustomerService. Each one is one transaction: it commits when the body returns
+/// and rolls back when it fails. The input is checked first. The bodies are in `command_bodies.blood`.
+namespace app.customer
+
+/// Takes only `sql.Error`: a new `CustomerError` that a command does not handle does not compile.
+priv fn database_failure(_e: sql.Error) -> CustomerError { .Database }
+
+pub fn create_customer(input: Customer) -> Customer needs { sql.Db } fails { CustomerError, app.runtime.InvalidField } {
+    input.validate()?
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> Customer {
+            provide { sql.InTx(tx.id()), PostgresCustomers } { create_customer_body(input)? }
+        })?
+    } catch {
+        CustomerError.NotFound => fail .NotFound
+        CustomerError.VersionConflict => fail .VersionConflict
+        CustomerError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn get_customer(id: i64) -> Option<Customer> needs { sql.Db } fails { CustomerError } {
+    try {
+        sql.tx_with(.ReadOnly, |mut tx: sql.Tx| -> Option<Customer> {
+            provide { sql.InTx(tx.id()), PostgresCustomers } { get_customer_body(id)? }
+        })?
+    } catch {
+        CustomerError.NotFound => fail .NotFound
+        CustomerError.VersionConflict => fail .VersionConflict
+        CustomerError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn update_customer(id: i64, input: Customer) -> Option<Customer> needs { sql.Db } fails { CustomerError, app.runtime.InvalidField } {
+    input.validate()?
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> Option<Customer> {
+            provide { sql.InTx(tx.id()), PostgresCustomers } { update_customer_body(id, input)? }
+        })?
+    } catch {
+        CustomerError.NotFound => fail .NotFound
+        CustomerError.VersionConflict => fail .VersionConflict
+        CustomerError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn delete_customer(id: i64) needs { sql.Db } fails { CustomerError } {
+    try {
+        sql.tx_write(|mut tx: sql.Tx| -> () {
+            provide { sql.InTx(tx.id()), PostgresCustomers } { delete_customer_body(id)? }
+        })?
+    } catch {
+        CustomerError.NotFound => fail .NotFound
+        CustomerError.VersionConflict => fail .VersionConflict
+        CustomerError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn search_customers(criteria: CustomerSearchCriteria, page: app.runtime.PageRequest, sort: Vec<CustomerSort>) -> app.runtime.Page<Customer> needs { sql.Db } fails { CustomerError, app.runtime.InvalidField } {
+    criteria.validate()?
+    try {
+        sql.tx_with(.ReadOnly, |mut tx: sql.Tx| -> app.runtime.Page<Customer> {
+            provide { sql.InTx(tx.id()), PostgresCustomers } { search_customers_body(criteria, page, sort)? }
+        })?
+    } catch {
+        CustomerError.NotFound => fail .NotFound
+        CustomerError.VersionConflict => fail .VersionConflict
+        CustomerError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}

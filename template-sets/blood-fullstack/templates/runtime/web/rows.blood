@@ -1,0 +1,13 @@
+/// The lists of a form: every row sends the same names, so each name has one value for each row.
+namespace app.runtime.web
+
+/// The value of a row. A browser sends them all; one that is missing is empty.
+pub fn at(values: Vec<str>, row: u64) -> str { values.get_cloned(row) ?? "" }
+
+/// The values of a name after a button of the list `name`: `name+` adds an empty row, `name-2` removes the third one.
+pub fn rows_after(name: str, button: str, values: Vec<str>) -> Vec<str> {
+    let left: Vec<str> = []
+    for n in 0..values.len() { if button != "$name-$n" { left.push(values[n].clone()) } }
+    if button == "$name+" { left.push("") }
+    left
+}

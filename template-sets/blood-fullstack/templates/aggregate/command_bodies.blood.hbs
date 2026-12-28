@@ -1,0 +1,62 @@
+{{#with (aggregate service zdl)}}/// Extension point: the bodies of the commands. Generated once; regeneration keeps your changes.
+/// They run inside the transaction that `commands.blood` opens.
+namespace {{{namespace}}}
+{{~#each methods}}
+
+{{#if this.search}}pub fn {{{this.fn}}}_body(
+{{#if this.criteria}}    criteria: {{{this.criteria}}},
+{{/if}}    page: app.runtime.PageRequest,
+    sort: Vec<{{{../sort}}}>,
+) -> {{{this.returns}}} needs { {{{../repository}}} } fails { {{{../error}}}, sql.Error } {
+{{~else}}pub fn {{{this.fn}}}_body({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { {{{../repository}}} } fails { {{{../error}}}, sql.Error } {
+{{~/if}}
+{{~#if this.unknown}}
+{{~#if this.checksState}}
+    let .Some(found) = {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})? else { {{{this.absent}}} }
+    if !({{{this.guard}}}) { fail {{{../error}}}.InvalidState }
+{{~/if}}
+{{~#each this.todo}}
+    // TODO: {{{this}}}
+{{~/each}}
+    fail {{{../error}}}.NotImplemented
+{{~else}}
+{{~#if this.load}}
+    let .Some(found) = {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})? else { {{{this.absent}}} }
+{{~/if}}
+{{~#if this.guard}}
+    if !({{{this.guard}}}) { fail {{{../error}}}.InvalidState }
+{{~/if}}
+{{~#each this.todo}}
+    // TODO: {{{this}}}
+{{~/each}}
+{{~#if this.create}}
+    {{{../repository}}}.insert({{{this.value}}})?
+{{~/if}}
+{{~#if this.get}}
+    {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})?
+{{~/if}}
+{{~#if this.changes}}
+{{~#if this.optional}}
+    {{{../repository}}}.update({{{this.value}}})?
+{{~else}}
+    let .Some({{#if this.nothing}}_{{else}}saved{{/if}}) = {{{../repository}}}.update({{{this.value}}})? else { fail {{{../error}}}.NotFound }
+{{~#unless this.nothing}}
+    saved
+{{~/unless}}
+{{~/if}}
+{{~/if}}
+{{~#if this.remove}}
+{{~#if this.byNaturalKey}}
+    let .Some(found) = {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})? else { fail {{{../error}}}.NotFound }
+    let _ = {{{../repository}}}.delete(found.id)?
+{{~else}}
+    if !{{{../repository}}}.delete(id)? { fail {{{../error}}}.NotFound }
+{{~/if}}
+{{~/if}}
+{{~#if this.search}}
+    {{{../repository}}}.search({{{this.args}}})?
+{{~/if}}
+{{~/if}}
+}
+{{~/each}}
+{{~/with}}

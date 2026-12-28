@@ -1,0 +1,93 @@
+{{#with (commandTest service zdl)}}/// The commands without the API, as another inbound adapter calls them. Generated once; regeneration keeps your changes.
+namespace {{{model.namespace}}}
+
+/// The field that a command refuses, or "" when it accepts the input.
+fn refused_by_create(c: {{{type}}}) -> str needs { sql.Db } fails { {{{model.error}}} } {
+    try {
+        let _ = {{{create.fn}}}(c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+{{~#if update}}
+
+fn refused_by_update({{{update.key.params}}}, c: {{{model.name}}}) -> str needs { sql.Db } fails { {{{model.error}}} } {
+    try {
+        let _ = {{{update.fn}}}({{{update.key.args}}}, c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+{{~/if}}
+{{~#if search}}
+
+fn refused_by_search(criteria: {{{model.criteria.name}}}) -> str needs { sql.Db } fails { {{{model.error}}} } {
+    try {
+        let _ = {{{search.fn}}}(criteria, app.runtime.PageRequest { number: 0, size: 1 }, [])?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+{{~/if}}
+
+test "the commands refuse an invalid {{{model.label}}} without the API" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool) } {
+            app.migrate()?
+            let {{{marker.snake}}} = app.testing.unique("command")?
+            let ok = {{{type}}} { {{#each samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
+{{~#each invalid}}
+            assert refused_by_create({{{../type}}} { {{{this.value}}}, ..ok.clone() })? == "{{{this.field}}}"
+{{~/each}}
+            assert sql"SELECT count(*) FROM {{{model.table}}} WHERE {{{marker.column}}} = {{{concat "$" marker.snake}}}".scalar<i64>()? == 0
+{{~#if update}}
+            let made = {{{create.fn}}}(ok)?
+            assert refused_by_update({{{updateKey}}}, {{{model.name}}} { {{{marker.snake}}}: "a\0b", ..made.clone() })? == "{{{marker.name}}}"
+            assert {{{get.fn}}}({{{getKey}}})? == .Some(made)
+{{~/if}}
+{{~#if search}}
+            assert refused_by_search({{{model.criteria.name}}} { {{{marker.snake}}}: {{{searchWrong}}} })? == "{{{marker.name}}}"
+{{~/if}}
+        }
+    }
+}
+{{~#if steps}}
+
+test "each action runs only in the states that allow it" {
+    provide { std.sys.Host } {
+        let pool = sql.pg.Pool.open_url(app.database_url())?
+        defer pool.close()
+        provide { sql.pg.Pooled(pool) } {
+            app.migrate()?
+{{~#each steps}}
+{{~#if this.moves}}
+            {
+                let {{{../marker.snake}}} = app.testing.unique("state")?
+                let made = {{{../create.fn}}}({{{../type}}} { {{#each ../samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} })?
+                let _ = {{{this.fn}}}({{{this.args}}})?
+                let .Some(now) = {{{../get.fn}}}({{{../getKey}}})? else { assert false; return }
+                assert now.{{{../state.snake}}} == {{{this.to}}} && now.version == 1
+            }
+{{~/if}}
+{{~#if this.refused}}
+            {
+                let {{{../marker.snake}}} = app.testing.unique("state")?
+                let made = {{{../create.fn}}}({{{../type}}} { {{#each ../samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} })?
+                assert (try {{{this.fn}}}({{{this.args}}})) is .Err({{{../model.error}}}.InvalidState)
+                assert {{{../get.fn}}}({{{../getKey}}})? == .Some(made)
+            }
+{{~/if}}
+{{~/each}}
+        }
+    }
+}
+{{~/if}}
+{{~/with}}

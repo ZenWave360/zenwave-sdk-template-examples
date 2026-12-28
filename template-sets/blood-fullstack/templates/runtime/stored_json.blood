@@ -1,0 +1,10 @@
+/// Values that the database gives as JSON: the nested types of an aggregate.
+namespace app.runtime
+
+pub fn stored_json<T: std.Json>(text: str) -> T fails { sql.Error } {
+    let made = try std.json.decode<T>(text)
+    match move made {
+        .Ok(value) => value
+        .Err(_) => fail sql.Error.Decode
+    }
+}
