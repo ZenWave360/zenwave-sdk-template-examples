@@ -1,0 +1,19 @@
+
+{{#if (eq item.itemKind "rows")}}
+{{pad}}@Valid{{> templates/partials/collection-size v=item.validations}}
+{{pad}}private List<{{item.group.formClass}}> {{item.name}} = new ArrayList<>();
+{{~else if (eq item.itemKind "object")}}
+{{pad}}@Valid
+{{pad}}private {{item.group.formClass}} {{item.name}} = new {{item.group.formClass}}();
+{{~#if item.optional}}
+
+{{pad}}/** False when nothing is filled in: the mapper then leaves it {@code null}. */
+{{pad}}public boolean has{{capitalize item.name}}() {
+{{pad}}    return !{{item.name}}.isBlank();
+{{pad~}} }
+{{~/if}}
+{{~else if (eq item.itemKind "values")}}{{> templates/partials/collection-size v=item.field.validations}}{{> templates/partials/java-date-format field=item.field}}
+{{pad}}private List<{{> templates/partials/java-type field=item.field}}> {{item.name}} = new ArrayList<>();
+{{~else}}{{> templates/partials/java-constraints field=item.field}}
+{{pad}}private {{> templates/partials/java-type field=item.field}} {{item.name}};
+{{~/if}}

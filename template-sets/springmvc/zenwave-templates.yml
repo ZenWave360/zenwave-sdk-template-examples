@@ -14,7 +14,7 @@ generators:
     templates:
       - slot: service
         template: templates/java/Form.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Form.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Form.java'
         when: '{{service.options.ui}}'
       - slot: input
         template: templates/java/InputForm.java.hbs
@@ -22,22 +22,22 @@ generators:
         when: '{{uiIsCommandInput entity.name zdl}}'
       - slot: service
         template: templates/java/FormMapper.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}FormMapper.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}FormMapper.java'
         when: '{{service.options.ui}}'
         overwrite: false
       - slot: service
         template: templates/java/Controller.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Controller.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Controller.java'
         when: '{{service.options.ui}}'
         overwrite: false
       - slot: service
         template: templates/views/form.html.hbs
-        target: 'src/main/resources/templates/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}Form.html'
+        target: 'src/main/resources/templates/{{jsonPath (uiPlan service zdl) "$.folder"}}/{{jsonPath (uiPlan service zdl) "$.instance"}}Form.html'
         when: '{{service.options.ui}}'
         overwrite: false
       - slot: service
         template: templates/views/list.html.hbs
-        target: 'src/main/resources/templates/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.html'
+        target: 'src/main/resources/templates/{{jsonPath (uiPlan service zdl) "$.folder"}}/{{jsonPath (uiPlan service zdl) "$.instance"}}List.html'
         when: '{{#if service.options.ui}}{{#if (jsonPath (uiPlan service zdl) "$.list")}}true{{/if}}{{/if}}'  # no list page without a list method
         overwrite: false
       - slot: input

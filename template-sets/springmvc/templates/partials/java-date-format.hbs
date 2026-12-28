@@ -1,0 +1,4 @@
+{{#if (eq field.type "LocalDate")}}
+{{pad}}@DateTimeFormat(iso = DateTimeFormat.ISO.DATE){{else if (eq field.type "LocalDateTime")}}
+{{pad}}@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm"){{else if (eq field.type "Instant")}}
+{{pad}}@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm"){{/if}}

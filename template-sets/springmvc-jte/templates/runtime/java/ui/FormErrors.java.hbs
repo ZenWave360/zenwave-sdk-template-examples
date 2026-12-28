@@ -1,9 +1,10 @@
-package {{layout.adaptersPackage}}.ui;
+package {{uiSharedPackage layout zdl}};
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.validation.Errors;
@@ -84,12 +85,13 @@ public final class FormErrors {
         return text(bound);
     }
 
-    /** A bound value as control text: {@code ""} for null, ISO dates, datetime-local without seconds. */
+    /** A bound value as control text: {@code ""} for null, ISO dates, datetime-local without seconds, a list comma separated. */
     public static String text(Object bound) {
         return switch (bound) {
             case null -> "";
             case BigDecimal decimal -> decimal.toPlainString();
             case LocalDateTime dateTime -> dateTime.truncatedTo(ChronoUnit.MINUTES).format(DATE_TIME_LOCAL);
+            case Collection<?> values -> values.stream().map(FormErrors::text).collect(Collectors.joining(", "));
             default -> bound.toString();
         };
     }

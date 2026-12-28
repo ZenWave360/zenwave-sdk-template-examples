@@ -1,34 +1,34 @@
-{{assignRoot "rowName" collection}}
 
-        <fieldset id="{{collection}}" th:fragment="{{collection}}" th:object="${ {{~form~}} }" class="fieldset mb-4 rounded-box border border-base-300 p-4">
-          <legend class="fieldset-legend">{{humanize collection}}</legend>
-          <p th:replace="~{fragments/forms :: fieldError('{{collection}}', '{{collection}}')}"></p>
-          <fieldset th:each="{{uncapFirst rowType}}, row : *{ {{~collection~}} }" class="fieldset mb-2 border-b border-base-300 pb-2">
-            <legend class="fieldset-legend" th:text="|{{humanize rowType}} ${row.count}|">{{humanize rowType}} 1</legend>
-{{~#each fields as |field|}}{{> templates/partials/control field=field pad="            " row=rowName}}{{/each}}
+
+        <fieldset id="{{r.name}}" th:fragment="{{r.name}}" th:object="${ {{~formAttr~}} }" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+          <legend class="fieldset-legend">{{humanize r.name}}</legend>
+          <p th:replace="~{fragments/forms :: fieldError('{{r.name}}', '{{r.name}}')}"></p>
+          <fieldset th:each="{{uncapFirst r.type}}, row : *{ {{~r.name~}} }" class="fieldset mb-2 border-b border-base-300 pb-2">
+            <legend class="fieldset-legend" th:text="|{{humanize r.group.label}} ${row.count}|">{{humanize r.group.label}} 1</legend>
+{{~> templates/partials/controls items=r.group.items pad="            " row=r.name}}
             <button
               type="button"
               class="btn btn-sm btn-ghost"
-              th:hx-post="@{ {{~ui}}/form/{{collection}}(remove=${row.index})}"
+              th:hx-post="@{ {{~plan.ui}}/form/{{owner}}{{r.name}}(remove=${row.index})}"
               hx-include="closest form"
               hx-params="not _method"
-              hx-target="#{{collection}}"
+              hx-target="#{{r.name}}"
               hx-swap="outerHTML"
-              th:text="|Remove {{humanize rowType case="lower"}} ${row.count}|"
+              th:text="|Remove {{humanize r.group.label case="lower"}} ${row.count}|"
             >
-              Remove {{humanize rowType case="lower"}}
+              Remove {{humanize r.group.label case="lower"}}
             </button>
           </fieldset>
-          <button{{#if maxItems}}
-            th:if="*{ {{~collection}}.size() < {{maxItems~}} }"{{/if}}
+          <button{{#if r.validations.maxlength}}
+            th:if="*{ {{~r.name}}.size() < {{r.validations.maxlength.value~}} }"{{/if}}
             type="button"
             class="btn btn-sm btn-outline"
-            th:hx-post="@{ {{~ui}}/form/{{collection}}(add)}"
+            th:hx-post="@{ {{~plan.ui}}/form/{{owner}}{{r.name}}(add)}"
             hx-include="closest form"
             hx-params="not _method"
-            hx-target="#{{collection}}"
+            hx-target="#{{r.name}}"
             hx-swap="outerHTML"
           >
-            Add {{humanize rowType case="lower"}}
+            Add {{humanize r.group.label case="lower"}}
           </button>
         </fieldset>

@@ -1,37 +1,36 @@
-!{gg.jte.Content {{collection}} = @`<fieldset id="{{collection}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
-    <legend class="fieldset-legend">{{humanize collection}}</legend>
-    @template.components.fieldError(errors = errors, field = "{{collection}}")
-    @for(var row : gg.jte.support.ForSupport.of(form.get{{capitalize collection}}()))
-      !{var {{uncapFirst rowType}} = row.get();}
-      !{var path = "{{collection}}[" + row.getIndex() + "]";}
+!{gg.jte.Content {{r.name}} = @`<fieldset id="{{r.name}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+    <legend class="fieldset-legend">{{humanize r.name}}</legend>
+    @template.components.fieldError(errors = errors, field = "{{r.name}}")
+    @for(var row : gg.jte.support.ForSupport.of(form.get{{capitalize r.name}}()))
+      !{var {{uncapFirst r.type}} = row.get();}
+      !{var path = "{{r.name}}[" + row.getIndex() + "]";}
       <fieldset class="fieldset mb-2 border-b border-base-300 pb-2">
-        <legend class="fieldset-legend">{{humanize rowType}} ${row.getIndex() + 1}</legend>
-{{~#each fields as |field|}}
-{{> templates/jte/partials/control field=field pad="        " row=(uncapFirst ../rowType)}}{{/each}}
+        <legend class="fieldset-legend">{{humanize r.group.label}} ${row.getIndex() + 1}</legend>
+{{~> templates/jte/partials/controls items=r.group.items pad="        " row=(uncapFirst r.type)}}
         <button
           type="button"
           class="btn btn-sm btn-ghost"
-          hx-post="{{ui}}/form/{{collection}}?remove=${row.getIndex()}"
+          hx-post="{{plan.jteHref}}/form/{{owner}}{{r.name}}?remove=${row.getIndex()}"
           hx-include="closest form"
           hx-params="not _method"
-          hx-target="#{{collection}}"
+          hx-target="#{{r.name}}"
           hx-swap="outerHTML"
-        >Remove {{humanize rowType case="lower"}} ${row.getIndex() + 1}</button>
+        >Remove {{humanize r.group.label case="lower"}} ${row.getIndex() + 1}</button>
       </fieldset>
     @endfor
-{{~#if maxItems}}
-    @if(form.get{{capitalize collection}}().size() < {{maxItems}})
+{{~#if r.validations.maxlength}}
+    @if(form.get{{capitalize r.name}}().size() < {{r.validations.maxlength.value}})
 {{~/if}}
       <button
         type="button"
         class="btn btn-sm btn-outline"
-        hx-post="{{ui}}/form/{{collection}}?add"
+        hx-post="{{plan.jteHref}}/form/{{owner}}{{r.name}}?add"
         hx-include="closest form"
         hx-params="not _method"
-        hx-target="#{{collection}}"
+        hx-target="#{{r.name}}"
         hx-swap="outerHTML"
-      >Add {{humanize rowType case="lower"}}</button>
-{{~#if maxItems}}
+      >Add {{humanize r.group.label case="lower"}}</button>
+{{~#if r.validations.maxlength}}
     @endif
 {{~/if}}
   </fieldset>

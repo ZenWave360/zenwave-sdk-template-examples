@@ -1,6 +1,6 @@
 {{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~assignRoot "form" plan.form}}{{assignRoot "ui" plan.ui}}{{assignRoot "idVar" plan.idVar}}{{assignRoot "entityLabel" plan.entityLabel~}}
+{{~assignRoot "form" plan.form}}{{assignRoot "formModel" (uiForm aggregate zdl)}}{{assignRoot "ui" plan.ui}}{{assignRoot "idVar" plan.idVar}}{{assignRoot "entityLabel" plan.entityLabel~}}
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
   <head>
@@ -26,14 +26,10 @@
         <input th:if="${ {{~idVar}} != null}" type="hidden" name="_method" value="{{lower plan.update.verb}}" />
 {{~/unless}}{{/if}}
         <div th:replace="~{fragments/forms :: errorSummary}"></div>
-        <fieldset class="contents"{{#unless plan.update}} th:disabled="${ {{~idVar}} != null}"{{/unless}}>
-{{#each (uiFields aggregate) as |field|}}{{#unless field.options.json}}{{> templates/partials/control field=field pad="          "}}{{/unless}}{{/each}}
-{{~#each (uiFields aggregate) as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-{{~> templates/partials/fieldset collection=field.name rowType=field.type fields=embedded.fields maxItems=field.validations.maxlength.value}}
-{{~/with}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
-{{~> templates/partials/fieldset collection=rel.fieldName rowType=rel.otherEntityName fields=owned.fields maxItems=rel.validations.maxlength.value}}
-{{~/with}}{{/if}}{{/each}}
+        <fieldset class="contents"{{#unless plan.update}} th:disabled="${ {{~idVar}} != null}"{{/unless}}>{{> templates/partials/controls items=formModel.items pad="          " row=null}}
+{{~#each formModel.rows as |r|}}
+{{~> templates/partials/fieldset r=r formAttr=form owner=""}}
+{{~/each}}
         </fieldset>
 
         <div class="mt-4 flex gap-2">

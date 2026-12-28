@@ -1,4 +1,4 @@
-@import {{layout.adaptersPackage}}.ui.LayoutModel
+@import {{uiSharedPackage layout zdl}}.LayoutModel
 @import gg.jte.Content
 @param LayoutModel layout
 @param String title
@@ -17,9 +17,9 @@
     <header class="navbar bg-base-100 shadow-sm">
       <nav aria-label="Main" class="flex-1">
         <ul class="menu menu-horizontal">
-{{~#each services as |service|}}{{#if service.options.ui}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
-          <li><a href="{{service.options.ui}}">{{humanize aggregate.classNamePlural}}</a></li>
-{{~/with}}{{/if}}{{/each}}
+          @for(var link : layout.nav())
+            <li><a href="${link.path()}">${link.label()}</a></li>
+          @endfor
         </ul>
       </nav>
       <form action="/logout" method="post">
@@ -38,4 +38,4 @@
     </div>
   </body>
 </html>
-{{!-- Page layout with one nav entry per @ui service. Slot: allServices. Written once. --}}
+{{!-- Page layout with the menu of every module (NavSection). Slot: allServices. Written once. --}}

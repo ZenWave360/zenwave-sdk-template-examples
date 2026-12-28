@@ -1,0 +1,126 @@
+/**
+ * UI of several services: two @ui services of one aggregate, a @ui path with a variable, a list that returns
+ * an output, and forms with nested types, rows in a command input, lists of values and a reference to another aggregate.
+ */
+config {
+    title "UI Services"
+    basePackage "com.example.booking"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+@aggregate
+entity Court {
+    name String required maxlength(120)
+    active Boolean
+    /** Required group. */
+    policy CourtPolicy required {
+        maxAdvanceDays Integer required min(0)
+        notes String maxlength(255)
+    }
+    features String[]
+}
+
+@aggregate
+@lifecycle(field: status, initial: CONFIRMED)
+entity Booking {
+    startsAt LocalDateTime required
+    status BookingStatus required
+    confirmedAt Instant
+    /** Optional group. */
+    guest Guest {
+        name String maxlength(120)
+        phone String maxlength(20)
+    }
+}
+
+enum BookingStatus { CONFIRMED, CANCELLED }
+enum Weekday { MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY }
+
+relationship ManyToOne {
+    Booking{court required} to Court
+}
+
+input BookInput {
+    courtId String required
+    startsAt LocalDateTime required
+}
+
+input BookForGuestInput {
+    courtId String required
+    startsAt LocalDateTime required
+    guest GuestInput {
+        name String required maxlength(120)
+        phone String required maxlength(20)
+    }
+}
+
+input OpeningHoursInput {
+    validFrom LocalDate required
+    holidays LocalDate[]
+    days OpeningDayInput[] required minlength(1) maxlength(7) {
+        day Weekday required
+        @widget("time") opensAt String required
+        @widget("time") closesAt String required
+    }
+}
+
+input FreeSlotsInput {
+    courtId String
+    day LocalDate
+}
+
+output FreeSlot {
+    courtId String
+    startsAt LocalDateTime
+    seats Integer
+}
+
+@ui("/{club}/courts")
+service CourtService for (Court) {
+    @post
+    createCourt(Court) Court
+    @get("/{id}")
+    getCourt(id) Court?
+    @put("/{id}")
+    updateCourt(id, Court) Court?
+    @put("/{id}/opening-hours")
+    setOpeningHours(id, OpeningHoursInput) Court
+    @get
+    listCourts() Court[]
+}
+
+/** The list is not of the aggregate. */
+@ui("/{club}/free-slots")
+service FreeSlotService for (Booking) {
+    @post("/searches")
+    listFreeSlots(FreeSlotsInput) FreeSlot[]
+}
+
+@ui("/my-bookings")
+service MyBookingsService for (Booking) {
+    @post
+    @transition(to: CONFIRMED)
+    book(BookInput) Booking
+    @get("/{id}")
+    getMyBooking(id) Booking?
+    @get
+    listMyBookings() Booking[]
+}
+
+@ui("/{club}/desk")
+service DeskService for (Booking) {
+    @ui(onSuccess: "redirect:/{club}/free-slots")
+    @post
+    @transition(to: CONFIRMED)
+    bookForGuest(BookForGuestInput) Booking
+    @get("/{id}")
+    getDeskBooking(id) Booking?
+    @get
+    listDeskBookings() Booking[]
+    @ui(onSuccess: "bookingsList")
+    @post("/{id}/cancellations")
+    @transition(from: CONFIRMED, to: CANCELLED)
+    cancelBooking(id) Booking
+}

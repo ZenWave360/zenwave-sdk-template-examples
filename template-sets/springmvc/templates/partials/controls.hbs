@@ -1,0 +1,11 @@
+{{#each (uiControls items) as |c|}}{{#if c.open}}
+{{pad}}{{c.indent}}<fieldset class="fieldset mb-4 rounded-box border border-base-300 p-4">
+{{pad}}{{c.indent}}  <legend class="fieldset-legend">{{humanize c.name}}</legend>
+{{~#if c.checksComplete}}
+{{pad}}{{c.indent}}  <p th:replace="~{fragments/forms :: fieldError({{#if row}}|{{row}}[${row.index}].{{c.path}}.complete|, |{{row}}${row.index}.{{c.path}}.complete|{{else}}'{{c.path}}.complete', '{{c.path}}.complete'{{/if}})}"></p>
+{{~/if}}
+{{~else if c.close}}
+{{pad}}{{c.indent}}</fieldset>
+{{~else}}
+{{~> templates/partials/control field=c.field c=c pad=(concat pad c.indent) row=row}}
+{{~/if}}{{/each}}

@@ -1,17 +1,16 @@
 {{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
 {{~assignRoot "criteriaName" plan.criteria}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~assignRoot "ui" service.options.ui}}{{assignRoot "row" aggregate.instanceName}}
-{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}{{#unless linkField}}{{assignRoot "linkField" field.name}}{{/unless}}{{/if}}{{/each~}}
+{{~assignRoot "ui" service.options.ui}}{{assignRoot "row" plan.list.row~}}
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::main})}">
   <head>
-    <title>{{humanize aggregate.classNamePlural}}</title>
+    <title>{{humanize plan.title}}</title>
   </head>
   <body>
     <main id="main">
       <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-2xl font-bold">{{humanize aggregate.classNamePlural}}</h1>
+        <h1 class="text-2xl font-bold">{{humanize plan.title}}</h1>
 {{~#if plan.create}}
         <a class="btn btn-primary" th:href="@{ {{~ui}}/new}">{{plan.create.createLabel}}</a>
 {{~/if}}
@@ -50,27 +49,27 @@
 
         <div id="results" th:fragment="results" aria-live="polite">
           <table class="table bg-base-100">
-            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} {{humanize aggregate.classNamePlural case="lower"}} found|">0 {{humanize aggregate.classNamePlural case="lower"}} found</caption>
+            <caption class="caption-top p-2 text-left" th:text="|${page.totalElements} {{plan.list.rowsLabel}} found|">0 {{plan.list.rowsLabel}} found</caption>
             <thead>
               <tr>
-{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
-                <th scope="col">{{humanize field.name}}</th>
-{{~/if}}{{/each}}
-{{~#if plan.hasStatus}}
-                <th scope="col">{{humanize plan.statusField}}</th>
+{{~#each plan.list.columns as |c|}}
+                <th scope="col">{{humanize c.name}}</th>
+{{~/each}}
+{{~#if plan.list.statusField}}
+                <th scope="col">{{humanize plan.list.statusField}}</th>
 {{~/if}}
               </tr>
             </thead>
             <tbody>
               <tr th:each="{{row}} : ${page.content}">
-{{~#each aggregate.fields as |field|}}{{#if (eq field.type "String")}}
-{{~#if (eq field.name linkField)}}
-                <td><a class="link" th:href="{{#if plan.natural}}@{|{{ui}}{{#each plan.key as |k|}}/${ {{~row}}.{{k.name~}} }{{/each}}|}{{else}}@{ {{~ui}}/{id}(id=${ {{~row}}.id})}{{/if}}" th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</a></td>
+{{~#each plan.list.columns as |c|}}
+{{~#if c.link}}
+                <td><a class="link" th:href="{{#if plan.natural}}@{|{{ui}}{{#each plan.list.rowKey as |k|}}/${ {{~row}}.{{k.name~}} }{{/each}}|}{{else}}@{ {{~ui}}/{id}(id=${ {{~row}}.{{#each plan.list.rowKey as |k|}}{{k.name}}{{/each~}} })}{{/if}}" th:text="${ {{~row}}.{{c.name~}} }">{{c.name}}</a></td>
 {{~else}}
-                <td th:text="${ {{~row}}.{{field.name~}} }">{{field.name}}</td>
-{{~/if}}{{/if}}{{/each}}
-{{~#if plan.hasStatus}}
-                <td><span class="badge badge-outline" th:text="${ {{~row}}.{{plan.statusField~}} }">{{plan.statusField}}</span></td>
+                <td th:text="${ {{~row}}.{{c.name~}} }">{{c.name}}</td>
+{{~/if}}{{/each}}
+{{~#if plan.list.statusField}}
+                <td><span class="badge badge-outline" th:text="${ {{~row}}.{{plan.list.statusField~}} }">{{plan.list.statusField}}</span></td>
 {{~/if}}
               </tr>
             </tbody>

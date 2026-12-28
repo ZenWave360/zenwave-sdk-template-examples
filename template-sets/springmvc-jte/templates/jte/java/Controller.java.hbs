@@ -1,14 +1,16 @@
 {{~assign "aggregateName" service.aggregates.[0]}}{{assignRoot "plan" (uiPlan service zdl)}}
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assignRoot "hasRows" true}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assignRoot "hasRows" true}}{{/if}}{{/each}}
-{{~assignRoot "rowsOn" (and hasRows plan.editableForm)}}
-{{~assignRoot "a" aggregate.className}}{{assignRoot "form" plan.form}}{{assignRoot "views" plan.views}}{{assignRoot "ui" plan.ui}}{{assignRoot "svc" (uncapFirst service.name)}}{{assignRoot "fm" (concat (uncapFirst aggregate.className) "FormMapper")~}}
+{{~assignRoot "formModel" (uiForm aggregate zdl)}}{{assignRoot "rowHandlers" (uiRowHandlers service zdl)}}
+{{~assignRoot "a" plan.name}}{{assignRoot "form" plan.form}}{{assignRoot "views" plan.folder}}{{assignRoot "ui" plan.ui}}{{assignRoot "svc" (uncapFirst service.name)}}{{assignRoot "fm" (concat (uncapFirst plan.name) "FormMapper")~}}
 package {{layout.adaptersPackage}}.ui;
 {{#each (uiEnumNames service zdl) as |e|}}
 import {{layout.entitiesPackage}}.{{e}};
 {{~/each}}
 import {{layout.inboundPackage}}.{{service.name}};
+{{~#if (uiIsModule zdl)}}
+import {{uiSharedPackage layout zdl}}.FormErrors;
+{{~#if plan.uses.forward}}
+import {{uiSharedPackage layout zdl}}.LayoutModel;{{/if}}{{/if}}
 {{~#if (serviceHasErrors service)}}
 import {{layout.inboundErrorsPackage}}.*;{{/if}}
 {{~#if plan.criteria}}
@@ -35,14 +37,14 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;{{/if}}
 {{~#if plan.uses.pathVariable}}
 import org.springframework.web.bind.annotation.PathVariable;{{/if}}
-{{~#if (or plan.uses.post rowsOn)}}
+{{~#if (or plan.uses.post rowHandlers)}}
 import org.springframework.web.bind.annotation.PostMapping;{{/if}}
 {{~#if plan.uses.put}}
 import org.springframework.web.bind.annotation.PutMapping;{{/if}}
 {{~#if plan.list}}
 import org.springframework.web.bind.annotation.RequestHeader;{{/if}}
 import org.springframework.web.bind.annotation.RequestMapping;
-{{~#if (or plan.list rowsOn)}}
+{{~#if (or plan.list rowHandlers)}}
 import org.springframework.web.bind.annotation.RequestParam;{{/if}}
 {{~#if plan.uses.notFound}}
 import org.springframework.web.server.ResponseStatusException;{{/if}}
@@ -74,7 +76,7 @@ public class {{a}}Controller {
             Model model) {
         var page = {{#unless plan.list.paginated}}new PageImpl<>({{/unless}}{{svc}}.{{plan.list.name}}({{#if plan.criteria}}criteria{{#if plan.list.paginated}}, {{/if}}{{/if}}{{#if plan.list.paginated}}pageable{{/if}}){{#unless plan.list.paginated}}){{/unless}};
         model.addAttribute("view", new {{a}}Views.ListView({{#if plan.criteria}}criteria, {{/if}}page, sort));
-        return fragment(model, "{{views}}/{{uncapFirst a}}List", "results".equals(hxTarget) ? "results" : null);
+        return fragment(model, "{{views}}/{{aggregate.instanceName}}List", "results".equals(hxTarget) ? "results" : null);
     }
 {{~/if}}
 {{~#if plan.create}}
@@ -83,12 +85,9 @@ public class {{a}}Controller {
     public String new{{a}}(Model model) {
 {{~#if plan.createsWithForm}}
         var form = new {{a}}Form();
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#if field.validations.minlength}}
-        form.get{{capitalize field.name}}().add(new {{a}}Form.{{field.type}}Form());
-{{~/if}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#if rel.validations.minlength}}
-        form.get{{capitalize rel.fieldName}}().add(new {{a}}Form.{{rel.otherEntityName}}Form());
-{{~/if}}{{/if}}{{/each}}
+{{~#each formModel.rows as |r|}}{{#if r.validations.minlength}}
+        form.get{{capitalize r.name}}().add(new {{a}}Form.{{r.group.formClass}}());
+{{~/if}}{{/each}}
         return formView(model, form, null, null, null, null);
 {{~else}}
         return {{uncapFirst plan.create.input}}View(model, new {{plan.create.formClass}}(), null, null);
@@ -112,7 +111,7 @@ public class {{a}}Controller {
 {{> templates/jte/partials/navigate navTarget=plan.create.onSuccess navId=plan.entityKeyPath navArgs=plan.entityKeyArgs navFlash="message" navText=(concat '"' plan.create.flash '"') navPad="            "}}
 {{~else}}
             redirectAttributes.addFlashAttribute("message", "{{plan.create.flash}}");
-            return "redirect:{{ui}}/" + {{{plan.entityKeyPath}}};
+            return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.entityKeyPath}}}{{else}}"{{/if}};
 {{~/if}}
 {{~#each plan.create.onFailure as |f|}}
         } catch ({{f.exceptionName}} e) {
@@ -125,7 +124,7 @@ public class {{a}}Controller {
 {{> templates/jte/partials/navigate navTarget=plan.create.onSuccess navId=plan.entityKeyPath navArgs=plan.entityKeyArgs navFlash="message" navText=(concat '"' plan.create.flash '"') navPad="        "}}
 {{~else}}
         redirectAttributes.addFlashAttribute("message", "{{plan.create.flash}}");
-        return "redirect:{{ui}}/" + {{{plan.entityKeyPath}}};
+        return "redirect:{{ui}}{{#if plan.get}}/" + {{{plan.entityKeyPath}}}{{else}}"{{/if}};
 {{~/if}}
 {{~/if}}
     }
@@ -243,14 +242,9 @@ public class {{a}}Controller {
     }
 {{~/if}}
 {{~/each}}
-{{~#if rowsOn}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
-{{~> templates/jte/partials/rows-handler collection=field.name rowType=field.type}}
-{{~/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-{{~> templates/jte/partials/rows-handler collection=rel.fieldName rowType=rel.otherEntityName}}
-{{~/if}}{{/each}}
-{{~/if}}
+{{~#each rowHandlers as |h|}}
+{{~> templates/jte/partials/rows-handler h=h}}
+{{~/each}}
 
     /** The form view of the {{aggregate.className}}; lookups (select options) are filled here. */
     private String formView(Model model, {{a}}Form form, {{plan.viewIdType}} id, String status, BindingResult result, String fragment) {
@@ -267,7 +261,7 @@ public class {{a}}Controller {
         model.addAttribute(
                 "view",
                 new {{a}}Views.{{input}}View(
-                        form, id, FormErrors.of(result){{#with (jsonPath zdl "$.inputs." input) as |inp|}}{{#each (uiInputEnums inp) as |e|}}, List.of({{e}}.values()){{/each}}{{/with}}));
+                        form, id, FormErrors.of(result){{#with (jsonPath zdl "$.inputs." input) as |inp|}}{{#each (uiInputEnums inp zdl) as |e|}}, List.of({{e}}.values()){{/each}}{{/with}}));
         return "{{views}}/{{uncapFirst input}}Form";
     }
 {{~/each}}
@@ -276,9 +270,7 @@ public class {{a}}Controller {
 
     /** Flash message or error of a page rendered in this request (a forward, not a redirect). */
     private static void flash(Model model, String kind, String text) {
-        var layout = (LayoutModel) model.getAttribute("layout");
-        var error = "error".equals(kind);
-        model.addAttribute("layout", new LayoutModel(error ? layout.message() : text, error ? text : layout.error(), layout.csrf()));
+        model.addAttribute("layout", ((LayoutModel) model.getAttribute("layout")).withFlash(kind, text));
     }
 {{~/if}}
 

@@ -17,7 +17,7 @@ generators:
     templates:
       - slot: service
         template: templates/java/Form.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Form.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Form.java'
         when: '{{service.options.ui}}'
       - slot: input
         template: templates/java/InputForm.java.hbs
@@ -25,26 +25,26 @@ generators:
         when: '{{uiIsCommandInput entity.name zdl}}'
       - slot: service
         template: templates/java/FormMapper.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}FormMapper.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}FormMapper.java'
         when: '{{service.options.ui}}'
         overwrite: false
       - slot: service
         template: templates/jte/java/Views.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Views.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Views.java'
         when: '{{service.options.ui}}'
       - slot: service
         template: templates/jte/java/Controller.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{service.aggregates.[0]}}Controller.java'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Controller.java'
         when: '{{service.options.ui}}'
         overwrite: false
       - slot: service
         template: templates/jte/views/form.jte.hbs
-        target: 'src/main/jte/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}Form.jte'
+        target: 'src/main/jte/{{jsonPath (uiPlan service zdl) "$.folder"}}/{{jsonPath (uiPlan service zdl) "$.instance"}}Form.jte'
         when: '{{service.options.ui}}'
         overwrite: false
       - slot: service
         template: templates/jte/views/list.jte.hbs
-        target: 'src/main/jte/{{jsonPath zdl "$.entities." service.aggregates.[0] ".instanceNamePlural"}}/{{uncapFirst service.aggregates.[0]}}List.jte'
+        target: 'src/main/jte/{{jsonPath (uiPlan service zdl) "$.folder"}}/{{jsonPath (uiPlan service zdl) "$.instance"}}List.jte'
         when: '{{#if service.options.ui}}{{#if (jsonPath (uiPlan service zdl) "$.list")}}true{{/if}}{{/if}}'  # no list page without a list method
         overwrite: false
       - slot: input
@@ -52,15 +52,20 @@ generators:
         target: 'src/main/jte/{{uiInputView entity.name zdl}}.jte'
         when: '{{uiIsCommandInput entity.name zdl}}'
         overwrite: false
+      - slot: allServices  # menu links of this ZDL; the layout shows those of every module
+        template: templates/jte/java/Nav.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{uiNavClass zdl}}.java'
+        when: '{{uiNavLinks zdl}}'
       - slot: allServices
         template: templates/jte/views/layout.jte.hbs
         target: src/main/jte/layout.jte
         overwrite: false
 
-      # --- runtime: no entity names (source: sample-project, scripts/sync-runtime-templates.sh)
-      - { slot: allServices, template: templates/runtime/java/ui/FormErrors.java, target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/FormErrors.java' }
-      - { slot: allServices, template: templates/runtime/java/ui/LayoutModel.java, target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/LayoutModel.java' }
-      - { slot: allServices, template: templates/runtime/java/ui/LayoutModelAdvice.java, target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/LayoutModelAdvice.java' }
+      # --- runtime: no entity names, one copy for all the modules of the application (uiSharedPackage) (source: sample-project, scripts/sync-runtime-templates.sh)
+      - { slot: allServices, template: templates/runtime/java/ui/FormErrors.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/FormErrors.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/LayoutModel.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/LayoutModel.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/NavSection.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/NavSection.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/LayoutModelAdvice.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/LayoutModelAdvice.java' }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/checkbox.jte, target: src/main/jte/components/checkbox.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/csrf.jte, target: src/main/jte/components/csrf.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/errorSummary.jte, target: src/main/jte/components/errorSummary.jte }

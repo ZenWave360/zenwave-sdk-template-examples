@@ -58,6 +58,33 @@ function _states(method) {
   return Array.from(from).map(String);
 }
 
+// name of the generated files of a @ui service: the service name without "Service" (StaffDeskService -> StaffDesk),
+// so two services of one aggregate do not share them
+function _uiName(service) {
+  return String(service.name).replace(/Service$/, '') || String(service.name);
+}
+
+// views folder: customers for CustomerService, staffDesk for a service not named after its aggregate
+function _folder(service, zdl) {
+  const name = _uiName(service);
+  const aggregate = zdl.entities[service.aggregates[0]];
+  return name === String(aggregate.className) ? String(aggregate.instanceNamePlural) : _uncap(name);
+}
+
+function _checkFolder(service, zdl) {
+  const folder = _folder(service, zdl);
+  _uiServices(zdl).forEach(function (other) {
+    if (String(other.name) !== String(service.name) && _folder(other, zdl) === folder) {
+      throw new Error('@ui: ' + service.name + ' and ' + other.name + ' both write their views in "' + folder + '", rename one');
+    }
+  });
+}
+
+// variables of the @ui path: @ui("/{municipalitySlug}/desk") -> ["municipalitySlug"]
+function _pathVars(path) {
+  return (String(path).match(/\{([^}]+)\}/g) || []).map(function (v) { return v.slice(1, -1); });
+}
+
 // a page of the @ui navigation ("paymentDetails", "redirect:paymentsList"): { redirect, list, details }
 function _target(value, plan, method, where) {
   const text = String(value);
@@ -99,6 +126,8 @@ function _resolvePath(target, item, plan, aggregate, entity, where) {
     const name = match[1];
     if (keyNames.indexOf(name) >= 0) {
       parts.push('segment(' + name + ')');
+    } else if (plan.pathVars.indexOf(name) >= 0) {
+      parts.push('"{' + name + '}"'); // Spring's RedirectView fills it in from the current request
     } else if (entity && (name === 'id' || aggregate.fields[name])) {
       parts.push('segment(' + plan.instance + '.get' + _capital(name) + '())');
       usesEntity = true;
@@ -216,6 +245,43 @@ function _keyRoute(plan, http, fallback) {
   return plan.route + (suffix ? '/' + suffix : '');
 }
 
+// Java expression of a URL of the pages, for jte: `"/customers/" + view.id()`, `base + "/new"`
+function _jteUrl(plan, rest) {
+  const url = (plan.pathVars.length ? 'base + "' : '"' + plan.ui) + rest + '"';
+  return url.endsWith(' + ""') ? url.slice(0, -5) : url;
+}
+
+// the table of the list page: a row is what the query returns, the aggregate or an output of its own
+function _rows(plan, aggregate, zdl) {
+  const list = plan.list;
+  const type = list.rowIsAggregate ? aggregate : (zdl.outputs || {})[list.rowType] || zdl.entities[list.rowType] || zdl.inputs[list.rowType];
+  if (!type) {
+    throw new Error('@ui ' + plan.ui + ': ' + list.name + ' returns ' + list.rowType + '[], its rows must be an entity or an output');
+  }
+  const isEntity = !!zdl.entities[list.rowType];
+  const fields = Object.values(type.fields);
+  const has = function (name) { return fields.some(function (f) { return String(f.name) === name; }); };
+  // the aggregate shows its texts (the rest is on the form page); an output, made for this list, all its simple fields,
+  // and so does an aggregate without texts
+  const simple = fields.filter(function (f) { return !f.isArray && !_nested(f, zdl) && String(f.name) !== plan.statusField; });
+  const texts = simple.filter(function (f) { return f.type === 'String'; });
+  const columns = !list.rowIsAggregate ? fields.filter(function (f) { return !f.isArray && !_nested(f, zdl); }) : texts.length ? texts : simple;
+  list.rowPackage = isEntity ? 'entities' : 'dtos';
+  list.row = list.rowIsAggregate ? plan.instance : _uncap(list.rowType);
+  list.rowsLabel = list.rowIsAggregate ? _words(aggregate.classNamePlural) : 'results';
+  list.statusField = list.rowIsAggregate ? plan.statusField : null;
+  // key of a row, for the link to the detail page: `id`, or `clubId` in an output
+  let key = plan.key.map(function (k) { return k.name; });
+  if (!isEntity) {
+    key = key.map(function (name) { return has(name) || name !== 'id' ? name : plan.idVar; });
+  }
+  const linked = !!plan.get && (list.rowIsAggregate || (!isEntity && key.every(has)));
+  list.rowKey = key.map(function (name) { return { name: name, getter: 'get' + _capital(name) }; });
+  list.columns = columns.map(function (f, i) {
+    return { name: String(f.name), getter: 'get' + _capital(String(f.name)), text: f.type === 'String', link: linked && i === 0 };
+  });
+}
+
 function _plan(service, zdl) {
   const aggregateName = service.aggregates[0];
   const aggregate = zdl.entities[aggregateName];
@@ -223,11 +289,19 @@ function _plan(service, zdl) {
   const instance = String(aggregate.instanceName);
   const idVar = instance + 'Id';
   const entityLabel = _words(aggregate.className);
+  const name = _uiName(service);
+  const named = name === String(aggregate.className);
+  const pathVars = _pathVars(ui);
+  _checkFolder(service, zdl);
   const lifecycle = aggregate.options ? aggregate.options.lifecycle : null;
   const statusField = lifecycle && lifecycle.field ? String(lifecycle.field) : null;
   const plan = {
     ui: ui, aggregate: aggregateName, instance: instance, idVar: idVar, entityLabel: entityLabel,
+    // `views` names the pages of @ui(onSuccess), `folder` is where the views are
+    name: name, folder: _folder(service, zdl), title: named ? String(aggregate.classNamePlural) : name,
     views: String(aggregate.instanceNamePlural), form: instance + 'Form',
+    // jte: `base` is a variable of the page when the @ui path has variables, resolved by LayoutModel.url
+    pathVars: pathVars, jteBase: pathVars.length ? 'base' : '"' + ui + '"', jteHref: pathVars.length ? '${base}' : ui,
     statusField: statusField, hasStatus: statusField !== null,
     methods: [], actions: [], inputs: [], updateInputs: [],
     list: null, get: null, create: null, update: null, criteria: null,
@@ -252,6 +326,8 @@ function _plan(service, zdl) {
     if (paginated || m.returnTypeIsArray) {
       item.kind = 'list';
       item.paginated = paginated;
+      item.rowType = String(m.returnType);
+      item.rowIsAggregate = item.rowType === String(aggregateName);
       item.path = '';
       item.verb = 'GET';
     } else if (!hasId && input !== null && returnsAggregate && (input === aggregateName || isInput)) {
@@ -274,6 +350,10 @@ function _plan(service, zdl) {
       item.verb = http && http.verb !== 'GET' ? http.verb : 'POST';
       item.action = _actionName(m, aggregateName, http);
       item.path = _keyRoute(plan, http, item.action);
+      if (input !== null && item.path === plan.route) {
+        // @put("/{id}"): its page needs a route of its own, GET /{id} is the detail page
+        item.path += '/' + item.action;
+      }
     }
     if (item.kind === 'skip') {
       plan.methods.push(item);
@@ -290,13 +370,13 @@ function _plan(service, zdl) {
     item.formView = '';
     if (input !== null && (item.kind === 'create' || item.kind === 'update' || item.kind === 'action')) {
       if (input === aggregateName) {
-        item.formClass = aggregateName + 'Form';
+        item.formClass = plan.name + 'Form';
         item.formAttr = plan.form;
-        item.formView = plan.views + '/' + plan.form;
+        item.formView = plan.folder + '/' + plan.form;
       } else if (item.kind === 'update') {
-        item.formClass = aggregateName + 'Form';
+        item.formClass = plan.name + 'Form';
         item.formAttr = plan.form;
-        item.formView = plan.views + '/' + plan.form;
+        item.formView = plan.folder + '/' + plan.form;
         item.mapper = 'to' + input;
         if (plan.updateInputs.indexOf(input) < 0) {
           plan.updateInputs.push(input);
@@ -304,7 +384,7 @@ function _plan(service, zdl) {
       } else {
         item.formClass = input + 'Form';
         item.formAttr = _uncap(input) + 'Form';
-        item.formView = plan.views + '/' + item.formAttr;
+        item.formView = plan.folder + '/' + item.formAttr;
         item.mapper = 'to' + input;
         if (plan.inputs.indexOf(input) < 0) {
           plan.inputs.push(input);
@@ -338,8 +418,7 @@ function _plan(service, zdl) {
     const suffix = hasId ? item.path.slice(plan.route.length) : item.path;
     item.thUrl = !hasId ? '@{' + ui + item.path + '}'
         : plan.natural ? '@{|' + ui + '/${' + idVar + '}' + suffix + '|}' : '@{' + ui + item.path + '(id=${' + idVar + '})}';
-    item.jteUrl = '"' + ui + (hasId ? '/" + view.id() + "' + suffix : item.path) + '"';
-    item.jteUrl = item.jteUrl.endsWith(' + ""') ? item.jteUrl.slice(0, -5) : item.jteUrl;
+    item.jteUrl = _jteUrl(plan, hasId ? '/" + view.id() + "' + suffix : item.path);
     plan.methods.push(item);
     if (item.kind === 'action') {
       plan.actions.push(item);
@@ -363,9 +442,14 @@ function _plan(service, zdl) {
       // where Cancel of its page goes: the form page when there is one for this id
       const back = !!plan.get && m.hasId;
       m.thBack = !back ? '@{' + ui + '}' : plan.natural ? '@{|' + ui + '/${' + idVar + '}|}' : '@{' + ui + '/{id}(id=${' + idVar + '})}';
-      m.jteBack = back ? '"' + ui + '/" + view.id()' : '"' + ui + '"';
+      m.jteBack = _jteUrl(plan, back ? '/" + view.id() + "' : '');
     }
   });
+  // without a detail page every command goes back to the list
+  plan.methods.forEach(function (m) { m.redirectsToForm = !!m.redirectsToForm && !!plan.get; });
+  if (plan.list) {
+    _rows(plan, aggregate, zdl);
+  }
   const all = plan.methods.filter(function (m) { return m.kind !== 'skip'; });
   const hasFormMethod = all.some(function (m) { return m.kind === 'create' || m.kind === 'update' || (m.kind === 'action' && m.input); });
   const verbs = {};
@@ -392,38 +476,259 @@ function uiPlan(service, zdl) {
   return _plan(service, zdl);
 }
 
-// fields of the aggregate form: everything but the @lifecycle field (shown as a badge, changed by transitions)
-function uiFields(aggregate) {
-  const lifecycle = aggregate.options ? aggregate.options.lifecycle : null;
-  const skip = lifecycle && lifecycle.field ? String(lifecycle.field) : null;
-  return Object.values(aggregate.fields).filter(function (f) { return f.name !== skip; });
+// --- Form model: what the form objects hold and the pages show. Kinds of item (`itemKind`):
+//   scalar  one control
+//   ref     a to-one relationship to another aggregate: a control with its id (`citizenId`)
+//   values  an array of simple values (`String[]`): one control, comma separated
+//   object  a nested type: a group of controls, held in a nested form class
+//   rows    an array of a nested type or an owned to-many relationship: rows to add and remove
+
+// the nested type of a field, or null when it is a simple value or an enum
+function _nested(field, zdl) {
+  return field.isEnum ? null : zdl.entities[field.type] || zdl.inputs[field.type] || (zdl.outputs || {})[field.type] || null;
 }
 
-// enums used by the controls of a service: aggregate form, rows and the inputs of its commands
-function uiEnumNames(service, zdl) {
-  const aggregate = zdl.entities[service.aggregates[0]];
+function _has(field, validation) {
+  return !!(field.validations && field.validations[validation]);
+}
+
+function _without(field, validation) {
+  const validations = {};
+  Object.keys(field.validations || {}).forEach(function (k) { if (k !== validation) validations[k] = field.validations[k]; });
+  return { name: field.name, type: field.type, isEnum: field.isEnum, isArray: field.isArray, options: field.options, validations: validations };
+}
+
+function _idType(zdl) {
+  return _key({ paramId: 'id' }, {}, zdl)[0].type;
+}
+
+// the nested form class of a type; an optional group is validated only when something is filled in
+function _group(type, nested, optional, model, zdl, path) {
+  if (path.indexOf(type) >= 0) {
+    throw new Error('@ui form: ' + path.concat(type).join(' -> ') + ' is recursive, not supported');
+  }
+  let group = model.groups.filter(function (g) { return g.type === type; })[0];
+  if (group && (group.optional === optional || !group.optional)) {
+    return group;
+  }
+  if (!group) {
+    group = { type: type, formClass: type + 'Form', label: type.replace(/Input$/, ''), isObject: false };
+    model.groups.push(group);
+  }
+  group.optional = optional;
+  const fields = Object.values(nested.fields);
+  group.required = fields.filter(function (f) { return _has(f, 'required') && f.type !== 'Boolean' && !f.isArray && !_nested(f, zdl); })
+      .map(function (f) { return String(f.name); });
+  group.items = fields.map(function (f) { return _item(optional ? _without(f, 'required') : f, model, zdl, path.concat(type)); });
+  const simple = group.items.filter(function (i) { return i.itemKind !== 'object'; });
+  group.simpleNames = simple.map(function (i) { return i.name; }).join(', ');
+  group.hasValues = simple.some(function (i) { return i.itemKind === 'values'; });
+  group.objects = group.items.filter(function (i) { return i.itemKind === 'object'; });
+  group.checksComplete = optional && group.required.length > 0;
+  group.requiredNames = group.required.join(', ');
+  return group;
+}
+
+function _item(field, model, zdl, path) {
+  const name = String(field.name);
+  const nested = _nested(field, zdl);
+  if (!nested) {
+    return { itemKind: field.isArray ? 'values' : 'scalar', name: name, field: field };
+  }
+  if (field.isArray && path.length > 0) {
+    throw new Error('@ui form: ' + path.join('.') + '.' + name + ' is a collection inside another nested type, not supported');
+  }
+  return _nestedItem(name, String(field.type), nested, !!field.isArray, field.validations || {}, model, zdl, path);
+}
+
+function _nestedItem(name, type, nested, isCollection, validations, model, zdl, path) {
+  const optional = !isCollection && !validations.required;
+  const group = _group(type, nested, optional, model, zdl, path);
+  group.isObject = group.isObject || !isCollection;
+  return { itemKind: isCollection ? 'rows' : 'object', name: name, type: type, group: group, optional: optional, validations: validations };
+}
+
+function _formModel(type, zdl) {
+  const model = { items: [], groups: [], refs: [] };
+  const lifecycle = type.options ? type.options.lifecycle : null;
+  const skip = lifecycle && lifecycle.field ? String(lifecycle.field) : null; // a badge, changed by transitions
+  Object.values(type.fields).forEach(function (f) {
+    if (String(f.name) !== skip) {
+      model.items.push(_item(f, model, zdl, []));
+    }
+  });
+  Array.from(type.relationships || []).forEach(function (r) {
+    if (!r.ownerSide || !r.fieldName) {
+      return;
+    }
+    const other = zdl.entities[r.otherEntityName];
+    const name = String(r.fieldName);
+    if (!r.isCollection && other.options && other.options.aggregate) {
+      const field = { name: name + 'Id', type: _idType(zdl), isEnum: false, isArray: false, options: {}, validations: r.validations || {} };
+      model.items.push({ itemKind: 'ref', name: field.name, field: field });
+      model.refs.push({ name: name, idName: field.name, idType: field.type, type: String(r.otherEntityName) });
+      return;
+    }
+    const item = _nestedItem(name, String(r.otherEntityName), other, !!r.isCollection, r.validations || {}, model, zdl, []);
+    item.relationship = true;
+    model.items.push(item);
+  });
+  model.rows = model.items.filter(function (i) { return i.itemKind === 'rows'; });
+  model.refTypes = model.refs.filter(function (r, i) { return model.refs.findIndex(function (o) { return o.type === r.type; }) === i; });
+  model.hasObjects = _allItems(model).some(function (i) { return i.itemKind === 'object'; });
+  return model;
+}
+
+function _allItems(model) {
+  return model.groups.reduce(function (all, g) { return all.concat(g.items); }, model.items);
+}
+
+function _enums(model, kinds) {
   const found = [];
-  function scan(fields) {
-    Object.values(fields).forEach(function (f) {
-      if (f.isEnum && found.indexOf(String(f.type)) < 0) {
-        found.push(String(f.type));
+  _allItems(model).forEach(function (i) {
+    if (kinds.indexOf(i.itemKind) >= 0 && i.field.isEnum && found.indexOf(String(i.field.type)) < 0) {
+      found.push(String(i.field.type));
+    }
+  });
+  return found;
+}
+
+// the form object of an aggregate or of a command input
+function uiForm(type, zdl) {
+  return _formModel(type, zdl);
+}
+
+// add/remove handlers of the rows of a service: its aggregate form (when it can be edited) and the forms of its commands
+function uiRowHandlers(service, zdl) {
+  const plan = _plan(service, zdl);
+  const handlers = !plan.editableForm ? [] : _formModel(zdl.entities[plan.aggregate], zdl).rows.map(function (r) {
+    return { row: r, path: '/form/' + r.name, method: r.name, formAttr: plan.form, formClass: plan.name + 'Form', view: null };
+  });
+  plan.inputs.forEach(function (input) {
+    _formModel(zdl.inputs[input], zdl).rows.forEach(function (r) {
+      handlers.push({ row: r, path: '/form/' + _uncap(input) + '/' + r.name, method: _uncap(input) + _capital(r.name),
+        formAttr: _uncap(input) + 'Form', formClass: input + 'Form', view: _uncap(input) });
+    });
+  });
+  return handlers;
+}
+
+// controls of a list of items, with the groups flattened: { open } and { close } mark the fieldset of an object;
+// `prefix` is the binding path of the control (`guestContact.`), `getter` the Java path to its object
+function uiControls(items) {
+  const controls = [];
+  function add(list, prefix, getter, indent) {
+    list.forEach(function (i) {
+      if (i.itemKind === 'object') {
+        controls.push({ open: true, indent: indent, name: i.name, path: prefix + i.name, checksComplete: i.group.checksComplete });
+        add(i.group.items, prefix + i.name + '.', getter + '.get' + _capital(i.name) + '()', indent + '  ');
+        controls.push({ close: true, indent: indent });
+      } else if (i.itemKind === 'values') {
+        const field = { name: i.name, type: 'String', isEnum: false, isArray: false, options: {}, validations: {} };
+        controls.push({ field: field, prefix: prefix, getter: getter, indent: indent, hint: ' (comma separated)' });
+      } else if (i.itemKind !== 'rows') {
+        controls.push({ field: i.field, prefix: prefix, getter: getter, indent: indent, hint: '' });
       }
     });
   }
-  uiFields(aggregate).forEach(function (f) {
-    if (f.options && f.options.json) {
-      scan(zdl.entities[f.type].fields);
-    } else if (f.isEnum && found.indexOf(String(f.type)) < 0) {
-      found.push(String(f.type));
+  add(Array.from(items), '', '', '');
+  return controls;
+}
+
+const _JAVA_TYPES = {
+  BigDecimal: 'java.math.BigDecimal', LocalDate: 'java.time.LocalDate', LocalDateTime: 'java.time.LocalDateTime',
+  Instant: 'java.time.LocalDateTime', ZonedDateTime: 'java.time.ZonedDateTime', OffsetDateTime: 'java.time.OffsetDateTime',
+  LocalTime: 'java.time.LocalTime', Duration: 'java.time.Duration', UUID: 'java.util.UUID',
+};
+
+// imports of a form class, sorted
+function uiFormImports(type, zdl, entitiesPackage) {
+  const model = _formModel(type, zdl);
+  const imports = {};
+  const add = function (name) { imports[name] = true; };
+  const constraint = function (name) { add('jakarta.validation.constraints.' + name); };
+  _enums(model, ['scalar', 'values']).forEach(function (e) { add(entitiesPackage + '.' + e); });
+  _allItems(model).forEach(function (i) {
+    if (i.itemKind === 'rows' || i.itemKind === 'object') {
+      add('jakarta.validation.Valid');
     }
-  });
-  Array.from(aggregate.relationships || []).forEach(function (r) {
-    if (r.ownerSide) {
-      scan(zdl.entities[r.otherEntityName].fields);
+    if (i.itemKind === 'rows' || i.itemKind === 'values') {
+      add('java.util.ArrayList');
+      add('java.util.List');
     }
+    const field = i.field || i;
+    if (i.itemKind !== 'object' && (_has(field, 'minlength') || _has(field, 'maxlength'))) {
+      constraint('Size');
+    }
+    if (!i.field) {
+      return;
+    }
+    const type = String(field.type);
+    if (_JAVA_TYPES[type]) {
+      add(_JAVA_TYPES[type]);
+    }
+    if (type === 'LocalDate' || type === 'LocalDateTime' || type === 'Instant') {
+      add('org.springframework.format.annotation.DateTimeFormat');
+    }
+    if (i.itemKind === 'values') {
+      return;
+    }
+    if (_has(field, 'required')) constraint(type === 'String' ? 'NotBlank' : 'NotNull');
+    if (_has(field, 'pattern')) constraint('Pattern');
+    if (_has(field, 'min')) constraint(type === 'BigDecimal' ? 'DecimalMin' : 'Min');
+    if (_has(field, 'max')) constraint(type === 'BigDecimal' ? 'DecimalMax' : 'Max');
   });
-  _plan(service, zdl).inputs.forEach(function (name) { scan(zdl.inputs[name].fields); });
+  if (model.groups.some(function (g) { return g.isObject; })) add('java.util.stream.Stream');
+  if (model.groups.some(function (g) { return g.isObject && g.checksComplete; })) constraint('AssertTrue');
+  return Object.keys(imports).sort();
+}
+
+// the form mapper converts Instant fields when a form of the service has one
+function uiUsesInstant(service, zdl) {
+  const types = [zdl.entities[service.aggregates[0]]].concat(_plan(service, zdl).inputs.map(function (name) { return zdl.inputs[name]; }));
+  return types.some(function (type) {
+    return _allItems(_formModel(type, zdl)).some(function (i) { return i.field && String(i.field.type) === 'Instant'; });
+  });
+}
+
+// enums with a select in the pages of a service: aggregate form, rows and the inputs of its commands
+function uiEnumNames(service, zdl) {
+  const found = _enums(_formModel(zdl.entities[service.aggregates[0]], zdl), ['scalar']);
+  _plan(service, zdl).inputs.forEach(function (name) {
+    uiInputEnums(zdl.inputs[name], zdl).forEach(function (e) { if (found.indexOf(e) < 0) found.push(e); });
+  });
   return found;
+}
+
+// --- Several modules (a ZDL with moduleBasePackage each) in one application
+
+// package of what all the pages share (FormErrors, LayoutModel...): one for the application, whatever the module and its layout
+function uiSharedPackage(layout, zdl) {
+  const module = zdl.config ? zdl.config.moduleBasePackage : null;
+  if (!module) {
+    return String(layout.adaptersPackage) + '.ui';
+  }
+  const common = String(layout.commonPackage || '');
+  // without basePackage in the ZDL or the command line it stays as "{{basePackage}}": the parent of the module
+  const base = !common || common.indexOf('{') >= 0 ? String(module).replace(/\.[^.]+$/, '') : common;
+  return base + '.ui';
+}
+
+function uiIsModule(zdl) {
+  return !!(zdl.config && zdl.config.moduleBasePackage);
+}
+
+// class with the menu links of this ZDL: BookingsNav in a module, else UiNav
+function uiNavClass(zdl) {
+  return uiIsModule(zdl) ? _capital(String(zdl.config.moduleBasePackage).split('.').pop()) + 'Nav' : 'UiNav';
+}
+
+// one link per @ui service with a page to open without an id: its list, else its create form
+function uiNavLinks(zdl) {
+  return _uiServices(zdl).map(function (service) {
+    const plan = _plan(service, zdl);
+    return { title: plan.title, path: plan.list ? plan.ui : plan.create ? plan.ui + '/new' : null };
+  }).filter(function (link) { return link.path; });
 }
 
 function _uiServices(zdl) {
@@ -432,15 +737,17 @@ function _uiServices(zdl) {
 
 // { plan, method } of the @ui service whose create/action method takes the input, or null
 function _owner(inputName, zdl) {
-  const services = _uiServices(zdl);
-  for (let i = 0; i < services.length; i++) {
-    const plan = _plan(services[i], zdl);
-    if (plan.inputs.indexOf(String(inputName)) >= 0) {
-      const method = plan.methods.filter(function (m) { return m.input === String(inputName) && (m.kind === 'create' || m.kind === 'action'); })[0];
-      return { plan: plan, method: method };
-    }
+  const plans = _uiServices(zdl).map(function (s) { return _plan(s, zdl); })
+      .filter(function (p) { return p.inputs.indexOf(String(inputName)) >= 0; });
+  if (plans.length > 1) {
+    throw new Error('@ui: the commands of ' + plans.map(function (p) { return p.name + 'Service'; }).join(' and ') + ' share the input '
+        + inputName + '; its page belongs to one service, give each its own input');
   }
-  return null;
+  if (plans.length === 0) {
+    return null;
+  }
+  const method = plans[0].methods.filter(function (m) { return m.input === String(inputName) && (m.kind === 'create' || m.kind === 'action'); })[0];
+  return { plan: plans[0], method: method };
 }
 
 // true when a @ui command takes the input: it gets a form object and a page
@@ -460,13 +767,7 @@ function uiOwner(inputName, zdl) {
   return owner ? { plan: owner.plan, m: owner.method } : null;
 }
 
-// enums of the fields of an input (no duplicates)
-function uiInputEnums(entity) {
-  const found = [];
-  Object.values(entity.fields).forEach(function (f) {
-    if (f.isEnum && found.indexOf(String(f.type)) < 0) {
-      found.push(String(f.type));
-    }
-  });
-  return found;
+// enums with a select in the page of an input
+function uiInputEnums(input, zdl) {
+  return _enums(_formModel(input, zdl), ['scalar']);
 }

@@ -15,23 +15,40 @@ The `springmvc` UI with jte views. Same scope (UI layer only, backend from the Z
 
 ```
 src/main/java/<basePackage>/adapters/ui/
-  <A>Controller.java      one per @ui service; puts a typed view record in the model
-  <A>Form.java            form object (same as springmvc)
-  <A>FormMapper.java      MapStruct, form <-> service input (same as springmvc)
+  <S>Controller.java      one per @ui service; puts a typed view record in the model
+  <S>Form.java            form object (same as springmvc)
+  <S>FormMapper.java      MapStruct, form <-> service input (same as springmvc)
   <Input>Form.java        form object of each command input (same as springmvc)
-  <A>Views.java           records ListView, FormView, <Input>View: the @param of each page
+  <S>Views.java           records ListView, FormView, <Input>View: the @param of each page
+  <Module>Nav.java        menu links of this ZDL (UiNav without modules)
+<shared package>/         one for the application, see "Several modules"
   FormErrors.java         BindingResult for templates: has/message/summary/id/value
-  LayoutModel.java        flash message + CSRF token
+  LayoutModel.java        flash message, CSRF token, menu, url(path) with the path variables of the request
+  NavSection.java         what a <Module>Nav implements
   LayoutModelAdvice.java  adds LayoutModel as "layout" to every UI request
 src/main/jte/
-  layout.jte              head, nav (one link per @ui service), flash, logout, hx-boost, CSRF hx-headers
-  <as>/<a>List.jte        search form + results fragment + pager
-  <as>/<a>Form.jte        the aggregate form (create, edit or read-only), status badge, action buttons; one fragment per collection
-  <as>/<input>Form.jte    page of a command input (create, action)
+  layout.jte              head, nav (the links of every NavSection bean), flash, logout, hx-boost, CSRF hx-headers
+  <folder>/<a>List.jte        search form + results fragment + pager
+  <folder>/<a>Form.jte        the aggregate form (create, edit or read-only), status badge, action buttons; one fragment per collection
+  <folder>/<input>Form.jte    page of a command input (create, action)
   components/             input, textarea, select, checkbox, fieldError, errorSummary, pager, csrf
 src/main/resources/static/error/404.html
 src/main/frontend/app.css
 ```
+
+`<S>` is the service name without `Service`: two services of one aggregate (`MyBookingsService`, `StaffDeskService` for `Booking`) do not share files. `<folder>` is the plural of the aggregate when the service is named after it (`customers` for `CustomerService`), else the service (`staffDesk`).
+
+## Several modules
+
+One application with a ZDL per module (`moduleBasePackage`), generated one after another, in any order:
+
+- What the pages share (`FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `NavSection`) is in one package, `<commonPackage>.ui` (`<basePackage>.ui` by default), whatever the layout of each module. If the command has no `basePackage`, it is the parent of `moduleBasePackage`. So the components and `layout.jte` come out the same from every module. Without modules it is `adapters.ui`, as the rest.
+- Each module has a `<Module>Nav` bean with its links; `layout.jte` shows those of all. Regenerated with the ZDL. For a hand-written page add another `NavSection` bean; `@Order` sorts them.
+- The link of a service is its list, else its create page; a service with neither is not in the menu.
+
+## Variables in the `@ui` path
+
+`@ui("/{municipalitySlug}/desk/bookings")`: links and form actions take the value from the current request (`layout.url(...)` in the page), and redirects too (Spring's `RedirectView`). The menu leaves out the links whose variable the current request does not have: `/account/bookings` does not know a municipality. The controller does not read the variable: checking it, or passing it to the service, is for the developer.
 
 ## Navigation: `@ui` on a command
 
@@ -59,12 +76,12 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 
 | Kind | Files | On regeneration |
 |---|---|---|
-| Generated | `<A>Form.java`, `<Input>Form.java`, `<A>Views.java` | overwritten: follow the ZDL |
-| Runtime | `FormErrors`, `LayoutModel` (message, error, CSRF), `LayoutModelAdvice`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
-| Extension points | `<A>Controller.java`, `<A>FormMapper.java`, `<as>/<a>List.jte`, `<as>/<a>Form.jte`, `<as>/<input>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
+| Generated | `<S>Form.java`, `<Input>Form.java`, `<S>Views.java`, `<Module>Nav.java` | overwritten: follow the ZDL |
+| Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `NavSection`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
+| Extension points | `<S>Controller.java`, `<S>FormMapper.java`, `<folder>/<a>List.jte`, `<folder>/<a>Form.jte`, `<folder>/<input>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
 | Not generated | backend, project files and the UI security chain (setup steps), tests | — |
 
-A new ZDL field reaches `<A>Form`; the form view still compiles, and the field shows up only when the developer adds a control to `<a>Form.jte`. A removed or renamed field breaks the template build at the line that uses it.
+A new ZDL field reaches `<S>Form`; the form view still compiles, and the field shows up only when the developer adds a control to `<a>Form.jte`. A removed or renamed field breaks the template build at the line that uses it.
 
 ## Setup steps
 
@@ -75,7 +92,7 @@ Not generated: applied once to a ZenWave Spring project (they are in `archetypes
 - `application.yml`: `spring.mvc.hiddenmethod.filter.enabled: true`, `gg.jte.usePrecompiledTemplates: true`.
 - `application-default.yml`: `gg.jte.developmentMode: true`, `gg.jte.usePrecompiledTemplates: false`, `gg.jte.classDirectory: target/jte-classes`, `gg.jte.trimControlStructures: true`.
 - `SecurityConfiguration`, `WebExceptionsTranslator`: as `springmvc`.
-- `@WebMvcTest` UI tests: `@ImportAutoConfiguration({JteAutoConfiguration.class, ServletJteAutoConfiguration.class})`.
+- `@WebMvcTest` UI tests: `@ImportAutoConfiguration({JteAutoConfiguration.class, ServletJteAutoConfiguration.class})`; import the `<Module>Nav` classes too when a test checks the menu.
 
 ## Template inventory
 
@@ -83,16 +100,18 @@ Section `backend-springmvc-jte`, `ZdlProjectPlugin`, `include: ../springmvc`.
 
 | Template (`templates/`) | From | Slot | Target |
 |---|---|---|---|
-| `java/Form.java`, `java/FormMapper.java` | springmvc (include) | service (`@ui`) | `adapters/ui/<A>Form.java`, `<A>FormMapper.java` (extension) |
+| `java/Form.java`, `java/FormMapper.java` | springmvc (include) | service (`@ui`) | `adapters/ui/<S>Form.java`, `<S>FormMapper.java` (extension) |
 | `java/InputForm.java` | springmvc (include) | input | `adapters/ui/<Input>Form.java` |
-| `jte/java/Views.java` | this set | service (`@ui`) | `adapters/ui/<A>Views.java` |
-| `jte/java/Controller.java` | this set | service (`@ui`) | `adapters/ui/<A>Controller.java` (extension) |
-| `jte/views/list.jte`, `jte/views/form.jte` | this set | service (`@ui`) | `jte/<as>/<a>List.jte`, `<a>Form.jte` (extension) |
-| `jte/views/input-form.jte` | this set | input | `jte/<as>/<input>Form.jte` (extension) |
+| `jte/java/Views.java` | this set | service (`@ui`) | `adapters/ui/<S>Views.java` |
+| `jte/java/Controller.java` | this set | service (`@ui`) | `adapters/ui/<S>Controller.java` (extension) |
+| `jte/java/Nav.java` | this set | allServices | `adapters/ui/<Module>Nav.java` |
+| `jte/views/list.jte`, `jte/views/form.jte` | this set | service (`@ui`) | `jte/<folder>/<a>List.jte`, `<a>Form.jte` (extension) |
+| `jte/views/input-form.jte` | this set | input | `jte/<folder>/<input>Form.jte` (extension) |
 | `jte/views/layout.jte` | this set | allServices | `jte/layout.jte` (extension) |
-| `runtime/**` | this set | allServices / single | same path |
+| `runtime/java/ui/*` | this set | allServices | the shared package |
+| `runtime/src/**` | this set | allServices / single | same path |
 
-Partials: from springmvc `java-*`, `enum-scan`, `collection-*`, `control-kind` (control table); here `jte/partials/control` (one component call per field), `fieldset` (one `Content` per collection), `rows-handler`.
+Partials: from springmvc `form-property`, `form-groups`, `java-*`, `collection-size`, `control-kind` (control table); here `jte/partials/controls` (the controls of a form or a row, nested groups included), `control` (one component call per field), `fieldset` (one `Content` per collection), `rows-handler`.
 
 ## Verification
 
