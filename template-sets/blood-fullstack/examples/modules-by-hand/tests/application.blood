@@ -1,0 +1,8 @@
+/// What the tests of every module run on: the whole application, without its server.
+namespace app.testing
+
+/// What the commands need above the database, but not who publishes.
+pub bundle Domain = { app.runtime.StderrLog, events.Live, app.orders.Module, app.payments.Module, app.notifications.Module }
+
+/// The same for a test that does not deliver events: they are stored, and no listener after the commit runs.
+pub bundle Backend = { Domain, events.Publisher.WithoutDelivery }
