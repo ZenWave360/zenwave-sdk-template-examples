@@ -34,13 +34,13 @@ Found with SDK 2.12.0-SNAPSHOT while adding transactions, events and listeners t
 
 - Missing: with an application ZDL that has only `apis { zdl client Orders "orders/zenwave-model.zdl" }`, a `single` template reads the services and the events of `orders`, but `zdl.apis.Orders.model.apis.OrdersApi` has no `model`: its OpenAPI document is not loaded. It is on purpose (section 5 of the synthesis: no recursion).
 - Why: to generate one application from several modules, the application must know their routes, for example to check that two do not clash. See [MODULES-PROPOSAL.md](MODULES-PROPOSAL.md).
-- Workaround: none yet. In the proposal each module exports its routes and the application only mounts them.
+- Workaround: each module exports its routes and the application only mounts them. Two contracts that clash are found by a generated test and at the start of the application, not by the generation.
 - Suggestion: load the `openapi(provider)` documents of a referenced ZDL, one level and without following other `zdl` entries, or an option for it.
 
 ## 48. One run generates one ZDL, and there is no way to say which modules make an application
 
 - Missing: `ZdlProjectPlugin` has one `zdlFile` (`zdlFiles` joins them in one model and is deprecated). The files of the application (`main`, migrations, runtime) belong to no ZDL, so each generation writes its own.
-- Workaround: none yet. It is what the proposal solves with a ZDL that only has `apis`, which already works.
+- Workaround: the section `application-blood` reads a ZDL that only has `apis`, and there is one run for each module and one for the application.
 - Suggestion: document that a ZDL with only `apis` is valid for `single` templates, and that `zdl.apis.<Name>.model` has the whole model of the module. A slot `module`, one render for each `zdl` entry of `apis`, would remove the loops.
 
 ## 49. An archetype cannot depend on the model
