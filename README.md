@@ -1,5 +1,7 @@
 # ZenWave SDK template examples
 
+> **This branch is an experiment of 2026-12-31. It is not going to be merged.** It has one more folder than `main`: [reference/exact-spa-customer](reference/exact-spa-customer/), a single-page app for the `customer` model written in Contract, the language of [Exact](https://github.com/expo/exact). Start at its [README](reference/exact-spa-customer/README.md). The Exact toolchain that we built for Windows is kept, packed, in `C:/Users/ivangsa/workspace/bin/exact-toolchain/`: [how to use it](reference/exact-spa-customer/README.md#exact-already-built-the-owners-computer).
+
 Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, AsyncAPI) by customizing [ZenWave SDK](https://github.com/ZenWave360/zenwave-sdk) templates. They show what the SDK customization mechanisms can do. They are not official, supported generators.
 
 | Template set | Stack | Archetype | Models |

@@ -85,10 +85,17 @@ What the sources do not say today:
 - There are no binaries. You build Exact with Rust and clang. The general start guide does not mention clang.
 - With `core.autocrlf=true`, `contract vocab` crashes. Clone with `autocrlf=false`.
 
-## Recommendation
+## Where we leave it
 
-Do not write a template set for Exact now. The model is a good fit and the boundary works, but Exact is version 0.1.0, has no binaries for Windows, part of its tools does not run there, and its language can still change. A template set would follow a moving target for few users.
+Decided by the owner on 2026-12-31:
 
-Keep the idea, which does not depend on Exact: regenerate types, requests, form state, validation, routes and tests, and let the project own the views. Try it first with a stack that ZenWave users already have. Look at Exact again when it has a stable release with binaries.
+- Exact/Contract is still the candidate for a SPA. We do not try this with React or another stack.
+- The experiment stays in its own branch, and is not merged.
+
+There is no template set for now, because Exact is version 0.1.0, has no binaries for Windows, part of its tools does not run there, and the language can still change. Look at it again when it has a stable release, and check first:
+
+- whether `api` sends the right body for a PUT and accepts a `204`, so that HTTP can be Contract too
+- whether a failed request gives the errors of each field
+- whether there are Windows binaries, and `exact verify` runs there
 
 A possible later spike: Contract's `tool` (WebMCP) could offer the same actions to an agent in the browser.

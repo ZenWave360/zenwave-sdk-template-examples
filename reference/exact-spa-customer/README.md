@@ -1,4 +1,19 @@
-# exact-spa-customer
+# exact-spa-customer: a SPA in Exact/Contract, behaviour apart from views
+
+Experiment of 2026-12-31, kept in the branch `experiment/2026-12-31-exact-contract-spa-customer-behavior-apart-from-views`. It is not in `main`.
+
+## What we were trying to find out
+
+ZenWave generates backends from a ZDL model. We want full-stack apps that can be made fast, so that a product owner can try the model on a real screen, and thrown away or generated again when the model changes. The questions were:
+
+1. **Can we generate how a SPA behaves without touching how it looks?** Then the model can change and the screens that somebody designed stay. **Yes.**
+2. **Is Contract a good language for it?** It is new, strictly typed, and a language of today should work well with coding agents. **Promising.** The compiler found real mistakes and the app is tested without a browser. It is still version 0.1.0.
+
+Only the SPA is here. The REST API is a mock made from the OpenAPI of the model.
+
+**Next step, when Exact is more stable:** a ZenWave template set that writes `behavior/` from the model. [DECISIONS.md](DECISIONS.md) has what could be generated, what was hard, and what to look at again.
+
+## What it is
 
 A hand-written single-page app for the model [customer](../../models/customer), with the user interface in Contract, the language of [Exact](https://github.com/expo/exact) (by Expo). It is a reference to judge whether ZenWave could generate such a frontend. It is not a template set. What we learned is in [DECISIONS.md](DECISIONS.md).
 
@@ -19,7 +34,24 @@ Every file is hand-written today, except `behavior/openapi-types.ts` (`npm run g
 
 The only tag of Exact (`exact2-final`) is of its previous generation, so we pin a commit: `expo/exact` `d5c604989562967559e73cfab9a3b2094f4d3c0c` (2026-12-31, `exact 0.1.0`). It needs Rust 1.100.1, Bun 1.4.5, and esbuild 0.28.2 with TypeScript 7.0.2. On Windows it also needs clang (we used LLVM 23.1.7) and the C++ tools of Visual Studio. The npm packages are pinned in `package-lock.json`. Prism brings `@scarf/scarf`, which sends usage data when it is installed. `package.json` and `.npmrc` turn that off.
 
-## Install Exact (Git Bash, Windows)
+## Exact, already built (the owner's computer)
+
+Exact has no Windows binaries, so we built it. The build, with all it needs except the C++ tools of Visual Studio, is packed in:
+
+`C:/Users/ivangsa/workspace/bin/exact-toolchain/exact-0.1.0-d5c6049-windows-x64.tar.zst` (1.1 GB)
+
+It is only on that computer, not in git. To use it again (Git Bash):
+
+```bash
+cd C:/Users/ivangsa/workspace/bin/exact-toolchain
+/c/Windows/System32/tar.exe -xf exact-0.1.0-d5c6049-windows-x64.tar.zst     # the tar of Windows, not the one of Git Bash
+source env.sh                                                               # in each new shell
+exact --version
+```
+
+The folder can be moved: `env.sh` finds its own place. On another computer, build it as below.
+
+## Build Exact from source (Git Bash, Windows)
 
 Everything goes in one folder, `X`. Nothing is installed globally. The first build took about 45 minutes on a busy machine.
 
