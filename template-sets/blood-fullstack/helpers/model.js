@@ -233,13 +233,16 @@ function _assigned(target, source) {
   return target.optional && !source.optional ? '.Some(' + value + ')' : value;
 }
 
+/** True if the input or output has @skip: its struct is not generated, it is hand-written in the folder (the namespace) of the aggregate. */
+function _isSkipped(owner) { return !!(owner.options && owner.options.skip); }
+
 /** A struct of the ZDL that an aggregate uses, once: the input of a command, or the output of one of its errors. */
 function _struct(list, owner, model) {
   const namespace = model.namespace;
   const known = list.filter(function (x) { return x.name === owner.name; })[0];
   if (known) return known;
   const fields = _fields(owner, namespace, model.scope);
-  const item = { name: owner.name, snake: _snake(owner.name), type: namespace + '.' + owner.name, doc: _firstLine(owner.comment) || owner.name, fields: fields, patterns: fields.filter(function (f) { return f.pattern; }) };
+  const item = { name: owner.name, snake: _snake(owner.name), type: namespace + '.' + owner.name, doc: _firstLine(owner.comment) || owner.name, skip: _isSkipped(owner), fields: fields, patterns: fields.filter(function (f) { return f.pattern; }) };
   list.push(item);
   return item;
 }
@@ -883,7 +886,7 @@ function aggregate(service, zdl) {
       f.column = target.column;
     });
     // the input of a command can also be the one of the search: then its struct is in inputs.blood
-    model.ownCriteria = !model.inputs.some(function (x) { return x.name === input.name; });
+    model.ownCriteria = !_isSkipped(input) && !model.inputs.some(function (x) { return x.name === input.name; });
     if (model.ownCriteria) model.patterns = model.patterns.concat(model.criteria.fields.filter(function (f) { return f.pattern; }));
   }
   model.fields.forEach(function (f) { f.saved = f.structured ? (f.optional ? 'if c.' + f.snake + ' is .Some(v) { .Some(std.json.encode(v)) } else { .None }' : 'std.json.encode(c.' + f.snake + ')') : 'c.' + f.snake + f.clone; f.savedType = f.structured && f.optional ? ': Option<str>' : ''; });
@@ -905,7 +908,7 @@ function hasNested(service, zdl) { return aggregate(service, zdl).nested.length 
 /** Whether an aggregate has values that are read as JSON. */
 function readsJson(zdl) { return _values(zdl.services).some(function (s) { return aggregate(s, zdl).rowed; }); }
 
-function hasInputs(service, zdl) { const m = aggregate(service, zdl); return m.inputs.length + m.outputs.length > 0; }
+function hasInputs(service, zdl) { const m = aggregate(service, zdl); return m.inputs.concat(m.outputs).some(function (x) { return !x.skip; }); }
 
 /** Whether the REST API answers with an error that the ZDL declares. */
 function hasFailures(zdl) { return !!_document(zdl) && project(zdl).apis.some(function (a) { return a.operations.some(function (o) { return o.failures && o.failures.length; }); }); }

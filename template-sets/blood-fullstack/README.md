@@ -70,6 +70,7 @@ blood-fullstack: Customer.address: only a OneToMany from an aggregate to an enti
 The generator writes what the model says, and leaves a `TODO` in `command_bodies.blood` for the rest:
 
 - a command that the model does not define (`count() Long`), or a create whose input lacks a required field, fails with `NotImplemented` (501);
+- an input or output with `@skip` that a method uses: write its `struct`, and its `validate` if it is an input, in a file of your own in the folder of the aggregate;
 - a `@transition` with several `to` keeps the state, and names them;
 - the errors that a method declares: when to fail with each one;
 - the events of `withEvents` and `@listener`: **not generated yet**. Nothing is published and nothing listens.

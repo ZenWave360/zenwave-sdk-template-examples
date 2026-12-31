@@ -28,6 +28,8 @@ Then copy your OpenAPI and AsyncAPI/Avro contracts into `specs/` (generate them 
 npm install && npx prisma generate && npm run build && npm test
 ```
 
+An input or output with `@skip` is not generated. If a method uses it, write it in `src/<aggregate>/domain/<name>.ts`, with its `assert<Name>` when it is the input of a command; `<aggregate>.ts` exports it from there. As the base of a `@copy` it needs nothing.
+
 ## Work on the templates
 
 From the repo root:

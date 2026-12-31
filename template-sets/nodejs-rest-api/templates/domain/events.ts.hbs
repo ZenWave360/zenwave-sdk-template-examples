@@ -26,7 +26,7 @@ export type {{entity.className}}IntegrationEvent =
   | { kind: '{{event.name}}'; key: number; payload: {{event.className}}Payload }
 {{~/each}};
 {{~#each (aggregateEvents entity zdl) as |event|}}
-{{~#if event.options.copy}}{{#with (jsonPath zdl "$.entities." event.options.copy) as |source|}}
+{{~#if (eventCopySource event zdl)}}{{#with (eventCopySource event zdl) as |source|}}
 
 export function {{uncapFirst event.name}}({{source.instanceName}}: {{source.className}}): {{entity.className}}IntegrationEvent {
   return {

@@ -112,14 +112,60 @@ function entityEnums(entity, zdl) {
   return names;
 }
 
-/** True if the aggregate fields or the service inputs have a field of the ZDL type. */
+/** True if the input or output has @skip: the sets do not declare it, it is hand-written. */
+function _isSkipped(type) {
+  return !!(type && type.options && type.options.skip);
+}
+
+/** The service inputs that the aggregate file declares: all but the ones with @skip. */
+function declaredInputs(entity, zdl) {
+  return serviceInputs(entity, zdl).filter(function (name) { return !_isSkipped(zdl.inputs[name]); });
+}
+
+/** The error outputs that the aggregate file declares: all but the ones with @skip. */
+function declaredOutputs(entity, zdl) {
+  return errorOutputs(entity, zdl).filter(function (name) { return !_isSkipped(zdl.outputs[name]); });
+}
+
+/** True if the aggregate file declares the search criteria input: it exists and has no @skip. */
+function declaresCriteria(name, zdl) {
+  return !!(name && zdl.inputs[name] && !_isSkipped(zdl.inputs[name]));
+}
+
+/**
+ * Inputs and outputs with @skip that the methods of the aggregate use: `[{name, validated}]`. The aggregate file
+ * exports them from `domain/<name>.ts`, a hand-written file; `validated` ones also need their `assert<Name>`.
+ */
+function skippedTypes(entity, zdl) {
+  const inputs = serviceInputs(entity, zdl);
+  const names = inputs.concat(errorOutputs(entity, zdl));
+  _entityServices(entity, zdl).forEach(function (service) {
+    Object.values(service.methods).forEach(function (method) {
+      if (method.parameter && methodRole(method, service) === 'list') names.push(method.parameter);
+    });
+  });
+  return names.filter(function (name, i) {
+    return names.indexOf(name) === i && _isSkipped(zdl.inputs[name] || zdl.outputs[name]);
+  }).map(function (name) { return { name: name, validated: inputs.indexOf(name) >= 0 }; });
+}
+
+/** Enum types the aggregate file reads: its fields, its owned entities and the inputs it declares, once each. */
+function declaredEnums(entity, zdl) {
+  const names = fieldEnums(entity, zdl);
+  declaredInputs(entity, zdl).forEach(function (input) {
+    _addEnums(names, zdl.inputs[input].fields);
+  });
+  return names;
+}
+
+/** True if the aggregate fields or the inputs its file declares have a field of the ZDL type. */
 function usesType(entity, type, zdl) {
   let found = false;
   const check = function (field) {
     if (field.type === type) found = true;
   };
   Object.values(entity.fields).forEach(check);
-  serviceInputs(entity, zdl).forEach(function (input) {
+  declaredInputs(entity, zdl).forEach(function (input) {
     Object.values(zdl.inputs[input].fields).forEach(check);
   });
   return found;
@@ -412,11 +458,17 @@ function serviceAllEvents(service) {
   return names;
 }
 
+/** Entity a @copy event is built from; null without @copy, or when it copies the fields of another event, input or output (a @skip base). */
+function eventCopySource(event, zdl) {
+  const copy = event.options && event.options.copy;
+  return (copy && zdl.entities[copy]) || null;
+}
+
 /** Aggregate whose domain/events.ts declares the event: its @copy aggregate, else the aggregate of the first service that emits it, else the first aggregate. */
 function _eventOwner(eventName, zdl) {
   const event = zdl.events[eventName];
-  const copy = event.options && event.options.copy;
-  if (copy && zdl.entities[copy] && zdl.entities[copy].options.aggregate) return zdl.entities[copy];
+  const source = eventCopySource(event, zdl);
+  if (source && source.options.aggregate) return source;
   const service = Object.values(zdl.services).find(function (s) { return serviceAllEvents(s).indexOf(eventName) >= 0; });
   if (service) return zdl.entities[service.aggregates[0]];
   return _aggregates(zdl)[0];
@@ -459,7 +511,7 @@ function eventEnumImports(entity, zdl) {
     if (value) found[name].value = true;
   }
   aggregateEvents(entity, zdl).forEach(function (event) {
-    const copy = !!(event.options && event.options.copy);
+    const copy = !!eventCopySource(event, zdl);
     Object.values(event.fields).forEach(function (field) {
       if (field.isEnum) add(field.type, copy);
       if (field.isEntity && zdl.entities[field.type]) {
@@ -474,8 +526,8 @@ function eventEnumImports(entity, zdl) {
 function eventCopySources(entity, zdl) {
   const names = [];
   aggregateEvents(entity, zdl).forEach(function (event) {
-    const copy = event.options && event.options.copy;
-    if (copy && names.indexOf(copy) < 0) names.push(copy);
+    const source = eventCopySource(event, zdl);
+    if (source && names.indexOf(source.name) < 0) names.push(source.name);
   });
   return names.map(function (name) {
     const source = zdl.entities[name];
@@ -490,9 +542,8 @@ function eventCopySources(entity, zdl) {
 function serviceEventMethods(service, zdl) {
   return serviceAllEvents(service).map(function (eventName) {
     const event = zdl.events[eventName];
-    const copy = event.options && event.options.copy;
-    if (copy) {
-      const source = zdl.entities[copy];
+    const source = eventCopySource(event, zdl);
+    if (source) {
       return { name: _uncap(eventName), builder: 'build' + eventName, eventName: eventName, kind: 'copy', param: source.instanceName, type: source.className };
     }
     return { name: _uncap(eventName), builder: 'build' + eventName, eventName: eventName, kind: eventHasId(event) ? 'payload' : 'keyed', param: 'payload', type: event.className + 'Payload' };
@@ -576,10 +627,10 @@ function eventCall(eventName, method, service, options) {
   const role = methodRole(method, service);
   const saved = role === 'delete' ? null : 'saved';
   const event = zdl.events[eventName];
-  const copy = event.options && event.options.copy;
+  const source = eventCopySource(event, zdl);
   const name = 'deps.events.' + _uncap(eventName);
-  if (copy) {
-    return copy === aggregate.name && saved ? name + '(' + saved + ');' : '// TODO: ' + name + '(' + zdl.entities[copy].instanceName + ');';
+  if (source) {
+    return source.name === aggregate.name && saved ? name + '(' + saved + ');' : '// TODO: ' + name + '(' + source.instanceName + ');';
   }
   const lines = [];
   let todo = false;
@@ -604,7 +655,7 @@ function serviceEventEnums(service, zdl) {
     const saved = methodRole(method, service) === 'delete' ? null : 'saved';
     methodEvents(method).forEach(function (eventName) {
       const event = zdl.events[eventName];
-      if (event.options && event.options.copy) return;
+      if (eventCopySource(event, zdl)) return;
       Object.values(event.fields).forEach(function (field) {
         if (field.name === 'id') return;
         const value = _payloadValue(field, method, aggregate, zdl, saved);
