@@ -41,7 +41,7 @@ Each set's `_generate.config` holds its archetype, its models and its generation
 
 ## Showcase
 
-`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`, blood-fullstack with `subscriptions` (pages), `customer-flat` (REST from OpenAPI and pages) and `orders-shipments` (events between two aggregates). The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
+`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`, blood-fullstack with `subscriptions` (pages), `customer-flat` (REST from OpenAPI and pages), `orders-shipments` (events between two aggregates) and `shop-modules` (three ZDLs in one application). The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
 
 1. `clean.sh`: the old project removed
 2. `generate.sh`: the archetype copied
