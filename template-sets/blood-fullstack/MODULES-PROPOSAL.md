@@ -1,6 +1,16 @@
 # Proposal: two ZDLs, one application
 
-Nothing of this is implemented. `models/orders-cross-module-listeners` has a `@listener(zdl: PaymentsProcessingZdl, event: PaymentAuthorized)`, an event of another ZDL. Today each ZDL generates its own `main`, `migrations`, `apis`, `runtime/`, `web/` and `tests/support`, so two ZDLs are two applications and that listener is a `TODO`.
+**Approved: option A, starting with C. Step 1 is done** (`#module-blood`, see the [README](README.md#several-zdls-in-one-application)), and steps 2 and 3 are not. What changed while doing it:
+
+- `migrations()` is in `<module>/migrations.blood`, not in `module.blood`, and it is generated once. `module.blood` is overwritten, so a migration added by hand there would be lost.
+- Each module writes the files of `runtime/` that it uses, with the same bytes as the others, so the application does not need to generate it complete.
+- A listener of another ZDL whose model is not processed by the SDK works, because this set reads only what the ZDL declares.
+
+The rest is the proposal as it was approved. "Today" is before step 1.
+
+---
+
+`models/orders-cross-module-listeners` has a `@listener(zdl: PaymentsProcessingZdl, event: PaymentAuthorized)`, an event of another ZDL. Today each ZDL generates its own `main`, `migrations`, `apis`, `runtime/`, `web/` and `tests/support`, so two ZDLs are two applications and that listener is a `TODO`.
 
 ## Recommendation
 

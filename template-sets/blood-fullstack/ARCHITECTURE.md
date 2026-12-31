@@ -90,6 +90,9 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 | `helpers/model.js` | helper | the view of an aggregate and of the project; refuses what is not supported (no output) |
 | `helpers/web.js` | helper | the pages of a service with `@ui`, and the data of their tests (no output) |
 | `helpers/tests.js` | helper | sample data of the tests (no output) |
+| `helpers/module.js` | helper, only `module-blood` | the name of a module, what it gives to the application, and what it refuses (no output) |
+| `module/module`, `module/migrations` | single, only `module-blood` | `<module>/module.blood`, `<module>/migrations.blood` |
+| `tests/samples` | openApiByApi, only `module-blood` | `tests/<module>/samples.blood` |
 | `runtime/**` | single, raw (`log` only with events) | `runtime/**` |
 | `project/check_listeners.sh` | single, raw (events) | `check_listeners.sh` |
 | `project/migrations` | single | `migrations.blood` |
@@ -117,6 +120,8 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **The mode of a listener is its derive**, not something of the ZDL. The file is generated once, so the change stays.
 - **`ListenerFailed` is 500**, and a variant of the error only of the aggregates that publish. It carries the name of the listener and its error, for who wants to answer something else.
 - **Two archetypes.** A project without events does not have the package `events`, its table or its log.
+- **A module is the same templates in another place.** `_space` (`helpers/model.js`) says the namespace, the folder and the schema of a ZDL. The section `module-blood` replaces it (`helpers/module.js`), so a project of one ZDL does not change. The queries name the schema, `FROM orders.customer_order`, and the migrations do not: they run with `search_path`.
+- **The migrations of a module are kept, the ones of a single project are overwritten.** A module lives longer than one generation of the application, and its next migration is written by hand in that file.
 - **Kafka and `@asyncapi` wait for a design.** A model that has them is generated, and its events stay in the local bus.
 - **A list is never optional.** One that is missing in a request is empty, so `minlength(1)` makes it required.
 - **Names.** A field with a name that Blood reserves, like `region`, is `region_` in the code and in the form. Its column and its JSON name do not change.

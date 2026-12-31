@@ -134,9 +134,28 @@ priv fn publish_placed(saved: CustomerOrder) needs { tx.Current, events.Publishe
 
 **Adding events to a project that you already generated:** copy the files of `archetypes/blood-events`, and publish in the bodies of the commands that have `withEvents`, with `tx.Current, events.Publisher` in `needs` and `events.ListenerFailed` in `fails`. A body that you already had still compiles without it, so nothing warns you: look for the new `withEvents`.
 
-**Only inside the service.** Kafka and `@asyncapi` are not supported: an event with `@asyncapi` goes only to the listeners of this process, and nothing leaves it. Neither are the events of another ZDL (`@listener(zdl: ..., event: ...)`), which leave a `TODO` in the body of the command. The plan for several modules is in [MODULES-PROPOSAL.md](MODULES-PROPOSAL.md).
+**Only inside the service.** Kafka and `@asyncapi` are not supported: an event with `@asyncapi` goes only to the listeners of this process, and nothing leaves it. The events of another ZDL (`@listener(zdl: ..., event: ...)`) need [modules](#several-zdls-in-one-application): in a project of one ZDL they leave a `TODO` in the body of the command.
 
 `sh check_listeners.sh app.main` in the container finds the listeners that no program provides. The build of this repo runs it.
+
+## Several ZDLs in one application
+
+Each ZDL is a module, generated with the section `#module-blood`. The last part of its `basePackage` is its name: `io.zenwave360.example.shop.orders` is the namespace `app.orders`, the folder `orders/` and the PostgreSQL schema `orders`. For now, `main` is written by hand.
+
+```bash
+# the ZDL of each module, and its openapi.yml, in the folder of the module: orders/, payments/...
+for module in orders payments notifications; do
+  jbang zw -p ZdlProjectPlugin zdlFile=$module/zenwave-model.zdl 'templates=<path-to>/template-sets/blood-fullstack#module-blood' targetFolder=.
+done
+```
+
+The order does not matter. `<module>/module.blood` has what the application takes from the module, and [examples/modules-by-hand](examples/modules-by-hand) is a whole application over `models/shop-modules`: copy it and change the names. By hand are `main.blood`, `migrations.blood`, `apis.blood`, `web/layout.blood` and `tests/application.blood`. A module that you forget in `main` compiles; `check_listeners.sh` finds its listeners.
+
+- **Events.** A module names the ZDL of the other one in `apis { zdl client Payments "../payments/zenwave-model.zdl" }` and listens with `@listener(zdl: Payments, event: PaymentReceived)`. The function is the same as inside a module, `AfterCommit`, and two modules can listen to each other.
+- **Migrations.** `<module>/migrations.blood` is yours: it is generated once, with the schema as migration 1, and each module has its own numbers. After a change of the model add the next migration, or, before the first database that you keep, delete the file and generate again.
+- **A module can serve nothing.** Then it has no `Http`, `Services` or `Apis`, and it is only in the first `provide` of `main`.
+- **Paths.** Two modules with `@ui` under the same path are refused by the generation, if one names the other in `apis`. A path that is in the contracts of both is found when the application starts, and `main` says which one.
+- **What a module writes outside its folder** (`runtime/`, `web/`, `tests/support.blood`, `check_listeners.sh`) is the same for all, so they can overwrite each other.
 
 ### Projects of an earlier version of this set
 

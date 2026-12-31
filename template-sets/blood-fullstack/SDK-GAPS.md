@@ -49,6 +49,13 @@ Found with SDK 2.12.0-SNAPSHOT while adding transactions, events and listeners t
 - Workaround: a second folder, `archetypes/blood-events`, that `_generate.config` copies when the ZDL has events. A user who runs only the CLI must read it in the README.
 - Suggestion: let the manifest declare the archetype files with a `when`, or document the pattern of `raw: true` with `overwrite: false` for build files.
 
+## 50. Two sections of a manifest cannot share entries
+
+- Missing: a section cannot take the entries of another one, and an alias of YAML (`- *entry`) is refused by the parser.
+- Why: `module-blood` has the entries of `backend-blood`, in the folder of the module and without `main`.
+- Workaround: the entries are written twice in `zenwave-templates.yml`, about 100 lines. A template added to one section can be forgotten in the other.
+- Suggestion: `include: [ backend-blood ]` in a section, with `remove`, as `extends` already has for the Java templates.
+
 ## Known gaps that this work met again
 
 - **29**: the reason why `listener` was not used even as a filter: a missing referenced ZDL fails the generation, and here it must be a `TODO`.
