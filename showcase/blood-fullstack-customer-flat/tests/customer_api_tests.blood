@@ -1,0 +1,253 @@
+/// Behaviour of the REST API over PostgreSQL, through the generated client. Generated once; regeneration keeps your changes.
+namespace app.customer.api
+
+test "create answers 201 with id and version, and get returns the same customer" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let made = api.create_customer(app.testing.customer("Ada"))?
+            assert (made.id ?? 0) > 0
+            assert made == CustomerDto { id: made.id, version: .Some(0), ..app.testing.customer("Ada") }
+            assert api.get_customer(made.id ?? 0)? == made
+            let raw = http.call_req(http.TestReq.post("/api/customers").json(app.testing.customer("Ada")))
+            assert raw.status == 201
+        }
+    }
+}
+
+test "create ignores the id of the body" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let made = api.create_customer(CustomerDto { id: .Some(-7), ..app.testing.customer("Ada") })?
+            assert (made.id ?? 0) > 0
+        }
+    }
+}
+
+test "an unknown id answers 404" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            assert app.testing.refusal(try api.get_customer(-1)).is_problem(404)
+            assert app.testing.refusal(try api.delete_customer(-1)).is_problem(404)
+            let change = CustomerDto { version: .Some(0), ..app.testing.customer("Ada") }
+            assert app.testing.refusal(try api.update_customer(-1, change)).is_problem(404)
+        }
+    }
+}
+
+test "update saves and increments the version" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let made = api.create_customer(app.testing.customer("Ada"))?
+            let id = made.id ?? 0
+            let saved = api.update_customer(id, CustomerDto { name: "Grace", ..made.clone() })?
+            assert saved == CustomerDto { name: "Grace", version: .Some(1), ..made }
+            assert api.get_customer(id)? == saved
+        }
+    }
+}
+
+test "of two updates from the same version one is saved and the other gets 409" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let made = api.create_customer(app.testing.customer("Ada"))?
+            let id = made.id ?? 0
+            let saved = api.update_customer(id, CustomerDto { name: "first", ..made.clone() })?
+            assert app.testing.refusal(try api.update_customer(id, CustomerDto { name: "second", ..made })).is_problem(409)
+            assert api.get_customer(id)? == saved
+        }
+    }
+}
+
+test "update without version answers 422" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let made = api.create_customer(app.testing.customer("Ada"))?
+            let id = made.id ?? 0
+            let refused = app.testing.refusal(try api.update_customer(id, app.testing.customer("Grace")))
+            assert refused.names_field("version")
+            assert api.get_customer(id)? == made
+        }
+    }
+}
+
+test "delete answers 204 and the customer is gone" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let made = api.create_customer(app.testing.customer("Ada"))?
+            let id = made.id ?? 0
+            let raw = http.call_req(http.TestReq.delete("/api/customers/$id"))
+            assert raw.status == 204
+            assert app.testing.refusal(try api.get_customer(id)).is_problem(404)
+        }
+    }
+}
+
+test "a constraint violation answers 422 and names the field" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let ok = app.testing.customer("Ada")
+            let max = app.testing.long_text(254)
+            assert api.create_customer(CustomerDto { name: max.clone(), ..ok.clone() })?.name == max
+            assert app.testing.refusal(try api.create_customer(CustomerDto { name: "", ..ok.clone() })).names_field("name")
+            assert app.testing.refusal(try api.create_customer(CustomerDto { name: app.testing.long_text(255), ..ok.clone() })).names_field("name")
+            assert app.testing.refusal(try api.create_customer(CustomerDto { name: "a\0b", ..ok.clone() })).names_field("name")
+            assert app.testing.refusal(try api.create_customer(CustomerDto { email: app.testing.long_text(255), ..ok.clone() })).names_field("email")
+            assert app.testing.refusal(try api.create_customer(CustomerDto { email: "a\0b", ..ok.clone() })).names_field("email")
+            assert app.testing.refusal(try api.create_customer(CustomerDto { email: "", ..ok.clone() })).names_field("email")
+            let made = api.create_customer(ok)?
+            let change = CustomerDto { name: "a\0b", ..made.clone() }
+            assert app.testing.refusal(try api.update_customer(made.id ?? 0, change)).names_field("name")
+        }
+    }
+}
+
+test "a malformed body answers 422" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let missing = http.call_req(http.TestReq.post("/api/customers").body_json("{\"name\":\"name\"}"))
+            assert missing.status == 422 && missing.content_type() == .Some("application/problem+json")
+            assert missing.body_text()?.contains("\"field\":\"email\"")
+            let wrong_type = http.call_req(http.TestReq.post("/api/customers").body_json("{\"name\":[],\"email\":\"a@a.a\"}"))
+            assert wrong_type.status == 422 && wrong_type.content_type() == .Some("application/problem+json")
+            assert wrong_type.body_text()?.contains("\"field\":\"name\"")
+            let broken = http.call_req(http.TestReq.post("/api/customers").body_json("{\"name\":"))
+            assert broken.status == 422 && broken.content_type() == .Some("application/problem+json")
+        }
+    }
+}
+
+test "search filters, sorts and pages" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let mark = app.testing.unique("search")?
+            for text in ["b", "a", "c"] { let _ = api.create_customer(app.testing.customer("$mark $text"))? }
+            let criteria = CustomerSearchCriteriaDto { name: .Some(mark.clone()) }
+            let first = api.search_customers(SearchCustomersQuery { limit: 2, sort: ["name:desc"] }, criteria)?
+            assert [c.name.clone() for c in first.content] == ["$mark c", "$mark b"]
+            assert first.total_elements == 3 && first.total_pages == 2 && first.number == 0 && first.size == 2
+            let second = api.search_customers(SearchCustomersQuery { page: 1, limit: 2, sort: ["name:desc"] }, criteria)?
+            assert [c.name.clone() for c in second.content] == ["$mark a"]
+            let both = CustomerSearchCriteriaDto { name: .Some(mark.clone()), email: .Some("nobody") }
+            assert api.search_customers(SearchCustomersQuery { sort: [] }, both)?.content.is_empty()
+            let wildcard = CustomerSearchCriteriaDto { name: .Some("$mark %") }
+            assert api.search_customers(SearchCustomersQuery { sort: [] }, wildcard)?.content.is_empty()
+        }
+    }
+}
+
+test "search refuses a wrong page, limit or sort" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let all = CustomerSearchCriteriaDto {}
+            assert app.testing.refusal(try api.search_customers(SearchCustomersQuery { page: -1, sort: [] }, all)).names_field("page")
+            assert app.testing.refusal(try api.search_customers(SearchCustomersQuery { limit: 0, sort: [] }, all)).names_field("limit")
+            assert app.testing.refusal(try api.search_customers(SearchCustomersQuery { limit: 201, sort: [] }, all)).names_field("limit")
+            assert app.testing.refusal(try api.search_customers(SearchCustomersQuery { sort: ["unknown"] }, all)).names_field("sort")
+            assert app.testing.refusal(try api.search_customers(SearchCustomersQuery { sort: ["name:up"] }, all)).names_field("sort")
+            let zero = CustomerSearchCriteriaDto { name: .Some("a\0b") }
+            assert app.testing.refusal(try api.search_customers(SearchCustomersQuery { sort: [] }, zero)).names_field("name")
+            assert api.search_customers(SearchCustomersQuery { page: std.i32.MAX, limit: 200, sort: [] }, all)?.content.len() == 0
+        }
+    }
+}
+
+test "a database failure answers 500 without details" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url().replace("/app", "/no_such_database"))?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            let refused = app.testing.refusal(try api.get_customer(1))
+            assert refused.is_problem(500)
+            assert refused.body == "{\"title\":\"Internal Server Error\",\"status\":500}"
+        }
+    }
+}
+
+test "a command that fails after its first write leaves nothing stored" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
+            app.migrate()?
+            let mark = app.testing.unique("rollback")?
+            provide { app.testing.FailAfterInsert, app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+                let api = CustomerApi.Http.Client { base: "http://local" }
+                assert app.testing.refusal(try api.create_customer(app.testing.customer(mark))).is_problem(500)
+            }
+            assert sql"SELECT count(*) FROM customer WHERE name = $mark".scalar<i64>()? == 0
+        }
+    }
+}
+
+priv fn create_status(text: str) -> u16 needs { http.App } { http.call_req(http.TestReq.post("/api/customers").json(app.testing.customer(text))).status }
+
+/// Creates one while the first request has its transaction open and its row in the database.
+priv fn create_meanwhile(mark: str) -> (u16, i64) needs { http.App, sql.Db, app.testing.Turn } fails { sql.Error, app.testing.TooLate } {
+    app.testing.Turn.reached(1)?
+    let status = create_status("$mark second")
+    let seen = sql"SELECT count(*) FROM customer WHERE name LIKE ${"$mark%"}".scalar<i64>()?
+    let _ = app.testing.Turn.next(1)
+    (status, seen)
+}
+
+test "two requests at the same time do not share a transaction" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Turn.Live, app.testing.FirstInsertWaits, app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp } {
+            app.migrate()?
+            let mark = app.testing.unique("parallel")?
+            let (first, (second, seen)) = all { create_status("$mark first"), create_meanwhile(mark)? }
+            // The second one commits and does not see the row of the first one, which is undone alone.
+            assert (first, second, seen) == (500, 201, 1)
+            assert sql"SELECT name FROM customer WHERE name LIKE ${"$mark%"}".scalar<str>()? == "$mark second"
+        }
+    }
+}
+
+test "a valid customer, saved and loaded, is equal to the original" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            app.migrate()?
+            let api = CustomerApi.Http.Client { base: "http://local" }
+            verify.property(seed: 360, trials: 100) { mut t =>
+                let original = CustomerDto { name: "n${t.utf8(253).replace("\0", "")}", email: "a@a.a" }
+                match try api.create_customer(original) {
+                    .Ok(made) => {
+                        let loaded = (try api.get_customer(made.id ?? 0)).ok()
+                        loaded == .Some(CustomerDto { id: made.id, version: .Some(0), ..original })
+                    }
+                    .Err(_) => false
+                }
+            }
+        }
+    }
+}
+
+test "an unknown path or method answers Problem Details" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerApi.Live, CustomerApi.Http.App, app.runtime.web.ProblemApp } {
+            let path = http.call_req(http.TestReq.get("/api/nothing-here"))
+            assert path.status == 404 && path.content_type() == .Some("application/problem+json")
+            let method = http.call_req(http.TestReq.patch("/api/customers"))
+            assert method.status == 405 && method.content_type() == .Some("application/problem+json")
+            assert (method.header("Allow") ?? "").contains("POST")
+        }
+    }
+}
