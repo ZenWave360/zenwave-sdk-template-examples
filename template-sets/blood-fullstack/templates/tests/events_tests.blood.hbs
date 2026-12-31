@@ -44,7 +44,7 @@ priv fn delivered_again(input: {{{type}}}) -> (i64, i64, events.Publication) nee
 
 test "a rollback stores no data and no publication" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let url = app.testing.own_database("events_rollback")?
+        let url = app.testing.own_database("{{{model.testDatabase}}}events_rollback")?
         provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Turn.Live, app.testing.InsertFailsOnce("event_publication"), app.testing.Backend } {
             app.migrate()?
             assert try { let _ = {{{create.fn}}}(sample("Ada"))?; false } catch { {{{model.error}}}.Database => true, e => fail e }
@@ -58,7 +58,7 @@ test "a rollback stores no data and no publication" {
 
 test "after the commit the listener runs and its work is stored" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let url = app.testing.own_database("events_delivery")?
+        let url = app.testing.own_database("{{{model.testDatabase}}}events_delivery")?
         provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Domain } {
             app.migrate()?
             let done = delivered(sample("Ada"))?
@@ -73,7 +73,7 @@ test "after the commit the listener runs and its work is stored" {
 
 test "a listener that fails does not undo the command, and is tried again" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let url = app.testing.own_database("events_retry")?
+        let url = app.testing.own_database("{{{model.testDatabase}}}events_retry")?
         provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Turn.Live, app.testing.InsertFailsOnce("{{{consumer.table}}}"), app.testing.Domain } {
             app.migrate()?
             let (ours, theirs, done) = delivered_again(sample("Ada"))?
@@ -101,7 +101,7 @@ priv layer FailsAfterPublishing(keeps: bool): {{{model.repository}}} needs { {{{
 
 test "with @commitOn the data and its events are stored, and the command fails" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let url = app.testing.own_database("events_commit_on")?
+        let url = app.testing.own_database("{{{model.testDatabase}}}events_commit_on")?
         provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Backend } {
             app.migrate()?
             let made = {{{create.fn}}}(sample("Ada"))?

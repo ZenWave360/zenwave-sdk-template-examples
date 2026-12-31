@@ -38,6 +38,12 @@ const _SQL_RESERVED = ('all analyse analyze and any array as asc asymmetric auth
   + 'localtime localtimestamp natural not notnull null offset on only or order outer overlaps placing primary references returning right select '
   + 'session_user similar some symmetric table tablesample then to trailing true union unique user using variadic verbose when where window with').split(' ');
 
+/**
+ * Where the code of a ZDL goes. A project of one ZDL has everything in `app`, and the tables without a schema.
+ * The section module-blood replaces this function (module.js): there each ZDL has a namespace, a folder and a schema of its own.
+ */
+function _space(zdl) { return { module: '', namespace: 'app', folder: '', schema: '', testing: 'app.testing', testDatabase: '' }; }
+
 function _refuse(what, why) { throw new Error('blood-fullstack: ' + what + ': ' + why); }
 function _list(value) { return value === null || value === undefined ? [] : Array.from(value); }
 function _keys(value) { return value === null || value === undefined ? [] : Object.keys(value); }
@@ -144,8 +150,8 @@ function _children(entity, zdl, namespace, scope) {
       if (x.columnName === foreign) _refuse(x.where, 'the relationship already adds this column');
     });
     const auditing = !!(owner.options && owner.options.auditing);
-    f.table = _sqlName(owner.tableName);
-    f.tableSql = f.table.replace(/\\/g, '');
+    f.table = _space(zdl).schema + _sqlName(owner.tableName);
+    f.tableSql = _sqlName(owner.tableName).replace(/\\/g, '');
     f.auditing = auditing;
     f.foreign = foreign;
     f.saveFn = 'save_' + _snake(r.fieldName);
@@ -375,7 +381,7 @@ function _body(m, method, model) {
   if (m.other) { m.unknown = true; todo.push('the model does not say what this command does'); }
   m.errors.forEach(function (x) { todo.push('fail with `' + model.error + '.' + x.name + '` when it is the case' + (x.commit ? '; what was saved before stays saved' : '')); });
   _published(m, method, model, todo);
-  _listeners(method).filter(function (x) { return x.zdl; }).forEach(function (x) { todo.push('call it when ' + x.zdl + ' publishes ' + x.event + ' (the events of another module are not supported)'); });
+  _listeners(method).filter(function (x) { return x.zdl && !_space(model.scope.zdl).module; }).forEach(function (x) { todo.push('call it when ' + x.zdl + ' publishes ' + x.event + ' (the events of another module are not supported)'); });
   m.todo = todo;
   m.absent = m.optional ? 'return .None' : 'fail ' + model.error + '.NotFound';
   m.finder = m.key ? m.key.finder : '';
@@ -410,13 +416,13 @@ function _eventOwner(event, zdl) {
 function _event(name, where, zdl, scope) {
   const event = (zdl.events || {})[name];
   if (!event) _refuse(where, 'the event ' + name + ' is not in the model');
-  const folder = _snake(_eventOwner(event, zdl).aggregates[0]);
+  const namespace = _space(zdl).namespace + '.' + _snake(_eventOwner(event, zdl).aggregates[0]);
   _values(event.fields).forEach(function (f) {
     const type = !f.isEnum && (zdl.entities || {})[f.type];
     if (type && type.options && type.options.aggregate) _refuse(name + '.' + f.name, 'an aggregate cannot be inside an event: use its fields, or @copy(' + f.type + ')');
   });
-  const fields = _fields(event, 'app.' + folder, scope || { zdl: zdl, nested: [] }, true);
-  return { name: name, type: 'app.' + folder + '.' + name, snake: _snake(name), doc: (_firstLine(event.comment || event.javadoc) || name).replace(/\.$/, ''), fields: fields };
+  const fields = _fields(event, namespace, scope || { zdl: zdl, nested: [] }, true);
+  return { name: name, type: namespace + '.' + name, snake: _snake(name), doc: (_firstLine(event.comment || event.javadoc) || name).replace(/\.$/, ''), fields: fields };
 }
 
 /**
@@ -480,8 +486,10 @@ function _listenerFns(service, model, zdl) {
     const m = model.methods.filter(function (x) { return x.name === method.name; })[0];
     _listeners(method).forEach(function (x) {
       if (!x || !x.event) _refuse(m.where, '@listener needs an event: @listener({event: SomeEvent})');
-      if (x.zdl) return; // the body of the command says so
-      const event = _event(x.event, m.where, zdl);
+      if (x.zdl && !_space(zdl).module) return; // the body of the command says so
+      const from = x.zdl ? _referenced(x.zdl, m.where, zdl) : zdl;
+      if (x.zdl && !(from.events || {})[x.event]) _refuse(m.where, 'the event ' + x.event + ' is not in the ZDL ' + x.zdl);
+      const event = _event(x.event, m.where, from);
       const custom = !!m.options.paginated || !!method.naturalId || !!method.parameterIsArray || (method.parameter ? !m.input : !m.key);
       const fn = { fn: m.fn + '_on_' + event.snake, event: event, method: m, command: m.fn, custom: custom, needsId: !custom && !!m.key, values: [], lacks: [], ignored: [], invalid: false, mapped: [] };
       if (!custom && m.input) m.input.fields.forEach(function (f) {
@@ -500,6 +508,14 @@ function _listenerFns(service, model, zdl) {
     });
   });
   return result;
+}
+
+/** The model of another ZDL, by its name in the `apis` block. Only its own declarations are there: the SDK does not process it. */
+function _referenced(name, where, zdl) {
+  const api = _values(zdl.apis).filter(function (a) { return a.type === 'zdl' && a.name === name; })[0];
+  if (!api) _refuse(where, name + ' is not a zdl of the `apis` block');
+  if (!api.model) _refuse('apis.' + name, 'the ZDL ' + api.uri + ' was not found');
+  return api.model;
 }
 
 /** The value of a field of an input taken from the event. An enum of the ZDL is another type in each aggregate. */
@@ -973,8 +989,10 @@ function aggregate(service, zdl) {
   const folder = _snake(entity.name);
   if (_FOLDER_NAMES.indexOf(folder) >= 0) _refuse(entity.name, 'the name is reserved in the generated project');
   const scope = { zdl: zdl, nested: [] };
-  const children = _children(entity, zdl, 'app.' + folder, scope);
-  const own = _fields(entity, 'app.' + folder, scope);
+  const space = _space(zdl);
+  const namespace = space.namespace + '.' + folder;
+  const children = _children(entity, zdl, namespace, scope);
+  const own = _fields(entity, namespace, scope);
   const fields = own.concat(children);
   const auditing = !!entity.options.auditing;
   fields.forEach(function (f) {
@@ -994,10 +1012,10 @@ function aggregate(service, zdl) {
   };
   const columns = ['id', 'version'].concat(fields.map(function (f) { return f.child ? f.select : f.structured ? f.column + '::text AS ' + f.column : f.column; })).join(', ');
   const model = {
-    name: entity.name, folder: folder, namespace: 'app.' + folder, service: service.name,
+    name: entity.name, folder: folder, namespace: namespace, testing: space.testing, testDatabase: space.testDatabase, service: service.name,
     label: folder.replace(/_/g, ' '),
     doc: (_firstLine(entity.javadoc) || entity.name).replace(/\.$/, ''),
-    table: _sqlName(entity.tableName), tableSql: _sqlName(entity.tableName).replace(/\\/g, ''),
+    table: space.schema + _sqlName(entity.tableName), tableSql: _sqlName(entity.tableName).replace(/\\/g, ''),
     adapter: 'Postgres' + entity.classNamePlural, repository: entity.name + 'Repository', error: entity.name + 'Error', api: entity.name + 'Api', aggregate: true,
     sort: entity.name + 'Sort', sortFn: folder + '_sort', auditing: auditing,
     fields: fields, columns: columns,
@@ -1077,6 +1095,10 @@ function usesType(name, zdl) {
 
 function aggregateFolder(service, zdl) { return aggregate(service, zdl).folder; }
 
+/** The folder of the ZDL with its last slash: '' in a project of one ZDL. */
+function root(zdl) { return _space(zdl).folder; }
+function isModule(zdl) { return !!_space(zdl).module; }
+
 function hasSearch(service, zdl) { return !!aggregate(service, zdl).search; }
 
 /** The domain of the whole project. */
@@ -1109,7 +1131,7 @@ function _tagApi(name, zdl) {
   const folder = _snake(name);
   if (!/^[a-z][a-z0-9_]*$/.test(folder) || _FOLDER_NAMES.concat(_BLOOD_WORDS).indexOf(folder) >= 0) _refuse('tag ' + name, 'the name is reserved in the generated project');
   _values(zdl.entities).forEach(function (e) { if (_snake(e.name) === folder) _refuse('tag ' + name, 'its name is the one of an aggregate, but no operation with this tag has a ZDL method'); });
-  return { folder: folder, namespace: 'app.' + folder, api: _pascal(name) + 'Api', aggregate: false, methods: [], fields: [] };
+  return { folder: folder, namespace: _space(zdl).namespace + '.' + folder, api: _pascal(name) + 'Api', aggregate: false, methods: [], fields: [] };
 }
 
 /**
@@ -1165,7 +1187,7 @@ function project(zdl) {
   const names = apis.map(function (a) { return a.namespace + '.api.' + a.api; });
   const site = webSite(zdl);
   const pages = site ? site.pages : [];
-  if (!openapi && !pages.length) _refuse('project', 'it serves nothing: declare an openapi(provider) document in `apis`, or add @ui("/path") to a service');
+  if (!openapi && !pages.length && !_space(zdl).module) _refuse('project', 'it serves nothing: declare an openapi(provider) document in `apis`, or add @ui("/path") to a service');
   pages.forEach(function (w) {
     operations.forEach(function (o) {
       const path = prefix + o.path;
@@ -1174,10 +1196,10 @@ function project(zdl) {
   });
   const mounts = apis.map(function (a, k) { return { fn: a.folder, service: names[k] }; })
     .concat(pages.map(function (w) { return { fn: w.folder + '_web', service: w.namespace + '.' + w.service }; }));
-  const app = mounts.length > 1 ? ['app.Apis.Mounted', 'app.Apis.Http.App'] : [mounts[0].service + '.Http.App'];
+  const app = mounts.length !== 1 ? ['app.Apis.Mounted', 'app.Apis.Http.App'] : [mounts[0].service + '.Http.App'];
   const base = domain(zdl);
   return {
-    hasEvents: base.hasEvents, backend: base.adapters.concat(base.listeners), repositories: base.repositories,
+    testing: _space(zdl).testing, contract: _space(zdl).folder + 'openapi.yml', hasEvents: base.hasEvents, backend: base.adapters.concat(base.listeners), repositories: base.repositories,
     apis: apis, names: names, mounts: mounts, several: mounts.length > 1, rest: apis.length > 0, prefix: prefix, operations: operations.length,
     pages: pages.length > 0, home: site ? site.home : '',
     layers: mounts.map(function (m) { return m.service + '.Live'; }).concat(app, ['app.runtime.web.ProblemApp'], site ? ['app.web.WebApp'] : []),

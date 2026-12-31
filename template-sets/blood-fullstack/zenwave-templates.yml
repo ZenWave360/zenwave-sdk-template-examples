@@ -144,3 +144,140 @@ generators:
         when: '{{#if (hasCommandTests service zdl)}}true{{/if}}'
         overwrite: false
       - { slot: single, template: templates/tests/events_tests.blood.hbs, target: tests/events_tests.blood, when: '{{#if (hasEventTests zdl)}}true{{/if}}', overwrite: false }
+
+  # One module of an application of several ZDLs. The same templates, in a namespace, a folder and a PostgreSQL schema of the module,
+  # without `main`, the migrations of the application, `apis` and the layout. What it writes outside its folder (runtime/, web/,
+  # tests/support.blood, check_listeners.sh) has nothing of the module: every module writes the same bytes.
+  # The entries are repeated because the manifest cannot share them between sections.
+  module-blood:
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    helpers:
+      - helpers/module.js    # the names of a module
+    templates:
+      - { slot: single, template: templates/module/module.blood.hbs, target: '{{root zdl}}module.blood' }
+      - { slot: single, template: templates/module/migrations.blood.hbs, target: '{{root zdl}}migrations.blood', overwrite: false }
+      - { slot: single, raw: true, template: templates/runtime/log.blood, target: runtime/log.blood, when: '{{#if (usesEvents zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/project/check_listeners.sh, target: check_listeners.sh, when: '{{#if (usesEvents zdl)}}true{{/if}}' }
+      - { slot: openApiByApi, template: templates/tests/samples.blood.hbs, target: 'tests/{{root zdl}}samples.blood', when: '{{#if (testModels zdl)}}true{{/if}}' }
+
+      # --- runtime: no entity names, copied verbatim from the reference app
+      - { slot: single, raw: true, template: templates/runtime/constraints.blood, target: runtime/constraints.blood }
+      - { slot: single, raw: true, template: templates/runtime/like.blood, target: runtime/like.blood }
+      - { slot: single, raw: true, template: templates/runtime/page.blood, target: runtime/page.blood }
+      - { slot: single, raw: true, template: templates/runtime/web/problem_app.blood, target: runtime/web/problem_app.blood }
+      - { slot: single, raw: true, template: templates/runtime/web/problems.blood, target: runtime/web/problems.blood }
+      - { slot: single, raw: true, template: templates/runtime/web/requests.blood, target: runtime/web/requests.blood }
+
+      - { slot: single, raw: true, template: templates/runtime/web/failures.blood, target: runtime/web/failures.blood, when: '{{#if (hasFailures zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/stored_json.blood, target: runtime/stored_json.blood, when: '{{#if (readsJson zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/items.blood, target: runtime/items.blood, when: '{{#if (usesType "Items" zdl)}}true{{/if}}' }
+      # the types that the model uses
+      - { slot: single, raw: true, template: templates/runtime/types/date.blood, target: runtime/date.blood, when: '{{#if (usesType "Date" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/types/instant.blood, target: runtime/instant.blood, when: '{{#if (usesType "Instant" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/types/uuid.blood, target: runtime/uuid.blood, when: '{{#if (usesType "Uuid" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/types/decimal.blood, target: runtime/decimal.blood, when: '{{#if (usesType "Decimal" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/numbers.blood, target: runtime/numbers.blood, when: '{{#if (usesType "Int" zdl)}}true{{/if}}' }
+
+
+      # --- domain, from the ZDL: one aggregate for each service
+      - { slot: service, template: templates/aggregate/entity.blood.hbs, target: '{{root zdl}}{{aggregateFolder service zdl}}/{{aggregateFolder service zdl}}.blood' }
+      - { slot: service, template: templates/aggregate/repository.blood.hbs, target: '{{root zdl}}{{aggregateFolder service zdl}}/repository.blood' }
+      - { slot: service, template: templates/aggregate/commands.blood.hbs, target: '{{root zdl}}{{aggregateFolder service zdl}}/commands.blood' }
+      - { slot: service, template: templates/aggregate/http_status.blood.hbs, target: '{{root zdl}}{{aggregateFolder service zdl}}/http_status.blood' }
+      - slot: service
+        template: templates/aggregate/enums.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/enums.blood'
+        when: '{{#if (hasEnums service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/nested.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/nested.blood'
+        when: '{{#if (hasNested service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/inputs.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/inputs.blood'
+        when: '{{#if (hasInputs service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/events.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/events.blood'
+        when: '{{#if (declaresEvents service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/listeners_bundle.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/listeners_bundle.blood'
+        when: '{{#if (hasListeners service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/listeners.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/listeners.blood'
+        when: '{{#if (hasListeners service zdl)}}true{{/if}}'
+        overwrite: false
+      - slot: service
+        template: templates/aggregate/command_bodies.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/command_bodies.blood'
+        overwrite: false
+      - slot: service
+        template: templates/aggregate/search.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/search.blood'
+        when: '{{#if (hasSearch service zdl)}}true{{/if}}'
+        overwrite: false
+
+      # --- REST API, from openapi.yml: the ZDL only gives the command of each operation
+      - slot: openApiByService
+        template: templates/api/api.blood.hbs
+        target: '{{root zdl}}{{apiFolder groupKind groupName openapi zdl}}/api/{{apiFolder groupKind groupName openapi zdl}}_api.blood'
+        when: '{{#if (hasRestApi groupKind groupName openapi zdl)}}true{{/if}}'
+      - slot: openApiByService
+        template: templates/api/dtos.blood.hbs
+        target: '{{root zdl}}{{apiFolder groupKind groupName openapi zdl}}/api/{{apiFolder groupKind groupName openapi zdl}}_dtos.blood'
+        when: '{{#if (hasRestApi groupKind groupName openapi zdl)}}true{{/if}}'
+      - slot: openApiByService
+        template: templates/api/mapping.blood.hbs
+        target: '{{root zdl}}{{apiFolder groupKind groupName openapi zdl}}/api/{{apiFolder groupKind groupName openapi zdl}}_mapping.blood'
+        when: '{{#if service}}true{{/if}}'   # an API without a ZDL service has no domain to map
+      - slot: openApiByService
+        template: templates/api/live.blood.hbs
+        target: '{{root zdl}}{{apiFolder groupKind groupName openapi zdl}}/api/{{apiFolder groupKind groupName openapi zdl}}_api_live.blood'
+        when: '{{#if (hasRestApi groupKind groupName openapi zdl)}}true{{/if}}'
+        overwrite: false
+
+      # --- pages, only of the services with @ui: HTML that calls the same commands. In these templates
+      #     `[[ ]]` is the generator and `{{ }}` is blood-html, so the HTML is the one that the project gets
+      - { slot: single, raw: true, template: templates/runtime/web/forms.blood, target: runtime/web/forms.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/web/typed.blood, target: runtime/web/typed.blood, when: '{{#if (siteHas "typed" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/web/segment.blood, target: runtime/web/segment.blood, when: '{{#if (siteEncodes zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/web/rows.blood, target: runtime/web/rows.blood, when: '{{#if (siteLists "rows" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/runtime/web/text_lines.blood, target: runtime/web/text_lines.blood, when: '{{#if (siteLists "listed" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/web/choice.blood, target: web/choice.blood, when: '{{#if (siteHas "select" zdl)}}true{{/if}}' }
+      - { slot: single, raw: true, template: templates/web/web_app.blood, target: web/web_app.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}' }
+      - slot: service
+        template: templates/web/web.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_web.blood'
+        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/web/pages.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_pages.blood'
+        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
+        overwrite: false
+      - slot: service
+        template: templates/web/live.blood.hbs
+        target: '{{root zdl}}{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_web_live.blood'
+        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
+        overwrite: false
+      - slot: service
+        template: templates/tests/web_tests.blood.hbs
+        target: 'tests/{{root zdl}}{{aggregateFolder service zdl}}_web_tests.blood'
+        when: '{{#if (hasWebTest service zdl)}}true{{/if}}'
+        overwrite: false
+
+      # --- tests: the contract and the sample data follow the model; the behaviour tests are a starting point
+      - { slot: single, template: templates/tests/support.blood.hbs, target: tests/support.blood }
+      - { slot: openApiByApi, template: templates/tests/contract_tests.blood.hbs, target: 'tests/{{root zdl}}contract_tests.blood' }
+      - slot: openApiByService
+        template: templates/tests/api_tests.blood.hbs
+        target: 'tests/{{root zdl}}{{aggregateFolder service zdl}}_api_tests.blood'
+        when: '{{#if (hasApiTests service zdl)}}true{{/if}}'
+        overwrite: false
+      - slot: service
+        template: templates/tests/command_tests.blood.hbs
+        target: 'tests/{{root zdl}}{{aggregateFolder service zdl}}_command_tests.blood'
+        when: '{{#if (hasCommandTests service zdl)}}true{{/if}}'
+        overwrite: false
+      - { slot: single, template: templates/tests/events_tests.blood.hbs, target: 'tests/{{root zdl}}events_tests.blood', when: '{{#if (hasEventTests zdl)}}true{{/if}}', overwrite: false }

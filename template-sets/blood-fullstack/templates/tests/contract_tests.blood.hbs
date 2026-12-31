@@ -1,5 +1,5 @@
 {{#with (project zdl)}}/// The service against `openapi.yml`: same methods, paths and success statuses, and nothing else.
-namespace app.testing
+namespace {{{testing}}}
 
 const METHODS: [str; 8] = ["get", "put", "post", "delete", "options", "head", "patch", "trace"]
 
@@ -65,7 +65,7 @@ fn method_word(method: http.Method) -> str {
 
 test "every operation of openapi.yml is served, and nothing else" {
     provide { std.sys.Host } {
-        let declared = declared_operations(std.sys.Fs.read_text("openapi.yml")?)?
+        let declared = declared_operations(std.sys.Fs.read_text("{{{contract}}}")?)?
         let served: Vec<str> = []
 {{~#each names}}
         for e in {{{this}}}.Http.contract().endpoints { served.push("${method_word(e.method)} ${e.path} ${e.status}") }

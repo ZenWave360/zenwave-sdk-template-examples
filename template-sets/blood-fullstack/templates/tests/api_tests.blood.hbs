@@ -6,11 +6,11 @@ test "create answers {{{createStatus}}} with id and version, and get returns the
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
+            let made = api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}("Ada"))?
             assert (made.id ?? 0) > 0
-            assert made == {{{dto}}} { id: made.id, version: .Some(0), ..app.testing.{{{model.folder}}}("Ada") }
+            assert made == {{{dto}}} { id: made.id, version: .Some(0), ..{{{model.testing}}}.{{{model.folder}}}("Ada") }
             assert api.{{{get.fn}}}(made.id ?? 0)? == made
-            let raw = http.call_req(http.TestReq.post("{{{createPath}}}").json(app.testing.{{{model.folder}}}("Ada")))
+            let raw = http.call_req(http.TestReq.post("{{{createPath}}}").json({{{model.testing}}}.{{{model.folder}}}("Ada")))
             assert raw.status == {{{createStatus}}}
         }
     }
@@ -21,7 +21,7 @@ test "create ignores the id of the body" {
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let made = api.{{{create.fn}}}({{{dto}}} { id: .Some(-7), ..app.testing.{{{model.folder}}}("Ada") })?
+            let made = api.{{{create.fn}}}({{{dto}}} { id: .Some(-7), ..{{{model.testing}}}.{{{model.folder}}}("Ada") })?
             assert (made.id ?? 0) > 0
         }
     }
@@ -37,7 +37,7 @@ test "an unknown id answers 404" {
             assert app.testing.refusal(try api.{{{remove.fn}}}(-1)).is_problem(404)
 {{~/if}}
 {{~#if update}}
-            let change = {{{dto}}} { version: .Some(0), ..app.testing.{{{model.folder}}}("Ada") }
+            let change = {{{dto}}} { version: .Some(0), ..{{{model.testing}}}.{{{model.folder}}}("Ada") }
             assert app.testing.refusal(try api.{{{update.fn}}}(-1, change)).is_problem(404)
 {{~/if}}
         }
@@ -50,7 +50,7 @@ test "update saves and increments the version" {
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
+            let made = api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}("Ada"))?
             let id = made.id ?? 0
             let saved = api.{{{update.fn}}}(id, {{{dto}}} { {{{marker.snake}}}: "Grace", ..made.clone() })?
             assert saved == {{{dto}}} { {{{marker.snake}}}: "Grace", version: .Some(1), ..made }
@@ -64,7 +64,7 @@ test "of two updates from the same version one is saved and the other gets 409" 
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
+            let made = api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}("Ada"))?
             let id = made.id ?? 0
             let saved = api.{{{update.fn}}}(id, {{{dto}}} { {{{marker.snake}}}: "first", ..made.clone() })?
             assert app.testing.refusal(try api.{{{update.fn}}}(id, {{{dto}}} { {{{marker.snake}}}: "second", ..made })).is_problem(409)
@@ -78,9 +78,9 @@ test "update without version answers 422" {
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
+            let made = api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}("Ada"))?
             let id = made.id ?? 0
-            let refused = app.testing.refusal(try api.{{{update.fn}}}(id, app.testing.{{{model.folder}}}("Grace")))
+            let refused = app.testing.refusal(try api.{{{update.fn}}}(id, {{{model.testing}}}.{{{model.folder}}}("Grace")))
             assert refused.names_field("version")
             assert api.{{{get.fn}}}(id)? == made
         }
@@ -94,7 +94,7 @@ test "delete answers {{{removeStatus}}} and the {{{model.label}}} is gone" {
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
+            let made = api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}("Ada"))?
             let id = made.id ?? 0
             let raw = http.call_req(http.TestReq.delete("{{{removePath}}}"))
             assert raw.status == {{{removeStatus}}}
@@ -109,7 +109,7 @@ test "a constraint violation answers 422 and names the field" {
         provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
-            let ok = app.testing.{{{model.folder}}}("Ada")
+            let ok = {{{model.testing}}}.{{{model.folder}}}("Ada")
 {{~#if max}}
             let max = app.testing.long_text({{{max}}})
             assert api.{{{create.fn}}}({{{dto}}} { {{{marker.snake}}}: max.clone(), ..ok.clone() })?.{{{marker.snake}}} == max
@@ -149,7 +149,7 @@ test "search filters, sorts and pages" {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let mark = app.testing.unique("search")?
-            for text in ["b", "a", "c"] { let _ = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("$mark $text"))? }
+            for text in ["b", "a", "c"] { let _ = api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}("$mark $text"))? }
             let criteria = {{{search.body.name}}} { {{{marker.snake}}}: .Some(mark.clone()) }
             let first = api.{{{search.fn}}}({{{search.queryName}}} { limit: 2, sort: ["{{{marker.name}}}:desc"] }, criteria)?
             assert [c.{{{marker.snake}}}.clone() for c in first.content{{{contentOr}}}] == ["$mark c", "$mark b"]
@@ -205,14 +205,14 @@ test "a command that fails after its first write leaves nothing stored" {
             let mark = app.testing.unique("rollback")?
             provide { app.testing.FailAfterInsert, app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
                 let api = {{{model.api}}}.Http.Client { base: "http://local" }
-                assert app.testing.refusal(try api.{{{create.fn}}}(app.testing.{{{model.folder}}}(mark))).is_problem(500)
+                assert app.testing.refusal(try api.{{{create.fn}}}({{{model.testing}}}.{{{model.folder}}}(mark))).is_problem(500)
             }
             assert sql"SELECT count(*) FROM {{{model.table}}} WHERE {{{marker.column}}} = $mark".scalar<i64>()? == 0
         }
     }
 }
 
-priv fn create_status(text: str) -> u16 needs { http.App } { http.call_req(http.TestReq.post("{{{createPath}}}").json(app.testing.{{{model.folder}}}(text))).status }
+priv fn create_status(text: str) -> u16 needs { http.App } { http.call_req(http.TestReq.post("{{{createPath}}}").json({{{model.testing}}}.{{{model.folder}}}(text))).status }
 
 /// Creates one while the first request has its transaction open and its row in the database.
 priv fn create_meanwhile(mark: str) -> (u16, i64) needs { http.App, sql.Db, app.testing.Turn } fails { sql.Error, app.testing.TooLate } {
