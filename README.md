@@ -9,7 +9,7 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | [springmvc](template-sets/springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | spring-boot | customer, ui-controls |
 | [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | spring-boot | customer, ui-controls |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
-| [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, ... |
+| [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, shop-modules (three ZDLs), ... |
 
 Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
 

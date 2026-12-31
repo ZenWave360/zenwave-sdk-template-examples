@@ -1,0 +1,32 @@
+{{#with (application zdl)}}/// What the modules serve, together. Each path is already whole, so all are mounted at the root.
+namespace app
+
+@derive(http.Api)
+pub service Apis {
+{{~#each serving}}
+    @http.mount(path: "/")
+    fn {{{this.fn}}}(mut r: http.At<{{{this.namespace}}}.Apis.Http.Routes>) -> http.Response
+{{~#unless @last}}
+{{/unless}}
+{{~/each}}
+}
+
+pub layer Apis.Mounted: Apis needs { {{#each serving}}{{{this.namespace}}}.Apis{{#unless @last}}, {{/unless}}{{/each}} } {
+{{~#each serving}}
+    fn {{{this.fn}}}(mut r: http.At<{{{this.namespace}}}.Apis.Http.Routes>) -> http.Response { {{{this.namespace}}}.Apis.Http.handle(mut r) }
+{{~/each}}
+}
+
+/// Everything that answers a request. `main` serves it, and a test mounts it.
+pub bundle Site = { {{#each serving}}{{{this.namespace}}}.Http, {{/each}}Apis.Mounted, Apis.Http.App, app.runtime.web.ProblemApp{{#if pages}}, app.web.WebApp{{/if}} }
+
+/// What to say when the paths of two modules clash. A module does not see the contracts of the others, so only the application can know.
+/// `/orders/{id}` and `/orders/{order_id}` are the same path, and the router needs one name for the parameter in both modules.
+pub fn path_clash() -> Option<str> needs { http.App } {
+    match try http.compile_app() {
+        .Err(http.RouteConflict.Duplicate { method, path, .. }) => .Some("Two modules serve the same path: $method $path")
+        .Err(http.RouteConflict.AmbiguousParam { first_path, second_path, .. }) => .Some("Two modules give another name to the same parameter of a path: $first_path and $second_path")
+        _ => .None
+    }
+}
+{{~/with}}

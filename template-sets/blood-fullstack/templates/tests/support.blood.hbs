@@ -36,7 +36,7 @@ pub fn unique(prefix: str) -> str needs { std.sys.Random } fails { std.os.Errno 
     "$prefix-${id.text()}"
 }
 
-{{#if (hasUniqueText zdl)}}/// A short text that no other test uses, for the fields that cannot be repeated.
+{{#if (or (isModule zdl) (hasUniqueText zdl))}}/// A short text that no other test uses, for the fields that cannot be repeated.
 pub fn code() -> str needs { std.sys.Random } {
     let made = try std.Uuid.v4()
     match made {
@@ -51,6 +51,7 @@ pub fn long_text(length: u64) -> str {
     for _ in 0..length { text.push("ñ") }
     text
 }
+{{~#unless (isModule zdl)}}
 {{~#each (testModels zdl)}}
 
 /// A valid {{{this.model.label}}}.
@@ -67,6 +68,7 @@ pub bundle Backend = { Domain, events.Publisher.WithoutDelivery }
 {{~else}}/// What the commands need above the database. The adapters join the transaction that a command has open.
 pub bundle Backend = { tx.CommitSignal.None, {{#each adapters}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}} }
 {{~/if}}{{/with}}
+{{~/unless}}
 
 /// Runs each statement and then fails if it was an INSERT: the write reached the database and the command fails.
 pub layer FailAfterInsert: sql.Db needs { sql.Db } {
@@ -116,7 +118,7 @@ pub layer FirstInsertWaits: sql.Db needs { sql.Db, Turn } {
     }
     ..
 }
-{{~#if (hasEvents zdl)}}
+{{~#if (or (isModule zdl) (hasEvents zdl))}}
 
 /// The first INSERT into that table reaches the database and then fails. The next ones are normal.
 pub layer InsertFailsOnce(table: str): sql.Db needs { sql.Db, Turn } {

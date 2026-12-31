@@ -1,0 +1,101 @@
+openapi: 3.0.1
+info:
+  title: "ZenWave Shop: payments"
+  version: 0.0.1
+servers:
+  - description: localhost
+    url: http://localhost:8080/api
+tags:
+  - name: "Payment"
+
+paths:
+  /payments:
+    get:
+      operationId: listPayments
+      tags: [Payment]
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/sort"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentPaginated" }
+  /payments/{id}:
+    get:
+      operationId: getPayment
+      tags: [Payment]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+  /payments/{id}/received:
+    put:
+      operationId: receivePayment
+      tags: [Payment]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+
+components:
+  schemas:
+    Payment:
+      type: object
+      x-business-entity: Payment
+      required: [orderId, customerName]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        version: { type: integer }
+        status: { $ref: "#/components/schemas/Status" }
+        orderId: { type: integer, format: int64 }
+        customerName: { type: string, minLength: 1, maxLength: 100 }
+    Status:
+      type: string
+      enum: [PENDING, RECEIVED]
+    PaymentPaginated:
+      type: object
+      properties:
+        number: { type: integer }
+        numberOfElements: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer }
+        totalPages: { type: integer }
+        content:
+          type: array
+          items: { $ref: "#/components/schemas/Payment" }
+  parameters:
+    page:
+      name: page
+      in: query
+      description: The number of results page
+      schema:
+        type: integer
+        format: int32
+        default: 0
+    limit:
+      name: limit
+      in: query
+      description: The number of results in a single page
+      schema:
+        type: integer
+        format: int32
+        default: 20
+    sort:
+      name: sort
+      in: query
+      description: Sort results by field name and direction (asc or desc)
+      schema:
+        type: array
+        items:
+          type: string

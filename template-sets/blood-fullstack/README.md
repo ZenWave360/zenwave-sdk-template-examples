@@ -134,9 +134,41 @@ priv fn publish_placed(saved: CustomerOrder) needs { tx.Current, events.Publishe
 
 **Adding events to a project that you already generated:** copy the files of `archetypes/blood-events`, and publish in the bodies of the commands that have `withEvents`, with `tx.Current, events.Publisher` in `needs` and `events.ListenerFailed` in `fails`. A body that you already had still compiles without it, so nothing warns you: look for the new `withEvents`.
 
-**Only inside the service.** Kafka and `@asyncapi` are not supported: an event with `@asyncapi` goes only to the listeners of this process, and nothing leaves it. Neither are the events of another ZDL (`@listener(zdl: ..., event: ...)`), which leave a `TODO` in the body of the command. The plan for several modules is in [MODULES-PROPOSAL.md](MODULES-PROPOSAL.md).
+**Only inside the service.** Kafka and `@asyncapi` are not supported: an event with `@asyncapi` goes only to the listeners of this process, and nothing leaves it. The events of another ZDL (`@listener(zdl: ..., event: ...)`) need [modules](#several-zdls-in-one-application): in a project of one ZDL they leave a `TODO` in the body of the command.
 
 `sh check_listeners.sh app.main` in the container finds the listeners that no program provides. The build of this repo runs it.
+
+## Several ZDLs in one application
+
+Each ZDL is a module, generated with the section `#module-blood`. The last part of its `basePackage` is its name: `io.zenwave360.example.shop.orders` is the namespace `app.orders`, the folder `orders/` and the PostgreSQL schema `orders`. The application has a ZDL that only names its modules, generated with `#application-blood`:
+
+```
+// application.zdl
+config { basePackage "io.zenwave360.example.shop" }
+apis {
+    zdl client Orders "orders/zenwave-model.zdl"
+    zdl client Payments "payments/zenwave-model.zdl"
+}
+```
+
+Copy the files of `archetypes/blood`, and over them the two of `archetypes/blood-events`: an application always has the event bus. The ZDL of each module, and its `openapi.yml`, go in the folder of the module.
+
+```bash
+set='templates=<path-to>/template-sets/blood-fullstack'
+for module in orders payments; do
+  jbang zw -p ZdlProjectPlugin zdlFile=$module/zenwave-model.zdl "$set#module-blood" targetFolder=.
+done
+jbang zw -p ZdlProjectPlugin zdlFile=application.zdl "$set#application-blood" targetFolder=.
+```
+
+The order does not matter. After a change in a module, generate that module; after adding or removing one, the application. `models/shop-modules` is a whole example of three modules, and [examples/shop-modules](examples/shop-modules) is what a developer writes in it: the bodies of two listeners and a test of the three modules together.
+
+- **Events.** A module names the ZDL of the other one in `apis { zdl client Payments "../payments/zenwave-model.zdl" }` and listens with `@listener(zdl: Payments, event: PaymentReceived)`. The function is the same as inside a module, `AfterCommit`, and two modules can listen to each other. A module that another one names must be in `application.zdl`, or the generation stops.
+- **Migrations.** `<module>/migrations.blood` is yours: it is generated once, with the schema as migration 1, and each module has its own numbers. After a change of the model add the next migration, or, before the first database that you keep, delete the file and generate again.
+- **A module can serve nothing.** Then it has no `Http`, `Services` or `Apis`. Some module must serve something.
+- **Paths.** Two modules with `@ui` under the same path are refused by the generation. It does not see the contracts of the modules, so when the paths of two contracts clash, the test `the paths of the modules do not clash` fails with a message that has the path, and `main` prints the same message and does not start. Two modules can share the start of a path, but its parameters must have the same names in both: not `/orders/{id}` and `/orders/{order_id}/shipments`.
+- **What a module writes outside its folder** (`runtime/`, `web/`, `tests/support.blood`, `check_listeners.sh`) is all that it uses, and the same for every module, so they overwrite each other without a change.
+- **Remove a module**: its line in `application.zdl`, the folders `<module>/` and `tests/<module>/`, and its link in `web/layout.blood`, which is yours. Then generate the application. A file of `runtime/` that nobody uses any more stays, and so does the schema in the database.
 
 ### Projects of an earlier version of this set
 
@@ -149,7 +181,7 @@ What this set found in the library and in the SDK: [TRANSFUSION-FEEDBACK.md](TRA
 From the repo root:
 
 ```bash
-jbang zw -p TemplateSetCheck 'templates=template-sets/blood-fullstack#backend-blood'   # static check
+jbang zw -p TemplateSetCheck 'templates=template-sets/blood-fullstack#backend-blood'   # static check; also #module-blood and #application-blood
 ./clean.sh target blood-fullstack && ./generate.sh target blood-fullstack               # generate, check, lint and test in Docker
 diff -r template-sets/blood-fullstack/templates/runtime ../blood-fullstack-reference/runtime   # the runtime is a copy of the reference app
 ```

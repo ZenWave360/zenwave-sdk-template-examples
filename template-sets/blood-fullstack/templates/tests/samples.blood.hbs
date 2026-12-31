@@ -1,0 +1,9 @@
+/// Sample data of the tests of this module.
+namespace {{{testingNamespace zdl}}}
+{{~#each (testModels zdl)}}
+
+/// A valid {{{this.model.label}}}.
+pub fn {{{this.model.folder}}}({{{this.marker.snake}}}: str) -> {{{this.model.namespace}}}.api.{{{this.dto}}} {
+    {{{this.model.namespace}}}.api.{{{this.dto}}} { {{#each this.samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
+}
+{{~/each}}

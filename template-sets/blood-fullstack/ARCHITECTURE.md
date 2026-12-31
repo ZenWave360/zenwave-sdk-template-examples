@@ -90,6 +90,12 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 | `helpers/model.js` | helper | the view of an aggregate and of the project; refuses what is not supported (no output) |
 | `helpers/web.js` | helper | the pages of a service with `@ui`, and the data of their tests (no output) |
 | `helpers/tests.js` | helper | sample data of the tests (no output) |
+| `helpers/module.js` | helper, only `module-blood` | the name of a module, what it gives to the application, and what it refuses (no output) |
+| `module/module`, `module/migrations` | single, only `module-blood` | `<module>/module.blood`, `<module>/migrations.blood` |
+| `helpers/application.js` | helper, only `application-blood` | the modules of the application, and what it refuses (no output) |
+| `application/main`, `apis`, `migrations` | single, only `application-blood` | `main.blood`, `apis.blood`, `migrations.blood` |
+| `tests/application`, `tests/application_tests` | single, only `application-blood` | `tests/` |
+| `tests/samples` | openApiByApi, only `module-blood` | `tests/<module>/samples.blood` |
 | `runtime/**` | single, raw (`log` only with events) | `runtime/**` |
 | `project/check_listeners.sh` | single, raw (events) | `check_listeners.sh` |
 | `project/migrations` | single | `migrations.blood` |
@@ -117,6 +123,10 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **The mode of a listener is its derive**, not something of the ZDL. The file is generated once, so the change stays.
 - **`ListenerFailed` is 500**, and a variant of the error only of the aggregates that publish. It carries the name of the listener and its error, for who wants to answer something else.
 - **Two archetypes.** A project without events does not have the package `events`, its table or its log.
+- **A module is the same templates in another place.** `_space` (`helpers/model.js`) says the namespace, the folder and the schema of a ZDL. The section `module-blood` replaces it (`helpers/module.js`), so a project of one ZDL does not change. The queries name the schema, `FROM orders.customer_order`, and the migrations do not: they run with `search_path`.
+- **The migrations of a module are kept, the ones of a single project are overwritten.** A module lives longer than one generation of the application, and its next migration is written by hand in that file.
+- **The application does not repeat the contracts of its modules.** The SDK does not load them, and naming them again in `application.zdl` is something to forget. So two contracts that clash are found by a generated test and at the start, not by the generation. Both use `path_clash()` over the bundle `Site`, the same one that `main` serves.
+- **Each section writes the files of `runtime/` that it uses.** A module does not depend on another one for them, so removing a module leaves the others complete.
 - **Kafka and `@asyncapi` wait for a design.** A model that has them is generated, and its events stay in the local bus.
 - **A list is never optional.** One that is missing in a request is empty, so `minlength(1)` makes it required.
 - **Names.** A field with a name that Blood reserves, like `region`, is `region_` in the code and in the form. Its column and its JSON name do not change.
