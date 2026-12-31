@@ -1,0 +1,7 @@
+// WRITTEN ONCE, owned by the project. The texts of the enum values. A value that is not here shows its name.
+fn enumText(value: string) -> string = match value {
+{{~#each (spaEnumValues zdl) as |v|}}
+  case "{{v.name}}" => "{{v.label}}",
+{{~/each}}
+  case _ => value,
+}

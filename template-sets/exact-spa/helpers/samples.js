@@ -1,0 +1,284 @@
+// Example data from the model: what the tests type and expect (tests/model.json, app.test.contract), and what the mock
+// of the API answers (mock/overlay.json). Loaded after spa.js, whose functions it uses.
+
+const _TEXTS = [ // by the name of the field
+  [/email/i, ['ada@example.com', 'alan@example.com', 'grace@example.com', 'barbara@example.com']],
+  [/card/i, ['4111111111111111', '5500000000000004', '4000000000000002', '5105105105105100']],
+  [/street|address/i, ['12 St James Square', '78 High Street', '5 Navy Yard', '32 Vassar Street']],
+  [/city/i, ['London', 'Hampton', 'Arlington', 'Cambridge']],
+  [/country/i, ['UK', 'UK', 'US', 'US']],
+  [/phone/i, ['+34600000001', '+34600000002', '+34600000003', '+34600000004']],
+  [/url|link|web/i, ['https://example.com/1', 'https://example.com/2', 'https://example.com/3', 'https://example.com/4']],
+  [/name/i, ['Ada Lovelace', 'Alan Turing', 'Grace Hopper', 'Barbara Liskov']],
+];
+const _SHAPES = ['ABC-123', 'ABC123', 'abc', 'ABC', 'AB', 'A1', '1', '12', '123', '1234', '12345', '12345678', '12345678A'];
+const _TOTAL = 53; // rows that the mock says it has: three pages
+
+function _fits(text, member) {
+  const limits = _limitsOf(member);
+  if (limits.maxlength !== undefined && text.length > limits.maxlength) return false;
+  if (limits.minlength !== undefined && text.length < limits.minlength) return false;
+  return !limits.pattern || new RegExp(limits.pattern).test(text);
+}
+
+function _sampleText(member, n) {
+  const known = _TEXTS.filter(function (t) { return t[0].test(member.name); })[0];
+  const text = known ? known[1][(n - 1) % 4] : _capital(_words(member.name)) + ' ' + n;
+  if (_fits(text, member)) return text;
+  const limits = _limitsOf(member);
+  let longer = text;
+  while (longer.length < (limits.minlength || 0)) longer += ' and more words';
+  const found = [text.slice(0, limits.maxlength || text.length), longer.slice(0, limits.minlength || 0)].concat(_SHAPES)
+    .filter(function (t) { return t !== '' && _fits(t, member); })[0];
+  if (!found) throw new Error('no example text for ' + member.name + ' with the pattern ' + member.pattern + ': add one to _SHAPES of helpers/samples.js');
+  return found;
+}
+
+function _sampleNumber(member, n) {
+  const limits = _limitsOf(member);
+  const value = (limits.min !== undefined ? limits.min : 1) + n - 1;
+  return limits.max !== undefined && value > limits.max ? limits.max : value;
+}
+
+function _sampleValue(member, n, zdl) {
+  if (member.name === 'id') return member.isNumber ? n : 'id-' + n;
+  if (member.name === 'version' && member.technical) return 3;
+  if (member.isEnum) {
+    const names = _enumNames(member.type, zdl);
+    return names[(n - 1) % names.length];
+  }
+  if (member.isBoolean) return n % 2 === 1;
+  if (member.isNumber) return _sampleNumber(member, n);
+  const day = '2027-01-1' + (n % 10);
+  if (member.type === 'LocalDate') return day;
+  if (member.type === 'LocalTime') return '10:00:00';
+  if (member.type === 'LocalDateTime') return day + 'T10:00:00';
+  if (/^(Instant|ZonedDateTime|OffsetDateTime)$/.test(member.type)) return day + 'T10:00:00Z';
+  return _sampleText(member, n);
+}
+
+// The record number n of a type, as the API answers it. `state` is the value of the field of @lifecycle.
+function _sample(typeName, n, zdl, lifecycle, state) {
+  const record = {};
+  _members(typeName, zdl, []).forEach(function (m) {
+    if (m.nested) {
+      if (!m.isArray) {
+        if (m.required) record[m.name] = _sample(m.nested, n, zdl);
+        return;
+      }
+      const count = Math.min(Math.max(_limit(m, 'minlength') || 0, n % 2 + 1), _maxOf(m));
+      record[m.name] = [];
+      for (let i = 0; i < count; i++) record[m.name].push(_sample(m.nested, n + i, zdl));
+      return;
+    }
+    const value = _sampleValue(m, n, zdl);
+    record[m.name] = m.isArray ? [value] : value;
+  });
+  if (lifecycle && record[lifecycle.field] !== undefined) record[lifecycle.field] = state || lifecycle.initial;
+  return record;
+}
+
+function _samplesOf(p, zdl) {
+  const row = p.list ? p.list.row : p.entity;
+  const rows = [1, 2, 3, 4].map(function (n) { return _sample(row, n, zdl, row === p.entity ? p.lifecycle : null); });
+  const names = p.lifecycle ? [p.lifecycle.initial].concat(p.lifecycle.values.filter(function (v) { return v !== p.lifecycle.initial; })) : ['one'];
+  return { rows: rows, states: names.map(function (state) { return { name: state, value: _sample(p.entity, 1, zdl, p.lifecycle, state) }; }) };
+}
+
+function _allows(command, state) {
+  return command.states.length === 0 || command.states.map(String).indexOf(state) >= 0;
+}
+
+// --- The mock
+
+function _mockPage(rows, total) {
+  return { number: 0, numberOfElements: rows.length, size: 25, totalElements: total, totalPages: Math.ceil(total / 25), content: rows };
+}
+
+function _mockResponses(op, examples, errors, zdl) {
+  const problem = { '$ref': '#/components/responses/Problem' };
+  const responses = { '400': problem, '404': problem, '409': problem, '500': problem };
+  if (examples) responses[op.status] = { content: { 'application/json': { examples: examples } } };
+  errors.forEach(function (e) {
+    if (!responses[e.status] || responses[e.status] === problem) {
+      responses[e.status] = { description: 'Refused', content: { 'application/json': { schema: { type: 'object' }, examples: {} } } };
+    }
+    const value = { status: Number(e.status), title: e.name, detail: e.label + ' (from the mock)', error: e.name };
+    if (e.output) value.data = _sample(e.name, 1, zdl);
+    responses[e.status].content['application/json'].examples[e.name] = { value: value };
+  });
+  return responses;
+}
+
+// What the mock needs and the OpenAPI does not have, for scripts/mock-spec.mjs: examples, errors, and no sign-in.
+function spaMock(zdl) {
+  const paths = {};
+  const add = function (op, examples, errors) {
+    paths[op.path] = paths[op.path] || {};
+    paths[op.path][op.verb.toLowerCase()] = { responses: _mockResponses(op, examples, errors, zdl) };
+  };
+  spaPlans(zdl).forEach(function (p) {
+    const samples = _samplesOf(p, zdl);
+    const states = {};
+    samples.states.forEach(function (s) { states[s.name] = { value: s.value }; });
+    if (p.list) {
+      const plain = p.list.op.isArray;
+      add(p.list.op, { page: { value: plain ? samples.rows : _mockPage(samples.rows, _TOTAL) }, empty: { value: plain ? [] : _mockPage([], 0) } }, []);
+    }
+    if (p.get) add({ verb: p.get.verb, path: p.get.path, status: '200' }, states, []);
+    p.commands.forEach(function (c) {
+      const answer = !c.returnsRecord ? null : c.returnsEntity ? states : { one: { value: _sample(c.returns, 1, zdl) } };
+      add(c, answer, c.errors);
+    });
+  });
+  const problem = {
+    description: 'Error',
+    content: { 'application/json': {
+      schema: { type: 'object', properties: { status: { type: 'integer' }, title: { type: 'string' } } },
+      example: { status: 500, title: 'Answer requested from the mock' },
+    } },
+  };
+  return JSON.stringify({ security: [], paths: paths, components: { responses: { Problem: problem } } }, null, 2);
+}
+
+// --- tests/model.json
+
+function _controlTest(f, zdl) {
+  const value = _sampleValue(f.member, 1, zdl);
+  return {
+    name: f.name, kebab: f.kebab, label: f.label, kind: f.kind, required: f.required, typed: f.typed, limits: _limitsOf(f.member),
+    value: f.isCheckbox ? value : String(value),
+  };
+}
+
+function _formTest(f, zdl) {
+  const controls = function (fields) { return fields.map(function (m) { return _controlTest(m, zdl); }); };
+  return {
+    validator: 'validate' + f.name, isEntity: f.isEntity, fields: controls(f.fields),
+    rows: f.rows.map(function (r) { return { name: r.name, kebab: r.kebab, label: r.label, min: r.min, max: r.max, fields: controls(r.fields) }; }),
+  };
+}
+
+function _titleText(title, record) {
+  return String(title.field === 'id' || record[title.field] === undefined ? '#' + record.id : record[title.field]);
+}
+
+function _serviceTest(p, zdl) {
+  const samples = _samplesOf(p, zdl);
+  const id = p.idText ? 'id-1' : '1';
+  const route = function (name) {
+    const found = p.routes.filter(function (r) { return r.name === name; })[0];
+    return found ? found.path.replace(/^"([^"]*)".*$/, '$1').replace(/:id: \w+/, id) : null;
+  };
+  const list = !p.list ? null : {
+    method: p.list.method, route: p.ui, verb: p.list.op.verb, path: p.list.op.path, paged: p.list.paged, sizeParam: p.list.sizeParam,
+    inBody: p.list.inBody, links: p.list.links, titleKebab: p.list.titleKebab, total: p.list.op.isArray ? samples.rows.length : _TOTAL,
+    titles: samples.rows.map(function (r) { return _titleText(p.list.title, r); }), ids: samples.rows.map(function (r) { return String(r.id); }),
+    criteria: p.list.criteria.map(function (c) {
+      const value = _sampleValue(c.member, 1, zdl);
+      return { name: c.name, kebab: c.kebab, isSelect: c.isSelect, value: String(value), sent: value };
+    }),
+    remove: p.list.remove ? p.list.remove.method : null,
+  };
+  const get = !p.get ? null : {
+    method: p.get.method, route: route(p.one), path: p.get.path, title: _titleText(p.title, samples.states[0].value),
+    states: samples.states.map(function (s) { return s.name; }),
+  };
+  const commands = p.commands.map(function (c) {
+    const page = p.formPages.filter(function (o) { return o.c === c; })[0];
+    return {
+      method: c.method, id: c.id, opener: page ? c.id : p.kebab + '.detail.' + c.short, role: c.role, label: c.label, title: c.title,
+      verb: c.verb, path: c.path, status: Number(c.status), states: samples.states.map(function (s) { return s.name; }).filter(function (s) { return _allows(c, s); }),
+      opensDetail: c.opensDetail, route: page ? route(c.method) : null, form: page ? c.kebab : null,
+      titleId: page ? page.f.idKebab + '.form.title' : null, model: page ? _formTest(page.f, zdl) : null,
+      errors: c.errors.map(function (e) { return { name: e.name, label: e.label, status: Number(e.status), commits: e.commits, hasData: !!e.detailText }; }),
+    };
+  });
+  return {
+    entity: p.entity, kebab: p.kebab, label: p.label, Label: p.Label, labelMany: p.labelMany, id: id, homeId: p.list ? 'home.' + p.kebabMany : null,
+    list: list, get: get, commands: commands,
+  };
+}
+
+// what tests/*.test.mjs need to know about the model
+function spaTestModel(zdl) {
+  return JSON.stringify({ services: spaPlans(zdl).map(function (p) { return _serviceTest(p, zdl); }) }, null, 2);
+}
+
+// --- app.test.contract
+
+// Contract sees every member of a record, null when it is absent
+function _asContract(typeName, record, zdl) {
+  const out = {};
+  _members(typeName, zdl, []).forEach(function (m) {
+    const value = record[m.name];
+    if (value === undefined) out[m.name] = m.isArray ? [] : null;
+    else if (!m.nested) out[m.name] = value;
+    else out[m.name] = m.isArray ? value.map(function (v) { return _asContract(m.nested, v, zdl); }) : _asContract(m.nested, value, zdl);
+  });
+  return out;
+}
+
+// what the function of a command answers in app.ts; `error` is the one that refuses it, or null
+function _replyOf(c, value, error, zdl) {
+  if (!c.hasErrors) return JSON.stringify(value);
+  const reply = { error: error ? error.name : '', detail: error ? 'Refused by the test' : '', value: error ? null : value };
+  c.errors.filter(function (e) { return e.output; }).forEach(function (e) {
+    reply[e.one] = error && e.name === error.name ? _asContract(e.name, _sample(e.name, 1, zdl), zdl) : null;
+  });
+  return JSON.stringify(reply);
+}
+
+function _count(from, to) {
+  const numbers = [];
+  for (let n = from; n < to; n++) numbers.push(n);
+  return numbers;
+}
+
+// The rows of a form in a test. It opens with `min` rows, and the test makes one when there is none.
+function _rowsTest(r) {
+  const first = Math.max(r.min, 1);
+  const typed = r.fields.filter(function (f) { return f.typed; });
+  return {
+    kebab: r.kebab, min: r.min, max: r.max, adds: _count(r.min, first), field: typed[0], typed: typed, keys: _count(0, first),
+    required: r.fields.filter(function (f) { return f.required; }),
+    small: r.max <= 10 && r.max > first, toMax: r.max <= 10 ? _count(first, r.max) : [], last: r.max - 1,
+    moves: typed.length > 0 && r.max > first && r.min <= 1, second: first,
+  };
+}
+
+function spaTests(zdl) {
+  return spaPlans(zdl).map(function (p) {
+    const samples = _samplesOf(p, zdl);
+    const m = _serviceTest(p, zdl);
+    const entity = function (state) { return JSON.stringify(_asContract(p.entity, state.value, zdl)); };
+    const page = function (rows, total) {
+      return JSON.stringify({ content: rows, number: 0, size: 25, totalElements: total, totalPages: Math.ceil(total / 25) });
+    };
+    const onDetail = m.commands.filter(function (c) { return c.role !== 'create'; });
+    return {
+      p: p, m: m, one: entity(samples.states[0]), title: m.get ? _quote(m.get.title) : '', rowTitle: m.list ? _quote(m.list.titles[0]) : '',
+      page: p.list ? page(samples.rows.map(function (r) { return _asContract(p.list.row, r, zdl); }), _TOTAL) : '',
+      empty: page([], 0), total: _TOTAL, pages: Math.ceil(_TOTAL / 25),
+      states: onDetail.length === 0 ? [] : samples.states.map(function (s) {
+        return { name: s.name, json: entity(s), buttons: onDetail.map(function (c) {
+          return { id: c.opener, has: c.states.indexOf(s.name) >= 0 ? 'has' : 'missing' };
+        }) };
+      }),
+      commands: p.commands.map(function (c, i) {
+        const model = m.commands[i].model;
+        const state = samples.states.filter(function (s) { return _allows(c, s.name); })[0] || samples.states[0];
+        const value = !c.returnsRecord ? true
+          : c.returnsEntity ? _asContract(p.entity, state.value, zdl) : _asContract(c.returns, _sample(c.returns, 1, zdl), zdl);
+        const fields = model ? model.fields : [];
+        return {
+          c: c, m: m.commands[i], state: entity(state), answer: _replyOf(c, value, null, zdl),
+          refusals: c.errors.map(function (e) { return { name: e.name, label: e.label, json: _replyOf(c, value, e, zdl) }; }),
+          rows: model ? model.rows.map(_rowsTest) : [],
+          typed: fields.filter(function (f) { return f.typed; }), required: fields.filter(function (f) { return f.required; }),
+          startsEmpty: !!model && !c.isUpdate, // an edit starts with valid values
+        };
+      }),
+    };
+  });
+}

@@ -1,0 +1,50 @@
+// Prepares the copy of a ZDL that a generated project keeps: node prepare-model.mjs <zdl> --apis | --http
+//   - --apis: adds `apis { openapi(provider) ... }` when the model has none: the templates read the OpenAPI through it
+//   - --http (before it, when the model has no openapi.yml): adds @rest, @get, @post... to the @ui services without them, because
+//     ZDLToOpenAPIPlugin writes no operation for a method without an HTTP annotation
+import { readFileSync, writeFileSync } from "node:fs";
+
+const [file, step] = process.argv.slice(2);
+let text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+
+if (step === "--apis" && !/openapi\(provider\)/.test(text)) {
+  const config = /^config\s*\{[\s\S]*?^\}\n/m;
+  if (!config.test(text)) throw new Error(`${file}: no config block`);
+  text = text.replace(config, (block) => `${block}\napis {\n    openapi(provider) RestApi {\n        uri "openapi.yml"\n    }\n}\n`);
+}
+
+const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+
+function http({ name, params, result, annotations, aggregate }) {
+  const args = params.split(",").map((p) => p.trim()).filter(Boolean);
+  if (annotations.includes("@paginated") || /^\w+\[\]/.test(result)) return args.length ? '@post({path: "/search", status: 200})' : "@get";
+  if (args[0] !== "id") return "@post";
+  if (args.length === 1 && !annotations.includes("@transition")) {
+    if (/^(delete|remove)/.test(name)) return '@delete("/{id}")';
+    if (/^\w+\?/.test(result) || /^(get|find|read|load)/.test(name)) return '@get("/{id}")';
+  }
+  if (args[1] === aggregate || /^update/.test(name)) return '@put("/{id}")';
+  return `@post({path: "/{id}/${kebab(name.replace(aggregate, ""))}", status: 200})`;
+}
+
+if (step === "--http") {
+  const service = /((?:^@.*\n)*)^service\s+\w+\s+for\s+\((\w+)[^)]*\)\s*\{\n([\s\S]*?)^\}/gm;
+  text = text.replace(service, (whole, head, aggregate, body) => {
+    const ui = /^@ui\("([^"]+)"\)/m.exec(head);
+    if (!ui || head.includes("@rest")) return whole;
+    let annotations = "";
+    const lines = body.split("\n").flatMap((line) => {
+      const method = /^(\s*)(\w+)\(([^)]*)\)\s*(.*)$/.exec(line);
+      if (!method) {
+        if (line.trim().startsWith("@")) annotations += line;
+        return [line];
+      }
+      const own = annotations;
+      annotations = "";
+      const [, indent, name, params, result] = method;
+      return own.includes("@listener") ? [line] : [indent + http({ name, params, result, annotations: own, aggregate }), line];
+    });
+    return `@rest("${ui[1]}")\n${whole.replace(body, () => lines.join("\n"))}`;
+  });
+}
+writeFileSync(file, text);

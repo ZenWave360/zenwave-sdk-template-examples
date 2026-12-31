@@ -11,6 +11,7 @@
 #   2. prepare: copy the model and the contracts the stack reads (_generate.config)
 #   3. generate with the set and the generators it builds on (_generate.config)
 #   4. build: main and test sources compile (generated tests are not run: many need data the model does not give)
+#      Exception: exact-spa also runs its tests, that need no server; it needs the Exact toolchain in the PATH
 #      Exception: blood also runs its tests, in Docker against PostgreSQL. What the toolchain can verify is the point of that set.
 # When <target> is tracked by this repo (showcase/), steps 1 and 2-4 are committed separately,
 # so the diff of the second commit is what the template set generates. Run ./clean.sh first.
@@ -36,6 +37,17 @@ build() { # $1 archetype, in the project folder
       docker compose run --rm -T blood sh -c "blood pkg fetch && blood check && blood lint && { [ ! -f check_listeners.sh ] || sh check_listeners.sh app.main; } && blood test" || rc=$?
       docker compose down --remove-orphans # some Compose versions ignore run --rm. Keeps the volumes: the next build is incremental
       return $rc ;;
+    exact) # four checks at the same time. The browser tests are not run here: npm ci && npm run test:browser
+      local names=(check unit test build) pids=() rc=0 i
+      mkdir -p target
+      exact check web >target/check.log 2>&1 & pids+=($!)
+      npm run -s test:unit >target/unit.log 2>&1 & pids+=($!)
+      exact test >target/test.log 2>&1 & pids+=($!)
+      exact --static-web build . --out dist >target/build.log 2>&1 & pids+=($!)
+      for i in 0 1 2 3; do
+        if wait "${pids[$i]}"; then echo "  ${names[$i]}: ok"; else echo "  ${names[$i]}: FAILED"; cat "target/${names[$i]}.log" >&2; rc=1; fi
+      done
+      return $rc ;;
   esac
 }
 
@@ -59,6 +71,7 @@ one() { # $1 set, $2 model (in a subshell: each _generate.config defines its own
   source "$SETDIR/_generate.config"
   [ -d "$ROOT/models/$MODEL" ] || { echo "no model: models/$MODEL" >&2; return 1; }
   [ "$ARCHETYPE" != blood ] || docker info >/dev/null 2>&1 || { echo "$SET needs Docker, and it is not running: start it and try again" >&2; return 1; }
+  [ "$ARCHETYPE" != exact ] || command -v exact >/dev/null || { echo "$SET needs the Exact toolchain, and there is no 'exact' in the PATH: source its env.sh and try again. See template-sets/$SET/README.md" >&2; return 1; }
   local out="$TARGET/$SET-$MODEL" name="${TARGET#$ROOT/}/$SET-$MODEL"
   [ ! -e "$out" ] || { echo "$name exists: run ./clean.sh first" >&2; return 1; }
   echo "generate: $SET + models/$MODEL + archetypes/$ARCHETYPE -> $name"

@@ -1,0 +1,38 @@
+{{~assignRoot "plans" (spaPlans zdl)~}}
+// REGENERATED from the @ui services of the ZDL, do not edit. The routes, and what more than one screen shares.
+use { HomePage } from "./views/home.contract"
+{{~#each plans as |p|}}
+use { {{p.pageNames}} } from "./behavior/{{p.kebab}}-pages.contract"
+{{~/each}}
+
+routes nav:
+  home "/" HomePage{{#if plans}}:{{/if}}
+{{~#each plans as |p|}}
+{{~#each p.routes as |r|}}
+  {{r.indent}}{{r.name}} {{{r.path}}} {{r.page}}{{r.end}}
+{{~/each}}
+{{~/each}}
+
+component App:
+  // Every write moves it, and the reads of the open screens ask again: a command can change more than its own screen.
+  state revision = 0
+  action changed:
+    revision = revision + 1
+  action follow(url: string):
+    nav = go(nav, url)
+  // Only this file can assign `nav`, so the behaviour components navigate through these.
+  action goTo(url: string):
+    nav = go(nav, url)
+  action replaceWith(url: string):
+    nav = replace(nav, url)
+  action goBack:
+    nav = back(nav)
+  provide:
+    revision
+    changed
+    goTo
+    replaceWith
+    goBack
+  view:
+    main navigationKey=`${top(nav).id}` navigate=follow width="100%":
+      outlet

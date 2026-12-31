@@ -1,0 +1,65 @@
+{{~assignRoot "p" (spaPlan service zdl)~}}
+// REGENERATED from the operations of the OpenAPI, do not edit. One function for each operationId of {{p.labelMany}}.
+// `_revision` is not sent: a new value makes Contract ask again after a write.
+import * as http from "./http.ts";
+import type * as t from "./{{p.kebab}}-types.ts";
+{{#each p.types as |t|}}
+const read{{t.name}} = (json: http.Wire<t.{{t.name}}>): t.{{t.name}} => ({
+{{~#each t.fields as |m|}}
+  {{m.name}}: {{{m.read}}},
+{{~/each}}
+});
+{{/each}}
+{{~#each p.drafts as |d|}}
+const body{{d.name}} = (draft: t.{{d.name}}) =>
+  http.body({{#if d.from}}draft.from{{else}}null{{/if}}, {
+{{~#each d.fields as |m|}}
+    {{m.name}}: {{{m.body}}},
+{{~/each}}
+{{~#each d.rows as |r|}}
+    {{r.name}}: draft.{{r.name}}.map(body{{r.draft}}),
+{{~/each}}
+  }, [{{{d.readOnly}}}]);
+{{/each}}
+{{~#if p.list}}
+export async function {{p.list.method}}({{#if p.list.hasCriteria}}criteria: t.{{p.list.criteriaType}}, {{/if}}page: number, _revision: number): Promise<t.{{p.list.pageType}}> {
+  const url = `{{{p.list.op.path}}}`{{#if p.list.query}} + http.query({{{p.list.query}}}){{/if}};
+{{~#if p.list.inBody}}
+  const criteriaBody = http.body(null, {
+{{~#each p.list.criteria as |m|}}
+    {{m.name}}: {{{m.send}}},
+{{~/each}}
+  }, []);
+{{~/if}}
+  return http.page(await http.json("{{p.list.op.verb}}", url{{#if p.list.inBody}}, criteriaBody{{/if}}), page, read{{p.list.row}});
+}
+{{/if}}
+{{~#if p.get}}
+export async function {{p.get.method}}(id: {{p.idType}}, _revision: number): Promise<t.{{p.entity}}> {
+  return read{{p.entity}}(await http.json("{{p.get.verb}}", {{{p.get.url}}}));
+}
+{{/if}}
+{{~#each p.commands as |c|}}
+export async function {{c.method}}({{#if c.hasId}}id: {{p.idType}}{{#if c.input}}, {{/if}}{{/if}}{{#if c.input}}draft: t.{{c.draft}}{{/if}}): Promise<{{{c.promise}}}> {
+{{~#if c.hasErrors}}
+  const reply = await http.command("{{c.verb}}", {{{c.url}}}, {{#if c.input}}body{{c.draft}}(draft){{else}}undefined{{/if}}, [{{{c.errorNames}}}]);
+  return {
+    error: reply.error,
+    detail: reply.detail,
+    value: reply.error === "" ? {{#if c.returnsRecord}}read{{c.returns}}(reply.json){{else}}true{{/if}} : null,
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+    {{e.one}}: reply.error === "{{e.name}}" ? read{{e.name}}(reply.data) : null,
+{{~/if}}
+{{~/each}}
+  };
+{{~else}}
+{{~#if c.returnsRecord}}
+  return read{{c.returns}}(await http.json("{{c.verb}}", {{{c.url}}}{{#if c.input}}, body{{c.draft}}(draft){{/if}}));
+{{~else}}
+  await http.call("{{c.verb}}", {{{c.url}}}{{#if c.input}}, body{{c.draft}}(draft){{/if}});
+  return true;
+{{~/if}}
+{{~/if}}
+}
+{{/each}}

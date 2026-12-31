@@ -1,0 +1,87 @@
+{{~assignRoot "p" (spaPlan service zdl)~}}
+// REGENERATED from {{p.get.method}}{{#each p.buttons as |c|}}, {{c.method}}{{/each}}: do not edit. State and actions of one {{p.label}}.
+// No markup: what it shows is the content of the slot. `can...` follows the @transition of each command.
+use { {{p.detailTypes}} } from "./{{p.kebab}}-types.contract"
+
+component {{p.entity}}DetailModel(id: {{p.idType}}):
+  inject:
+    revision: number
+    changed: action()
+    goTo: action(string)
+  resource {{p.one}} = {{p.get.method}}(id) with revision as shape {{p.entity}}
+{{~#each p.buttons as |c|}}
+{{~#if c.hasErrors}}
+  state {{c.method}}Refused = ""
+  state {{c.method}}RefusedDetail = ""
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+  state {{e.one}}: {{e.name}}? = none
+{{~/if}}
+{{~/each}}
+{{~/if}}
+  mutation {{c.method}}Sent as shape {{c.reply}} then on{{c.Method}}
+{{~/each}}
+  action reload:
+    refresh {{p.one}}
+{{~#each p.buttons as |c|}}
+  action confirm{{c.Method}}:
+{{~#if c.hasErrors}}
+    {{c.method}}Refused = ""
+{{~/if}}
+    send {{c.method}}Sent = {{c.method}}(id)
+{{~#if c.hasErrors}}
+  action on{{c.Method}}(reply: {{c.reply}}):
+    if reply.error == "":
+      changed()
+{{~#if c.isDelete}}
+      goTo(path("{{#if p.list}}{{p.many}}{{else}}home{{/if}}"))
+{{~/if}}
+    else:
+{{~#if c.commitTest}}
+      if {{{c.commitTest}}}:
+        changed()
+{{~/if}}
+      {{c.method}}Refused = reply.error
+      {{c.method}}RefusedDetail = reply.detail
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+      {{e.one}} = reply.{{e.one}}
+{{~/if}}
+{{~/each}}
+{{~else}}
+  action on{{c.Method}}:
+    changed()
+{{~#if c.isDelete}}
+    goTo(path("{{#if p.list}}{{p.many}}{{else}}home{{/if}}"))
+{{~/if}}
+{{~/if}}
+{{~/each}}
+  slot:
+    {{p.one}}
+    loaded = {{p.one}} is Ok
+    loading = pending({{p.one}})
+    loadError = match failure({{p.one}}) { case some(e) => e.code, case none => "" }
+    reload
+{{~#each p.links as |c|}}
+    can{{c.Method}} = {{{c.guard}}}
+{{~/each}}
+{{~#each p.buttons as |c|}}
+    can{{c.Method}} = {{{c.guard}}}
+    confirm{{c.Method}}
+    {{c.method}}Error = match failure({{c.method}}Sent) { case some(e) => e.code, case none => "" }
+{{~#if c.hasErrors}}
+    {{c.method}}Refused
+    {{c.method}}RefusedDetail
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+    {{e.one}}
+{{~/if}}
+{{~/each}}
+{{~/if}}
+{{~/each}}
+{{~#if p.buttons}}
+    busy = {{#each p.buttons as |c|}}pending({{c.method}}Sent){{#unless @last}} || {{/unless}}{{/each}}
+{{~/if}}
+  view:
+    column width="100%":
+      children

@@ -1,0 +1,167 @@
+{{~assignRoot "p" x.p~}}
+{{~assignRoot "f" x.f~}}
+// WRITTEN ONCE, owned by the project. How the form of {{f.methods}} looks: it reads the state of {{f.name}}FormModel and calls its actions.
+use { Card, {{#if f.rows}}Control, Danger, {{/if}}{{#if f.hasCheckboxes}}CheckboxField, {{/if}}{{#if f.hasFields}}Field, {{/if}}{{#if f.rows}}FieldError, {{/if}}FormButtons, Page, Problem{{#if f.errors}}, Refusal{{/if}}{{#if f.hasSelects}}, SelectField{{/if}}, errorOf{{#if f.showsNumbers}}, numberText{{/if}} } from "./parts.contract"
+use { PendingRules } from "./pending-rules.contract"
+use { Violation } from "../behavior/violation.contract"
+use { {{f.draft}}{{#each f.selects as |s|}}, {{s.name}}{{/each}} } from "../behavior/{{f.kebab}}-form.contract"
+{{~#if f.errorTypes}}
+use { {{f.errorTypes}} } from "../behavior/{{p.kebab}}-types.contract"
+{{~/if}}
+
+fn titleOf(command: string) -> string = match command {
+{{~#each f.commands as |c|}}
+  case "{{c.method}}" => "{{c.title}}",
+{{~/each}}
+  case _ => "{{p.Label}}",
+}
+
+// the start of the ids of UI-CONVENTIONS.md
+fn idOf(command: string) -> string = match command {
+{{~#each f.commands as |c|}}
+  case "{{c.method}}" => "{{c.kebab}}",
+{{~/each}}
+  case _ => command,
+}
+
+component {{f.name}}FormView:
+  inject:
+    command: string
+    draft: {{f.draft}}
+    violations: Violation[64]
+{{~#each f.fields as |m|}}
+    set{{m.Name}}: action({{m.draftType}})
+{{~/each}}
+{{~#each f.rows as |r|}}
+    add{{r.One}}: action()
+    canAdd{{r.One}}: bool
+    remove{{r.One}}: action(number)
+    canRemove{{r.One}}: bool
+{{~#each r.setters as |s|}}
+    {{s.name}}: action(number, {{s.type}})
+{{~/each}}
+{{~/each}}
+    touch: action(string)
+    submit: action()
+    cancel: action()
+    saving: bool
+    saveError: string
+{{~#if f.errors}}
+    refused: string
+    refusedDetail: string
+{{~#each f.errors as |e|}}
+{{~#if e.output}}
+    {{e.one}}: {{e.name}}?
+{{~/if}}
+{{~/each}}
+{{~/if}}
+  derive form = idOf(command)
+  view:
+    Page(title=titleOf(command), titleId="{{f.idKebab}}.form.title"):
+      if saveError != "":
+        Problem(id=`${form}.error`, code=saveError)
+{{~#each f.errors as |e|}}
+      if refused == "{{e.name}}":
+        Refusal(id=`${form}.refused`, title="{{e.label}}", detail={{#if e.detailText}}(match {{e.one}} { case some(e) => {{{e.detailText}}}, case none => refusedDetail }){{else}}refusedDetail{{/if}})
+{{~/each}}
+      PendingRules(method=command)
+      column gap=16 role="form" aria-label=titleOf(command) testId=`{{p.serviceId}}.${form}`:
+{{~#if f.fields}}
+        row gap=12 flex-wrap="wrap" style=[Card]:
+{{~#each f.fields as |m|}}
+{{~#if m.isField}}
+          Field(
+            id=`${form}.{{m.kebab}}`,
+            label="{{m.label}}",
+            value=draft.{{m.name}},
+            error=errorOf(violations, "{{m.name}}", "{{m.label}}"),
+            input=set{{m.Name}},
+            blur=touch("{{m.name}}"),
+            required={{m.required}},
+{{~#if (eq m.kind "date")}}
+            kind="date",
+{{~/if}}
+{{~#if (eq m.kind "number")}}
+            keyboard="decimal",
+{{~/if}}
+            submit=submit
+          )
+{{~/if}}
+{{~#if m.isSelect}}
+          SelectField(
+            id=`${form}.{{m.kebab}}`,
+            label="{{m.label}}",
+            value=draft.{{m.name}},
+            options={{m.optionsName}},
+            change=set{{m.Name}},
+            required={{m.required}}
+          )
+{{~/if}}
+{{~#if m.isCheckbox}}
+          CheckboxField(
+            id=`${form}.{{m.kebab}}`,
+            label="{{m.label}}",
+            value=draft.{{m.name}},
+            change=set{{m.Name}}
+          )
+{{~/if}}
+{{~/each}}
+{{~/if}}
+{{~#each f.rows as |r|}}
+        fieldset style=[Card]:
+          legend:
+            text "{{r.label}}"
+          column gap=8:
+            for row, i in draft.{{r.name}} key=row.key:
+              row gap=12 align-items="center" flex-wrap="wrap" testId=`${form}.{{r.kebab}}[${i}]`:
+{{~#each r.fields as |m|}}
+{{~#if m.isField}}
+                Field(
+                  id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
+                  label="{{m.label}}",
+                  value=row.{{m.name}},
+                  error=errorOf(violations, `{{r.name}}.${row.key}.{{m.name}}`, "{{m.label}}"),
+                  input=set{{r.One}}{{m.Name}}(row.key),
+                  blur=touch(`{{r.name}}.${row.key}.{{m.name}}`),
+                  required={{m.required}},
+{{~#if (eq m.kind "date")}}
+                  kind="date",
+{{~/if}}
+{{~#if (eq m.kind "number")}}
+                  keyboard="decimal",
+{{~/if}}
+                  submit=submit
+                )
+{{~/if}}
+{{~#if m.isSelect}}
+                SelectField(
+                  id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
+                  label="{{m.label}}",
+                  value=row.{{m.name}},
+                  options={{m.optionsName}},
+                  change=set{{r.One}}{{m.Name}}(row.key),
+                  required={{m.required}}
+                )
+{{~/if}}
+{{~#if m.isCheckbox}}
+                CheckboxField(
+                  id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
+                  label="{{m.label}}",
+                  value=row.{{m.name}},
+                  change=set{{r.One}}{{m.Name}}(row.key)
+                )
+{{~/if}}
+{{~/each}}
+                button "Remove" press=remove{{r.One}}(row.key)
+                  disabled=!canRemove{{r.One}}
+                  aria-label=`Remove {{r.oneLabel}} ${i + 1}`
+                  testId=`${form}.{{r.kebab}}[${i}].remove`
+                  style=[Danger]
+            FieldError(id=`${form}.{{r.kebab}}.error`, error=errorOf(violations, "{{r.name}}", "{{r.label}}"))
+            row:
+              button "Add {{r.oneLabel}}" press=add{{r.One}}
+                disabled=!canAdd{{r.One}}
+                testId=`${form}.{{r.kebab}}.add`
+                style=[Control]
+{{~/each}}
+        FormButtons(form=form, label={{#if f.saves}}"Save"{{else}}titleOf(command){{/if}}, saving=saving, submit=submit, cancel=cancel)

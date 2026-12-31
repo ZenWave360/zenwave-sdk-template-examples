@@ -1,0 +1,5 @@
+# Exact writes its own files here
+.exact/
+dist/
+node_modules/
+target/
