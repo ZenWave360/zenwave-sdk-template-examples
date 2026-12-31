@@ -1,0 +1,95 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no form explains is answered by `app.web.WebApp` with a page.
+namespace app.customer_order.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer CustomerOrderWeb.Live: CustomerOrderWeb needs { app.customer_order.CommandNeeds } {
+    fn list(search: CustomerOrderSearch) -> http.Response fails { app.customer_order.CustomerOrderError, http.Answered } {
+        let found = app.customer_order.list_orders(app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        let page = found.number + 1
+        app.web.page(200, "Customer orders", search.notice, whatwg.render(CustomerOrderListPage {
+            total: found.total_elements,
+            customer_orders: [CustomerOrderRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn new_form() -> http.Response { new_page(200, .None, CustomerOrderForm.empty()) }
+
+    fn create(form: CustomerOrderForm) -> http.Response fails { app.customer_order.CustomerOrderError } {
+        try {
+            let made = app.customer_order.place_order(form.to_customer_order()?)?
+            app.web.see_other("/orders/${made.id}?notice=created")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+            e => match explained(e) {
+                .Some(message) => new_page(http.Status.status(e), .Some(message), form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn edit_form(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.customer_order.CustomerOrderError } {
+        let found = current(id)?
+        edit_page(200, query.notice, .None, id, CustomerOrderForm.of(found), found)
+    }
+
+    fn pay_order_form(id: i64) -> http.Response { pay_order_page(200, .None, id, PayOrderInputForm.empty()) }
+
+    fn pay_order(id: i64, form: PayOrderInputForm) -> http.Response fails { app.customer_order.CustomerOrderError } {
+        try {
+            let _ = app.customer_order.pay_order(id, form.to_pay_order_input()?)?
+            app.web.see_other("/orders/$id?notice=done")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => pay_order_page(422, .Some(detail), id, form)
+            e => match explained(e) {
+                .Some(message) => pay_order_page(http.Status.status(e), .Some(message), id, form)
+                .None => fail e
+            }
+        }
+    }
+}
+
+priv fn current(id: i64) -> app.customer_order.CustomerOrder needs { app.customer_order.CommandNeeds } fails { app.customer_order.CustomerOrderError } {
+    let .Some(found) = app.customer_order.get_order(id)? else { fail app.customer_order.CustomerOrderError.NotFound }
+    found
+}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: app.customer_order.CustomerOrderError) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this customer order while you were editing it. Open it again to see the current data.")
+        .InvalidState => .Some("The customer order is in a state that does not allow it.")
+        .PaymentRefused(_) => .Some("Payment refused.")
+        _ => .None
+    }
+}
+
+priv fn new_page(status: u16, error: Option<str>, form: CustomerOrderForm) -> http.Response {
+    app.web.page(status, "New customer order", .None, whatwg.render(NewCustomerOrderPage {
+        error: error.clone(),
+        fields: CustomerOrderFields { form: form.clone() },
+    }))
+}
+
+priv fn edit_page(status: u16, notice: Option<app.web.Notice>, error: Option<str>, id: i64, form: CustomerOrderForm, c: app.customer_order.CustomerOrder) -> http.Response {
+    app.web.page(status, "View customer order", notice, whatwg.render(EditCustomerOrderPage {
+        error: error.clone(),
+        url: customer_order_url(id),
+        state: order_status_label(c.status),
+        can_pay_order: c.status is .Some(.PLACED),
+        fields: CustomerOrderFields { form: form.clone() },
+    }))
+}
+
+priv fn pay_order_page(status: u16, error: Option<str>, id: i64, form: PayOrderInputForm) -> http.Response {
+    app.web.page(status, "Pay customer order", .None, whatwg.render(PayOrderPage {
+        error: error.clone(),
+        url: customer_order_url(id),
+        fields: PayOrderInputFields { form: form.clone() },
+    }))
+}

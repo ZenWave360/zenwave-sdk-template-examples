@@ -1,0 +1,10 @@
+/// Where the messages of the libraries go.
+namespace app.runtime
+
+/// Prints warnings and errors. Without it the failures of the listeners would be silent.
+pub layer StderrLog: std.Log needs { std.sys.Stdio } {
+    fn enabled(level: std.log.Level, _target: str) -> bool { level.severity() >= std.log.Level.Warn.severity() }
+    fn emit(level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, msg: str, _fields: [std.log.Field]) { std.sys.Stdio.eprintln("$level $msg") }
+    fn begin_span(_level: std.log.Level, _target: str, _parent: Option<std.log.SpanContext>, _name: str, _fields: [std.log.Field]) -> Option<std.log.SpanOpen> { .None }
+    fn end_span(move open: std.log.SpanOpen, _status: std.log.SpanStatus, _fields: [std.log.Field]) { let _ = std.log.SpanOpen.into_parts(move open) }
+}

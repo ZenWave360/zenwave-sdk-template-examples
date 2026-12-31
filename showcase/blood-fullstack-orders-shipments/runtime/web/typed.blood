@@ -1,0 +1,9 @@
+/// Values of a form with a type of their own: dates, decimals, enums.
+namespace app.runtime.web
+
+/// `value` is what the text gives when it is read. An empty text is `None`, and a text that cannot be read is refused.
+pub fn typed<T>(field: str, text: str, move value: Option<T>, expected: str) -> Option<T> fails { app.runtime.InvalidField } {
+    if text.trim().is_empty() { return .None }
+    let .Some(v) = value else { fail app.runtime.invalid_field(field, "must be $expected") }
+    .Some(v)
+}

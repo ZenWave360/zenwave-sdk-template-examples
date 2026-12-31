@@ -1,0 +1,17 @@
+/// Extension point: the listeners that call the commands of ShipmentService. Generated once; regeneration keeps your changes.
+/// The derive says when each one runs. `events.AfterCommit`: after the commit of who publishes, in its own transaction,
+/// and it is tried again if it fails. `events.InTransaction`: inside that transaction, and if it fails nothing is saved.
+/// The name of a listener is stored with its deliveries: after renaming it, the unfinished ones stay without a listener.
+namespace app.shipment
+
+@derive(events.AfterCommit)
+pub fn prepare_shipment_on_order_placed(event: app.customer_order.OrderPlaced) needs { sql.Db, tx.Manager, ShipmentRepository, events.Publisher } fails { ShipmentError, app.runtime.InvalidField } {
+    let _ = prepare_shipment(PrepareShipmentInput { customer_name: event.customer_name.clone(), address: event.address.clone(), quantity: event.quantity })?
+}
+
+@derive(events.AfterCommit)
+pub fn release_shipment_on_order_paid(_event: app.customer_order.OrderPaid) needs { sql.Db, tx.Manager, ShipmentRepository, events.Publisher } fails { ShipmentError } {
+    // TODO: take the id of the shipment from the event. No field of it is known to be that id
+    let id: i64 = fail ShipmentError.NotImplemented
+    let _ = release_shipment(id)?
+}

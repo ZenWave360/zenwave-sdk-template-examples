@@ -1,0 +1,68 @@
+/// The commands of ShipmentService. Each one that writes is one transaction: it commits when the body returns
+/// and rolls back when it fails. The input is checked first. The bodies are in `command_bodies.blood`.
+namespace app.shipment
+
+/// What the commands need from whoever calls them.
+pub bundle CommandNeeds = { sql.Db, tx.Manager, ShipmentRepository, events.Publisher }
+
+/// Takes only `sql.Error`: a new `ShipmentError` that a command does not handle does not compile.
+priv fn database_failure(_e: sql.Error) -> ShipmentError { .Database }
+
+pub fn prepare_shipment(input: PrepareShipmentInput) -> Shipment needs { CommandNeeds } fails { ShipmentError, app.runtime.InvalidField } {
+    input.validate()?
+    try { prepare_shipment_tx.in_tx(input)? } catch {
+        ShipmentError.NotFound => fail .NotFound
+        ShipmentError.VersionConflict => fail .VersionConflict
+        ShipmentError.InvalidState => fail .InvalidState
+        ShipmentError.NotImplemented => fail .NotImplemented
+        ShipmentError.ListenerFailed(v) => fail .ListenerFailed(v.clone())
+        ShipmentError.Database => fail .Database
+        events.ListenerFailed { listener, error } => fail .ListenerFailed(events.ListenerFailed { listener: listener.clone(), error: error.clone() })
+        e => fail database_failure(e)
+    }
+}
+
+@derive(tx.Transactional)
+priv fn prepare_shipment_tx(input: PrepareShipmentInput) -> Shipment needs { ShipmentRepository, tx.Current, events.Publisher, sql.Db, tx.Manager } fails { ShipmentError, events.ListenerFailed, sql.Error } { prepare_shipment_body(input)? }
+
+pub fn release_shipment(id: i64) -> Shipment needs { CommandNeeds } fails { ShipmentError } {
+    try { release_shipment_tx.in_tx(id)? } catch {
+        ShipmentError.NotFound => fail .NotFound
+        ShipmentError.VersionConflict => fail .VersionConflict
+        ShipmentError.InvalidState => fail .InvalidState
+        ShipmentError.NotImplemented => fail .NotImplemented
+        ShipmentError.ListenerFailed(v) => fail .ListenerFailed(v.clone())
+        ShipmentError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+@derive(tx.Transactional)
+priv fn release_shipment_tx(id: i64) -> Shipment needs { ShipmentRepository } fails { ShipmentError, sql.Error } { release_shipment_body(id)? }
+
+pub fn get_shipment(id: i64) -> Option<Shipment> needs { CommandNeeds } fails { ShipmentError } {
+    try { get_shipment_body(id)? } catch {
+        ShipmentError.NotFound => fail .NotFound
+        ShipmentError.VersionConflict => fail .VersionConflict
+        ShipmentError.InvalidState => fail .InvalidState
+        ShipmentError.NotImplemented => fail .NotImplemented
+        ShipmentError.ListenerFailed(v) => fail .ListenerFailed(v.clone())
+        ShipmentError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+pub fn list_shipments(page: app.runtime.PageRequest, sort: Vec<ShipmentSort>) -> app.runtime.Page<Shipment> needs { CommandNeeds } fails { ShipmentError } {
+    try { list_shipments_tx.in_tx(page, sort)? } catch {
+        ShipmentError.NotFound => fail .NotFound
+        ShipmentError.VersionConflict => fail .VersionConflict
+        ShipmentError.InvalidState => fail .InvalidState
+        ShipmentError.NotImplemented => fail .NotImplemented
+        ShipmentError.ListenerFailed(v) => fail .ListenerFailed(v.clone())
+        ShipmentError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+@derive(tx.ReadOnly)
+priv fn list_shipments_tx(page: app.runtime.PageRequest, sort: Vec<ShipmentSort>) -> app.runtime.Page<Shipment> needs { ShipmentRepository } fails { ShipmentError, sql.Error } { list_shipments_body(page, sort)? }

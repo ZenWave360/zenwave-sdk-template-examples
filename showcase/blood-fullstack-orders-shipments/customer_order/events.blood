@@ -1,0 +1,30 @@
+/// The events that CustomerOrder declares. Whoever publishes one does not know who listens.
+/// They are stored with their full name and as JSON until every listener has finished. After renaming an event, or
+/// changing its fields, the rows of before cannot be delivered.
+namespace app.customer_order
+
+/// OrderPlaced.
+@derive(Eq, Show, std.Json, events.Event)
+@std.Json(rename_all: "camelCase")
+pub struct OrderPlaced {
+    pub id: i64,
+    pub customer_name: str,
+    pub address: str,
+    pub quantity: i32,
+}
+
+/// OrderPaid.
+@derive(Eq, Show, std.Json, events.Event)
+@std.Json(rename_all: "camelCase")
+pub struct OrderPaid {
+    pub id: i64,
+    pub payment_reference: Option<str> = .None,
+}
+
+/// OrderPaymentRefused.
+@derive(Eq, Show, std.Json, events.Event)
+@std.Json(rename_all: "camelCase")
+pub struct OrderPaymentRefused {
+    pub id: i64,
+    pub reason: Option<str> = .None,
+}

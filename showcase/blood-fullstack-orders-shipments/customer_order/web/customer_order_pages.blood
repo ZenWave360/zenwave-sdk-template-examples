@@ -1,0 +1,135 @@
+/// Extension point: the pages of CustomerOrder. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.customer_order.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Customer orders</h1>
+    <p><a href="/orders/new">New customer order</a></p>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Status</th>
+          <th scope="col">Customer name</th>
+          <th scope="col">Address</th>
+          <th scope="col">Quantity</th>
+          <th scope="col">Payment reference</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each customer_orders as customer_order}}
+        <tr>
+          <td><a href="{{customer_order.edit_url}}">{{customer_order.status}}</a></td>
+          <td>{{customer_order.customer_name}}</td>
+          <td>{{customer_order.address}}</td>
+          <td>{{customer_order.quantity}}</td>
+          <td>{{customer_order.payment_reference}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct CustomerOrderListPage {
+    pub total: i64,
+    pub customer_orders: Vec<CustomerOrderRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>New customer order</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="/orders">
+      {{fields}}
+      <button type="submit">Create</button>
+    </form>
+
+    <p><a href="/orders">Back to the list</a></p>
+    """)
+pub struct NewCustomerOrderPage {
+    pub error: Option<str>,
+    pub fields: CustomerOrderFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>View customer order</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+    <p>Status: <strong>{{state}}</strong></p>
+
+    <fieldset disabled>
+      {{fields}}
+    </fieldset>
+
+    {{#if can_pay_order}}
+    <p><a href="{{url}}/pay">Pay</a></p>
+    {{/if}}
+
+    <p><a href="/orders">Back to the list</a></p>
+    """)
+pub struct EditCustomerOrderPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub state: str,
+    pub can_pay_order: bool,
+    pub fields: CustomerOrderFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Pay customer order</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}/pay">
+      {{fields}}
+      <button type="submit">Pay</button>
+    </form>
+
+    <p><a href="{{url}}">Back to the customer order</a></p>
+    """)
+pub struct PayOrderPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub fields: PayOrderInputFields,
+}
+
+/// The controls.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="customer_name">Customer name</label>
+    <input id="customer_name" name="customer_name" value="{{form.customer_name}}" required maxlength="100">
+
+    <label for="address">Address</label>
+    <input id="address" name="address" value="{{form.address}}" required maxlength="200">
+
+    <label for="quantity">Quantity</label>
+    <input id="quantity" name="quantity" value="{{form.quantity}}" inputmode="numeric" required>
+
+    <label for="payment_reference">Payment reference</label>
+    <input id="payment_reference" name="payment_reference" value="{{form.payment_reference}}" maxlength="100">
+    """)
+pub struct CustomerOrderFields {
+    pub form: CustomerOrderForm,
+}
+
+/// The controls of a PayOrderInput.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="payment_reference">Payment reference</label>
+    <input id="payment_reference" name="payment_reference" value="{{form.payment_reference}}" required maxlength="100">
+    """)
+pub struct PayOrderInputFields {
+    pub form: PayOrderInputForm,
+}

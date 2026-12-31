@@ -1,0 +1,89 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no form explains is answered by `app.web.WebApp` with a page.
+namespace app.shipment.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer ShipmentWeb.Live: ShipmentWeb needs { app.shipment.CommandNeeds } {
+    fn list(search: ShipmentSearch) -> http.Response fails { app.shipment.ShipmentError, http.Answered } {
+        let found = app.shipment.list_shipments(app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        let page = found.number + 1
+        app.web.page(200, "Shipments", search.notice, whatwg.render(ShipmentListPage {
+            total: found.total_elements,
+            shipments: [ShipmentRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn new_form() -> http.Response { new_page(200, .None, PrepareShipmentInputForm.empty()) }
+
+    fn create(form: PrepareShipmentInputForm) -> http.Response fails { app.shipment.ShipmentError } {
+        try {
+            let made = app.shipment.prepare_shipment(form.to_prepare_shipment_input()?)?
+            app.web.see_other("/shipments/${made.id}?notice=created")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+            e => match explained(e) {
+                .Some(message) => new_page(http.Status.status(e), .Some(message), form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn edit_form(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.shipment.ShipmentError } {
+        let found = current(id)?
+        edit_page(200, query.notice, .None, id, ShipmentForm.of(found), found)
+    }
+
+    fn release_shipment(id: i64) -> http.Response fails { app.shipment.ShipmentError } {
+        try {
+            let _ = app.shipment.release_shipment(id)?
+            app.web.see_other("/shipments/$id?notice=done")
+        } catch {
+            e => match explained(e) {
+                .Some(message) => refused_page(http.Status.status(e), message, id)?
+                .None => fail e
+            }
+        }
+    }
+}
+
+priv fn current(id: i64) -> app.shipment.Shipment needs { app.shipment.CommandNeeds } fails { app.shipment.ShipmentError } {
+    let .Some(found) = app.shipment.get_shipment(id)? else { fail app.shipment.ShipmentError.NotFound }
+    found
+}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: app.shipment.ShipmentError) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this shipment while you were editing it. Open it again to see the current data.")
+        .InvalidState => .Some("The shipment is in a state that does not allow it.")
+        _ => .None
+    }
+}
+
+priv fn new_page(status: u16, error: Option<str>, form: PrepareShipmentInputForm) -> http.Response {
+    app.web.page(status, "New shipment", .None, whatwg.render(NewShipmentPage {
+        error: error.clone(),
+        fields: PrepareShipmentInputFields { form: form.clone() },
+    }))
+}
+
+priv fn edit_page(status: u16, notice: Option<app.web.Notice>, error: Option<str>, id: i64, form: ShipmentForm, c: app.shipment.Shipment) -> http.Response {
+    app.web.page(status, "View shipment", notice, whatwg.render(EditShipmentPage {
+        error: error.clone(),
+        url: shipment_url(id),
+        state: shipment_status_label(c.status),
+        can_release_shipment: c.status is .Some(.PREPARING),
+        fields: ShipmentFields { form: form.clone() },
+    }))
+}
+
+/// The page again, after an action that was refused.
+priv fn refused_page(status: u16, message: str, id: i64) -> http.Response needs { app.shipment.CommandNeeds } fails { app.shipment.ShipmentError } {
+    let found = current(id)?
+    edit_page(status, .None, .Some(message.clone()), id, ShipmentForm.of(found), found)
+}
