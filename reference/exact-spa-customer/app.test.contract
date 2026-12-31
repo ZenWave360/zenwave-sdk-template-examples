@@ -1,0 +1,78 @@
+// REGENERABLE. Functional tests, found by the ids of UI-CONVENTIONS.md, so they hold for any view.
+// `exact test` runs them with no browser and no server: `answer source` answers the reads of app.ts,
+// the other functions (validateCustomer) run for real.
+answer source "searchCustomers" with { "content": [{ "id": 1, "version": 3, "name": "Ada Lovelace", "email": "ada@example.com", "addresses": [{ "street": "12 St James's Square", "city": "London" }], "paymentMethods": [] }], "number": 0, "size": 25, "totalElements": 53, "totalPages": 3 }
+answer source "getCustomer" with { "id": 1, "version": 3, "name": "Ada Lovelace", "email": "ada@example.com", "addresses": [{ "street": "12 St James's Square", "city": "London" }], "paymentMethods": [] }
+
+test "the list shows a page, as a table and as cards":
+  at "/customers"
+  expect text "customer.list.total" == "53 customers"
+  expect text "customer.row[1].name" == "Ada Lovelace"
+  expect text "customer.list.page" == "Page 1 of 3"
+  expect disabled "customer.list.previous"
+  tap "customer.list.as-cards"
+  clock settle
+  expect text "customer.row[1].name" == "Ada Lovelace"
+
+test "an empty list says so":
+  answer source "searchCustomers" with { "content": [], "number": 0, "size": 25, "totalElements": 0, "totalPages": 0 }
+  at "/customers"
+  expect text "customer.list.empty" == "No customers found"
+
+test "the form shows its errors on save":
+  at "/customers/new"
+  tap "create-customer.submit"
+  clock settle
+  expect text "create-customer.name.error" == "Name is required"
+  expect text "create-customer.addresses[0].street.error" == "Street is required"
+  type "create-customer.email" "not an email"
+  clock settle
+  expect text "create-customer.email.error" == "Email is not valid"
+
+test "one to five addresses":
+  at "/customers/new"
+  expect disabled "create-customer.addresses[0].remove"
+  tap "create-customer.addresses.add"
+  tap "create-customer.addresses.add"
+  tap "create-customer.addresses.add"
+  tap "create-customer.addresses.add"
+  clock settle
+  expect disabled "create-customer.addresses.add"
+  tap "create-customer.addresses[4].remove"
+  clock settle
+  expect enabled "create-customer.addresses.add"
+
+test "the detail shows the customer":
+  at "/customers/1"
+  expect text "customer.detail.title" == "Ada Lovelace"
+
+test "a list that fails says why and tries again":
+  fail call "searchCustomers" as error "http_500" times 1
+  at "/customers"
+  expect enabled "customer.list.error.retry"
+  answer source "searchCustomers" with { "content": [], "number": 0, "size": 25, "totalElements": 0, "totalPages": 0 }
+  tap "customer.list.error.retry"
+  clock settle
+  expect text "customer.list.empty" == "No customers found"
+
+test "delete asks first":
+  answer call "deleteCustomer" with true
+  at "/customers"
+  tap "customer.row[1].delete"
+  expect sent deleteCustomer times == 0
+  tap "customer-service.delete-customer"
+  clock settle
+  expect sent deleteCustomer times == 1
+
+test "save sends the customer once it is valid":
+  answer call "updateCustomer" with { "id": 1, "version": 4, "name": "Ada King", "email": "ada@example.com", "addresses": [{ "street": "12 St James's Square", "city": "London" }], "paymentMethods": [] }
+  at "/customers/1/edit"
+  type "update-customer.name" ""
+  tap "update-customer.submit"
+  clock settle
+  expect sent updateCustomer times == 0
+  type "update-customer.name" "Ada King"
+  tap "update-customer.submit"
+  clock settle
+  expect sent updateCustomer times == 1
+  expect sent updateCustomer.1.name == "Ada King"

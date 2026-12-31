@@ -1,0 +1,99 @@
+# What the mock needs and models/customer/openapi.yml does not have. The contract itself is not changed:
+# scripts/mock-spec.mjs merges this file over a copy of it, in target/openapi.mock.yml.
+#
+# - examples: without them Prism answers "string" and 0
+# - error answers: the contract declares none, so Prism could not be asked for them (Prefer: code=...)
+# - security: the contract asks for basic or bearer credentials; this SPA has no sign-in
+security: []
+paths:
+  /customers:
+    post:
+      responses:
+        "201": { content: { application/json: { examples: { ada: { $ref: "#/components/examples/Ada" } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  /customers/{id}:
+    get:
+      responses:
+        "200": { content: { application/json: { examples: { ada: { $ref: "#/components/examples/Ada" } } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+    put:
+      responses:
+        "200": { content: { application/json: { examples: { ada: { $ref: "#/components/examples/Ada" } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+    delete:
+      responses:
+        "404": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  /customers/search:
+    post:
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                page: { $ref: "#/components/examples/Page" }
+                empty: { $ref: "#/components/examples/EmptyPage" }
+        "500": { $ref: "#/components/responses/Problem" }
+components:
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, title]
+            properties:
+              status: { type: integer }
+              title: { type: string }
+          example: { status: 500, title: "Answer requested from the mock" }
+  examples:
+    Ada:
+      value: &ada
+        id: 1
+        version: 3
+        name: Ada Lovelace
+        email: ada@example.com
+        addresses:
+          - { street: 12 St James's Square, city: London }
+          - { street: 3 Ockham Park, city: Surrey }
+        paymentMethods:
+          - { id: 10, version: 0, type: VISA, cardNumber: "4111111111111111" }
+    Page:
+      value:
+        number: 0
+        numberOfElements: 4
+        size: 25
+        totalElements: 53
+        totalPages: 3
+        content:
+          - *ada
+          - id: 2
+            version: 0
+            name: Alan Turing
+            email: alan@example.com
+            addresses: [{ street: 78 High Street, city: Hampton }]
+            paymentMethods: []
+          - id: 3
+            version: 1
+            name: Grace Hopper
+            email: grace@example.com
+            addresses:
+              - { street: 5 Navy Yard, city: Arlington }
+              - { street: 1 Vassar Road, city: Poughkeepsie }
+              - { street: 9 Wolfeboro Lane, city: Wolfeboro }
+            paymentMethods:
+              - { id: 11, version: 0, type: MASTERCARD, cardNumber: "5500000000000004" }
+          - id: 4
+            version: 0
+            name: Barbara Liskov
+            email: barbara@example.com
+            addresses: [{ street: 32 Vassar Street, city: Cambridge }]
+            paymentMethods: []
+    EmptyPage:
+      value: { number: 0, numberOfElements: 0, size: 25, totalElements: 0, totalPages: 0, content: [] }
