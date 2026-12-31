@@ -10,6 +10,7 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | spring-boot | customer, ui-controls |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
 | [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, ... |
+| [exact-spa](template-sets/exact-spa/) | **Experimental.** Contract (Exact, by Expo) and TypeScript: a single-page app with no server, its behaviour generated on every run and its screens once | exact | customer, orders-shipments, ui-rules |
 
 Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
 
@@ -35,7 +36,7 @@ A **template set** is a folder with a `zenwave-templates.yml` manifest, Handleba
 ./clean.sh showcase springmvc-jte subscriptions && ./generate.sh showcase springmvc-jte subscriptions   # refresh a showcase
 ```
 
-`./generate.sh [target] [set] [model]` and `./clean.sh [target] [set] [model]` take the same parameters: `target` defaults to `target/`, `set` to every set with a `_generate.config`, `model` to the `MODELS` of that file. Each project goes to `<target>/<set>-<model>/`: the script copies the archetype, then runs the set's `prepare` and `generate` (model, contracts, generators), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked. The `blood` archetype is the exception: it runs the generated tests, in Docker against PostgreSQL, because what the toolchain can verify is the point of that experiment. Because of `blood-fullstack`, `./generate.sh` without parameters needs Docker running.
+`./generate.sh [target] [set] [model]` and `./clean.sh [target] [set] [model]` take the same parameters: `target` defaults to `target/`, `set` to every set with a `_generate.config`, `model` to the `MODELS` of that file. Each project goes to `<target>/<set>-<model>/`: the script copies the archetype, then runs the set's `prepare` and `generate` (model, contracts, generators), then compiles main and test sources. The generated tests are not run: many need data the model does not provide. Only generated code is checked. The `blood` archetype is the exception: it runs the generated tests, in Docker against PostgreSQL, because what the toolchain can verify is the point of that experiment. `exact` is another: it runs the tests that need no browser, and needs the Exact toolchain in the `PATH`; without it, only that set fails. Because of `blood-fullstack`, `./generate.sh` without parameters needs Docker running.
 
 Each set's `_generate.config` holds its archetype, its models and its generation commands; the build per archetype is in `generate.sh`.
 
