@@ -1,0 +1,12 @@
+package {{uiSharedPackage layout zdl}};
+
+import java.util.List;
+
+/** A rule of the model that no code enforces yet, and the service methods whose pages show it. */
+public record PendingRule(String name, String text, List<String> methods) {
+
+    /** {@code guestsFit} is "guests fit". */
+    public String label() {
+        return name.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase();
+    }
+}

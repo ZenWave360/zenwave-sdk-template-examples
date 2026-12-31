@@ -454,6 +454,7 @@ function _plan(service, zdl) {
   const hasFormMethod = all.some(function (m) { return m.kind === 'create' || m.kind === 'update' || (m.kind === 'action' && m.input); });
   const verbs = {};
   all.forEach(function (m) { if (m.kind !== 'list') { verbs[m.verb] = true; } });
+  _rules(plan, service, aggregate, zdl);
   plan.uses = {
     valid: hasFormMethod,
     pathVariable: all.some(function (m) { return m.hasId; }),
@@ -470,6 +471,125 @@ function _plan(service, zdl) {
   plan.editableForm = plan.createsWithForm || !!plan.update;
   plan.hasCommands = all.some(function (m) { return m.kind === 'create' || m.kind === 'update' || m.kind === 'action'; });
   return plan;
+}
+
+// --- Rules of the model that the generated code does not enforce (option showRules)
+
+// names in @rules(a, b) and in its deprecated alias @policy, of a method, a type or a field
+function _ruleNames(element) {
+  const names = [];
+  function collect(value) {
+    if (typeof value === 'string') {
+      if (value.trim() && names.indexOf(value) < 0) names.push(value);
+    } else if (value !== null && value !== undefined && typeof value === 'object') {
+      Object.values(value).forEach(collect);
+    }
+  }
+  const options = element ? element.options : null;
+  if (options) {
+    collect(options.rules);
+    collect(options.policy);
+  }
+  return names;
+}
+
+// the rules of that name: its key (`Booking.oneSlot`, `oneSlot`), else every rule named so, as the backend generator does
+function _namedRules(name, zdl) {
+  const rules = zdl.rules || {};
+  return rules[name] ? [rules[name]] : Object.values(rules).filter(function (r) { return String(r.name) === name; });
+}
+
+function _ruleKey(rule) {
+  return (rule.aggregate ? rule.aggregate + '.' : '') + rule.name;
+}
+
+function _allMethods(zdl) {
+  const methods = [];
+  Object.values(zdl.services || {}).forEach(function (s) { Object.values(s.methods || {}).forEach(function (m) { methods.push(m); }); });
+  return methods;
+}
+
+// `rules (Type) {...}`, plus those that the type or its fields name. Of an entity, without those that a command names:
+// they are on the page of that command
+function _typeRules(type, zdl) {
+  if (!type) {
+    return [];
+  }
+  let rules = Object.values(zdl.rules || {}).filter(function (r) { return String(r.aggregate) === String(type); });
+  const entity = (zdl.entities || {})[type];
+  if (entity) {
+    const named = {};
+    _allMethods(zdl).forEach(function (m) {
+      _ruleNames(m).forEach(function (n) { _namedRules(n, zdl).forEach(function (r) { named[_ruleKey(r)] = true; }); });
+    });
+    rules = rules.filter(function (r) { return !named[_ruleKey(r)]; });
+  }
+  const model = entity || (zdl.inputs || {})[type] || (zdl.outputs || {})[type];
+  if (model) {
+    [model].concat(Object.values(model.fields || {})).forEach(function (element) {
+      _ruleNames(element).forEach(function (n) { rules = rules.concat(_namedRules(n, zdl)); });
+    });
+  }
+  return rules;
+}
+
+function _javaString(text) {
+  return '"' + String(text).replace(/\s+/g, ' ').trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}
+
+// plan.rules: each rule once, with the methods whose pages show it. m.hasRules, plan.formRules: which pages have any
+function _rules(plan, service, aggregate, zdl) {
+  const byKey = {};
+  plan.rules = [];
+  plan.methods.forEach(function (item) {
+    item.hasRules = false;
+    item.rulesClass = plan.name + 'Rules';
+    if (item.kind === 'skip') {
+      return;
+    }
+    const method = service.methods[item.name];
+    let rules = [];
+    _ruleNames(method).forEach(function (n) { rules = rules.concat(_namedRules(n, zdl)); });
+    rules = rules.concat(_typeRules(item.input, zdl));
+    // the rows of a list of aggregates have the rules of the detail page: they are only there
+    const returned = method.returnType ? String(method.returnType) : null;
+    if (item.kind === 'get' || (item.kind === 'list' && (zdl.outputs || {})[returned])) {
+      rules = rules.concat(_typeRules(returned, zdl));
+    }
+    rules.forEach(function (rule) {
+      const key = _ruleKey(rule);
+      if (!byKey[key]) {
+        byKey[key] = { name: String(rule.name), methods: [] };
+        byKey[key].text = _javaString(rule.value ? rule.value : _capital(_words(rule.name)));
+        plan.rules.push(byKey[key]);
+      }
+      if (byKey[key].methods.indexOf(item.name) < 0) {
+        byKey[key].methods.push(item.name);
+      }
+      item.hasRules = true;
+    });
+  });
+  plan.rules.forEach(function (r) { r.args = r.methods.map(_javaString).join(', '); });
+  // the page of the aggregate: its form (create, update), what it shows and the buttons without a form of their own
+  function rulesOf(items) {
+    const names = items.filter(function (m) { return m && m.hasRules; }).map(function (m) { return _javaString(m.name); });
+    return names.length ? plan.name + 'Rules.of(' + names.join(', ') + ')' : null;
+  }
+  const onNew = rulesOf([plan.createsWithForm ? plan.create : null]);
+  const onDetail = rulesOf([plan.get, plan.update].concat(plan.actions.filter(function (m) { return !m.input; })));
+  const none = 'java.util.List.of()';
+  plan.formRules = onNew || onDetail ? 'view.isNew() ? ' + (onNew || none) + ' : ' + (onDetail || none) : null;
+}
+
+// true when the project shows its pending rules (option showRules) and a @ui service has any
+function uiShowsRules(showRules, zdl) {
+  return showRules === true && _uiServices(zdl).some(function (s) { return _plan(s, zdl).rules.length > 0; });
+}
+
+// Java expression of the message after a command: its text, plus the rules that were not checked
+function uiFlash(m, showRules) {
+  const text = _javaString(m.flash);
+  return showRules === true && m.hasRules ? m.rulesClass + '.notChecked(' + text + ', ' + _javaString(m.name) + ')' : text;
 }
 
 function uiPlan(service, zdl) {

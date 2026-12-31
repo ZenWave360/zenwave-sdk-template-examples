@@ -3,6 +3,9 @@
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
 {{~assignRoot "ui" plan.jteHref}}{{assignRoot "row" plan.list.row~}}
 @import {{layout.adaptersPackage}}.ui.{{plan.name}}Views
+{{~#if (and showRules plan.list.hasRules)}}
+@import {{layout.adaptersPackage}}.ui.{{plan.name}}Rules
+{{~/if}}
 @import {{uiSharedPackage layout zdl}}.FormErrors
 @import {{uiSharedPackage layout zdl}}.LayoutModel
 @param LayoutModel layout
@@ -54,6 +57,9 @@ ${results}
     <a class="btn btn-primary" href="{{ui}}/new">{{plan.create.createLabel}}</a>
 {{~/if}}
   </div>
+{{~#if (and showRules plan.list.hasRules)}}
+  @template.components.pendingRules(rules = {{plan.name}}Rules.of("{{plan.list.name}}"))
+{{~/if}}
   <form
     role="search"
     method="get"

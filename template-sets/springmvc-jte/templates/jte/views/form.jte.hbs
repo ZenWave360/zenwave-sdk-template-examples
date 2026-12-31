@@ -2,6 +2,9 @@
 {{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|}}
 {{~assignRoot "formModel" (uiForm aggregate zdl)}}{{assignRoot "entityLabel" plan.entityLabel~}}
 @import {{layout.adaptersPackage}}.ui.{{plan.name}}Views
+{{~#if (and showRules plan.formRules)}}
+@import {{layout.adaptersPackage}}.ui.{{plan.name}}Rules
+{{~/if}}
 @import {{uiSharedPackage layout zdl}}.LayoutModel
 @param LayoutModel layout
 @param {{plan.name}}Views.FormView view
@@ -32,6 +35,10 @@ ${ {{~r.name~}} }{{assignRoot "first" false}}
     @endif
 {{~/if}}
   </div>
+{{~#if (and showRules plan.formRules)}}
+
+  @template.components.pendingRules(rules = {{{plan.formRules}}})
+{{~/if}}
 
   <form id="{{plan.form}}" action="${action}" method="post" class="card bg-base-100 p-6 shadow-sm">
     @template.components.csrf(layout = layout)

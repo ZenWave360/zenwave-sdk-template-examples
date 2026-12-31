@@ -11,6 +11,11 @@ include:
 helpers:
   - zdl
   - helpers/ui.js
+options:
+  showRules:
+    type: boolean
+    default: false
+    description: The pages show the rules of the model that the code does not enforce yet. For applications made to be tried.
 generators:
   backend-springmvc-jte:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -36,6 +41,11 @@ generators:
         template: templates/jte/java/Controller.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Controller.java'
         when: '{{service.options.ui}}'
+        overwrite: false
+      - slot: service
+        template: templates/jte/java/Rules.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Rules.java'
+        when: '{{#if (and showRules service.options.ui)}}{{#if (jsonPath (uiPlan service zdl) "$.rules[*]")}}true{{/if}}{{/if}}'
         overwrite: false
       - slot: service
         template: templates/jte/views/form.jte.hbs
@@ -66,6 +76,8 @@ generators:
       - { slot: allServices, template: templates/runtime/java/ui/LayoutModel.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/LayoutModel.java' }
       - { slot: allServices, template: templates/runtime/java/ui/NavSection.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/NavSection.java' }
       - { slot: allServices, template: templates/runtime/java/ui/LayoutModelAdvice.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/LayoutModelAdvice.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/PendingRule.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/PendingRule.java', when: '{{uiShowsRules showRules zdl}}' }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/pendingRules.jte, target: src/main/jte/components/pendingRules.jte, when: '{{uiShowsRules showRules zdl}}' }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/checkbox.jte, target: src/main/jte/components/checkbox.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/csrf.jte, target: src/main/jte/components/csrf.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/errorSummary.jte, target: src/main/jte/components/errorSummary.jte }

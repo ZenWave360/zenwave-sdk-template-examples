@@ -20,6 +20,7 @@ src/main/java/<basePackage>/adapters/ui/
   <S>FormMapper.java      MapStruct, form <-> service input (same as springmvc)
   <Input>Form.java        form object of each command input (same as springmvc)
   <S>Views.java           records ListView, FormView, <Input>View: the @param of each page
+  <S>Rules.java           only with showRules: the rules that no code enforces yet, one line each
   <Module>Nav.java        menu links of this ZDL (UiNav without modules)
 <shared package>/         one for the application, see "Several modules"
   FormErrors.java         BindingResult for templates: has/message/summary/id/value
@@ -65,6 +66,22 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 - `"redirect:/customers/{customerId}"`: a value starting with `/` is an application path, not under the `@ui` base, so a command can land on another service's page ([UN-R6](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md#un-r6)). Each `{param}` is the key of the method (`{id}`, or the `@naturalId` fields), else, on `onSuccess` of a method that returns the aggregate, a field of it (the handler keeps the returned aggregate in a variable). Values go through `segment(...)` (`UriUtils.encodePathSegment`). Only with `redirect:`. Example: `models/ui-redirect-paths`.
 - An unknown page, error or path parameter fails the generation. `springmvc` (Thymeleaf) does the same; `node-ssr-htmx` too, always as a redirect.
 
+## Rules not enforced yet
+
+Option `showRules`, off by default. For an application made fast, to be tried: the generator writes no code for the `rules` of the ZDL, so the pages say which ones do not hold yet.
+
+| Page | Rules in its block |
+|---|---|
+| form of a command | those the command names in `@rules(...)` and those of its input, `rules (BookSlotInput) { ... }` |
+| detail | those of the buttons without a form, and those of the aggregate that no command names |
+| list | those of the output of its rows, and of the search criteria |
+
+- After a command, the message says it again: "Booking created. Not checked: guests fit, day is open".
+- `<S>Rules.java` has one line for each rule. **Delete the line when you program the rule**: it is gone from the block and from the message, and without lines there is no block.
+- It is written once, as the pages. With the option added later, or with new rules in the ZDL: delete the pages and `<S>Rules.java`, or add the lines by hand.
+- Validations of the fields (`required`, `min`...) are generated, so they are not there.
+- Example: `models/ui-rules`. Only this set has it, not `springmvc`.
+
 ## How the views are typed
 
 - A page template declares its inputs: `@param LayoutModel layout`, `@param CustomerViews.FormView view`, `@param String fragment = null`. The controller builds the record (`new CustomerViews.FormView(form, id, FormErrors.of(result), List.of(PaymentMethodType.values()))`), so the Java compiler checks what the view gets.
@@ -78,7 +95,7 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 |---|---|---|
 | Generated | `<S>Form.java`, `<Input>Form.java`, `<S>Views.java`, `<Module>Nav.java` | overwritten: follow the ZDL |
 | Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `NavSection`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
-| Extension points | `<S>Controller.java`, `<S>FormMapper.java`, `<folder>/<a>List.jte`, `<folder>/<a>Form.jte`, `<folder>/<input>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
+| Extension points | `<S>Controller.java`, `<S>Rules.java`, `<S>FormMapper.java`, `<folder>/<a>List.jte`, `<folder>/<a>Form.jte`, `<folder>/<input>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
 | Not generated | backend, project files and the UI security chain (setup steps), tests | — |
 
 A new ZDL field reaches `<S>Form`; the form view still compiles, and the field shows up only when the developer adds a control to `<a>Form.jte`. A removed or renamed field breaks the template build at the line that uses it.
@@ -104,6 +121,7 @@ Section `backend-springmvc-jte`, `ZdlProjectPlugin`, `include: ../springmvc`.
 | `java/InputForm.java` | springmvc (include) | input | `adapters/ui/<Input>Form.java` |
 | `jte/java/Views.java` | this set | service (`@ui`) | `adapters/ui/<S>Views.java` |
 | `jte/java/Controller.java` | this set | service (`@ui`) | `adapters/ui/<S>Controller.java` (extension) |
+| `jte/java/Rules.java` | this set | service (`@ui`), `showRules` | `adapters/ui/<S>Rules.java` (extension) |
 | `jte/java/Nav.java` | this set | allServices | `adapters/ui/<Module>Nav.java` |
 | `jte/views/list.jte`, `jte/views/form.jte` | this set | service (`@ui`) | `jte/<folder>/<a>List.jte`, `<a>Form.jte` (extension) |
 | `jte/views/input-form.jte` | this set | input | `jte/<folder>/<input>Form.jte` (extension) |

@@ -1,0 +1,15 @@
+@import {{uiSharedPackage layout zdl}}.PendingRule
+@import java.util.List
+@param List<PendingRule> rules
+@if(!rules.isEmpty())
+<aside aria-label="Rules not enforced yet" class="alert alert-warning mb-4 items-start" data-testid="pending-rules">
+  <div>
+    <p class="font-bold">Rules not enforced yet</p>
+    <ul class="list-disc pl-5">
+      @for(PendingRule rule : rules)
+        <li data-testid="${rule.name()}">${rule.text()}</li>
+      @endfor
+    </ul>
+  </div>
+</aside>
+@endif

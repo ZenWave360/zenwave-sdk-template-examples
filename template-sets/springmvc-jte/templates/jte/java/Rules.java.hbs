@@ -1,0 +1,43 @@
+{{~assignRoot "plan" (uiPlan service zdl)~}}
+package {{layout.adaptersPackage}}.ui;
+{{#if (uiIsModule zdl)}}
+import {{uiSharedPackage layout zdl}}.PendingRule;
+{{~/if}}
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Rules of the model that this application does not enforce yet. The pages show them to whoever tries the
+ * application. Written once: when you program a rule, delete its line, and it is gone from the pages.
+ */
+public final class {{plan.name}}Rules {
+
+    private static final List<PendingRule> RULES = new ArrayList<>();
+
+    static {
+        // name, text, the service methods whose pages show it
+{{~#each plan.rules as |r|}}
+        rule("{{r.name}}", {{{r.text}}}, {{{r.args}}});
+{{~/each}}
+    }
+
+    private {{plan.name}}Rules() {}
+
+    /** The pending rules of the page of these methods. */
+    public static List<PendingRule> of(String... methods) {
+        var names = List.of(methods);
+        return RULES.stream().filter(rule -> rule.methods().stream().anyMatch(names::contains)).toList();
+    }
+
+    /** The message after a command, with the pending rules that nobody checked. */
+    public static String notChecked(String message, String method) {
+        var pending = of(method).stream().map(PendingRule::label).collect(Collectors.joining(", "));
+        return pending.isEmpty() ? message : message + ". Not checked: " + pending;
+    }
+
+    private static void rule(String name, String text, String... methods) {
+        RULES.add(new PendingRule(name, text, List.of(methods)));
+    }
+}
+{{!-- Pending rules of a @ui service (option showRules). Slot: service. Written once. --}}

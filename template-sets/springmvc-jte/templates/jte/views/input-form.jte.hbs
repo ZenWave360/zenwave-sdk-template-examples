@@ -1,6 +1,9 @@
 {{~#with (uiOwner entity.name zdl) as |o|}}
 {{~assignRoot "plan" o.plan}}{{assignRoot "m" o.m}}{{assignRoot "formModel" (uiForm entity zdl)}}{{assignRoot "owner" (concat (uncapFirst entity.name) "/")~}}
 @import {{layout.adaptersPackage}}.ui.{{plan.name}}Views
+{{~#if (and showRules m.hasRules)}}
+@import {{layout.adaptersPackage}}.ui.{{plan.name}}Rules
+{{~/if}}
 @import {{uiSharedPackage layout zdl}}.LayoutModel
 @param LayoutModel layout
 @param {{plan.name}}Views.{{entity.name}}View view
@@ -26,6 +29,10 @@ ${ {{~r.name~}} }{{assignRoot "first" false}}
 @template.layout(layout = layout, title = "{{m.label}} {{plan.entityLabel}}", content = @`<div class="mb-4">
     <h1 class="text-2xl font-bold">{{m.label}} {{plan.entityLabel}}</h1>
   </div>
+{{~#if (and showRules m.hasRules)}}
+
+  @template.components.pendingRules(rules = {{plan.name}}Rules.of("{{m.name}}"))
+{{~/if}}
 
   <form id="{{m.formAttr}}" action="${ {{~{m.jteUrl}~}} }" method="post" class="card bg-base-100 p-6 shadow-sm">
     @template.components.csrf(layout = layout)

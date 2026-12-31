@@ -1,0 +1,74 @@
+/**
+ * Rules on the pages: an input, an output and an aggregate with rules, and `showRules` on.
+ * The generated pages show the ones that no code enforces yet.
+ */
+config {
+    title "Bookings"
+    basePackage "com.example.bookings"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+    showRules true
+}
+
+enum BookingStatus { CONFIRMED, CANCELLED }
+
+@aggregate
+@lifecycle(field: status, initial: CONFIRMED)
+entity Booking {
+    court String required maxlength(40)
+    day LocalDate required
+    guests Integer required min(1)
+    note String maxlength(200)
+    status BookingStatus required
+}
+
+rules (Booking) {
+    deadlineForCitizens "A booking is cancelled until the day before, not later."
+    onlyWhileConfirmed "Only a confirmed booking is confirmed again."
+    oneBookingPerDay "A person has one booking each day, whatever the \"court\"."
+}
+
+input BookSlotInput {
+    court String required maxlength(40)
+    day LocalDate required
+    guests Integer required min(1)
+}
+
+rules (BookSlotInput) {
+    @pre guestsFit "The guests fit in the court."
+    @pre dayIsOpen "The court is open that day."
+}
+
+input CancelInput {
+    reason String required maxlength(200)
+}
+
+output BookingSummary {
+    id Long
+    court String
+    day LocalDate
+}
+
+rules (BookingSummary) {
+    onlyOwnBookings "The list has only the bookings of the signed-in person."
+}
+
+@ui("/bookings")
+service BookingService for (Booking) {
+    @transition(to: CONFIRMED)
+    createBooking(BookSlotInput) Booking
+
+    @transition(from: CONFIRMED, to: CANCELLED)
+    @rules(deadlineForCitizens)
+    cancelBooking(id, CancelInput) Booking
+
+    @transition(from: CONFIRMED, to: CONFIRMED)
+    @rules(onlyWhileConfirmed)
+    reconfirmBooking(id) Booking
+
+    getBooking(id) Booking?
+
+    @paginated
+    listBookings() BookingSummary[]
+}

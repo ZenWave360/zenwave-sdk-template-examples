@@ -28,6 +28,8 @@ mvn verify
 
 Controller, mapper and views are written once: edit them freely, regeneration keeps them. `<S>Form.java`, `<Input>Form.java`, `<S>Views.java`, `<Module>Nav.java` and the runtime files follow the model and are regenerated. Non-CRUD methods and their routes: [`springmvc` ARCHITECTURE](../springmvc/ARCHITECTURE.md#how-it-works).
 
+To let someone try the application before its rules are programmed, add `showRules=true` (or `showRules true` in the `config` of the ZDL): the pages say which rules of the model are not enforced yet ([Rules not enforced yet](ARCHITECTURE.md#rules-not-enforced-yet)).
+
 An application of several modules, one ZDL each: run it once per ZDL, in any order ([Several modules](ARCHITECTURE.md#several-modules)).
 
 ## Work on the templates
