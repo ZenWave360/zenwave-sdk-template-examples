@@ -1,0 +1,64 @@
+// REGENERABLE. From searchCustomers and deleteCustomer. Do not edit.
+// State and actions of the list. No markup: what it shows is the content of the slot.
+use { Customer, CustomerPage, CustomerSearchCriteria } from "./customer-types.contract"
+
+component CustomerListModel(name: string, email: string, city: string, page: number, view: string):
+  inject:
+    customersRevision: number
+    customersChanged: action()
+    replaceWith: action(string)
+  state criteria = CustomerSearchCriteria(name=name, email=email, city=city)
+  state removing: Customer? = none
+  resource result = searchCustomers(CustomerSearchCriteria(name=name, email=email, city=city), page, 25) with customersRevision as shape CustomerPage
+  mutation deleted as shape bool then onDeleted
+  action setName(value: string):
+    criteria = criteria with { name: value }
+  action setEmail(value: string):
+    criteria = criteria with { email: value }
+  action setCity(value: string):
+    criteria = criteria with { city: value }
+  action search:
+    replaceWith(path("customers", name=criteria.name, email=criteria.email, city=criteria.city, page=0, view=view))
+  action goToPage(next: number):
+    replaceWith(path("customers", name=name, email=email, city=city, page=next, view=view))
+  action showAs(next: string):
+    replaceWith(path("customers", name=name, email=email, city=city, page=page, view=next))
+  action reload:
+    refresh result
+  action askDelete(customer: Customer):
+    removing = some(customer)
+    deleted = none
+  action confirmDelete:
+    match removing:
+      some(customer):
+        send deleted = deleteCustomer(customer.id ?? 0)
+      none:
+        removing = none
+  action onDeleted:
+    removing = none
+    customersChanged()
+  slot:
+    customers = result.content
+    totalElements = result.totalElements
+    totalPages = result.totalPages
+    page
+    viewName = view
+    loaded = result is Ok
+    loading = pending(result)
+    loadError = match failure(result) { case some(f) => f.code, case none => "" }
+    criteria
+    setName
+    setEmail
+    setCity
+    search
+    goToPage
+    showAs
+    reload
+    removing
+    askDelete
+    confirmDelete
+    deleting = pending(deleted)
+    deleteError = match failure(deleted) { case some(f) => f.code, case none => "" }
+  view:
+    column width="100%":
+      children

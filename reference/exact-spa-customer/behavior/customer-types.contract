@@ -1,0 +1,36 @@
+// REGENERABLE. From components.schemas of models/customer/openapi.yml. Do not edit.
+// The list maximums come from zenwave-model.zdl: openapi.yml does not have them.
+type Address = {
+  street: string,
+  city: string,
+}
+
+type PaymentMethod = {
+  id: number?,
+  version: number?,
+  type: enum<"VISA", "MASTERCARD">,
+  cardNumber: string,
+}
+
+type Customer = {
+  id: number?,
+  version: number?,
+  name: string,
+  email: string,
+  addresses: Address[5] = [],
+  paymentMethods: PaymentMethod[3] = [],
+}
+
+type CustomerPage = {
+  content: Customer[200],
+  number: number,
+  size: number,
+  totalElements: number,
+  totalPages: number,
+}
+
+type CustomerSearchCriteria = {
+  name: string,
+  email: string,
+  city: string,
+}

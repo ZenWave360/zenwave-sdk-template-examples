@@ -1,0 +1,41 @@
+// OWNED BY THE PROJECT. Which view goes with which behaviour, one component per route.
+use { CustomerListModel } from "../behavior/customer-list.contract"
+use { CustomerDetailModel } from "../behavior/customer-detail.contract"
+use { CustomerFormModel, newCustomer } from "../behavior/customer-form.contract"
+use { Customer } from "../behavior/customer-types.contract"
+use { CustomerListView } from "./customer-list.contract"
+use { CustomerDetailView } from "./customer-detail.contract"
+use { CustomerFormView } from "./customer-form.contract"
+
+component CustomerListPage(name: string, email: string, city: string, page: number, view: string):
+  view:
+    CustomerListModel(name=name, email=email, city=city, page=page, view=view):
+      CustomerListView()
+
+component CustomerDetailPage(id: number):
+  view:
+    CustomerDetailModel(id=id):
+      CustomerDetailView()
+
+component CustomerCreatePage:
+  view:
+    CustomerFormModel(initial=newCustomer(), editing=false):
+      CustomerFormView()
+
+component CustomerUpdatePage(id: number):
+  view:
+    CustomerDetailModel(id=id):
+      CustomerEditor()
+
+// The form starts from the loaded customer. Until then the detail view shows the loading and error states.
+component CustomerEditor:
+  inject:
+    customer: Customer
+    loaded: bool
+  view:
+    column width="100%":
+      if loaded:
+        CustomerFormModel(initial=customer, editing=true):
+          CustomerFormView()
+      else:
+        CustomerDetailView()

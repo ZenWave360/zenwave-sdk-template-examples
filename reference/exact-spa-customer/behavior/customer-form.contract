@@ -1,0 +1,127 @@
+// REGENERABLE. From createCustomer, updateCustomer and the entity Customer. Do not edit.
+// State, validation and actions of the form. No markup: what it shows is the content of the slot.
+use { Address, Customer, PaymentMethod } from "./customer-types.contract"
+
+type Violation = { field: string, code: string }
+
+// A row keeps its key while the ones above it come and go.
+type AddressRow = { key: number, value: Address }
+type PaymentMethodRow = { key: number, value: PaymentMethod }
+
+type CustomerDraft = {
+  name: string,
+  email: string,
+  addresses: AddressRow[5],
+  paymentMethods: PaymentMethodRow[3],
+}
+
+fn newAddress() -> Address = Address(street="", city="")
+
+fn newPaymentMethod() -> PaymentMethod = PaymentMethod(id=none, version=none, type="VISA", cardNumber="")
+
+fn newCustomer() -> Customer = Customer(id=none, version=none, name="", email="", addresses=[newAddress()], paymentMethods=[])
+
+fn toDraft(c: Customer) -> CustomerDraft = CustomerDraft(
+  name=c.name,
+  email=c.email,
+  addresses=c.addresses.map((a, i) => AddressRow(key=i, value=a)),
+  paymentMethods=c.paymentMethods.map((p, i) => PaymentMethodRow(key=i, value=p)),
+)
+
+fn toCustomer(d: CustomerDraft, from: Customer) -> Customer = from with {
+  name: d.name,
+  email: d.email,
+  addresses: d.addresses.map(a => a.value),
+  paymentMethods: d.paymentMethods.map(p => p.value),
+}
+
+component CustomerFormModel(initial: Customer, editing: bool):
+  inject:
+    customersChanged: action()
+    replaceWith: action(string)
+    goBack: action()
+  state draft = toDraft(initial)
+  state nextKey = 100
+  state touched: string[64] = []
+  state submitted = false
+  state saving = false
+  mutation checked as shape Violation[] then onChecked
+  mutation saved as shape Customer then onSaved
+  derive violations = (checked ?? []).filter(v => submitted || touched.includes(v.field))
+  action change(next: CustomerDraft):
+    draft = next
+    send checked = validateCustomer(toCustomer(next, initial))
+  action setName(value: string):
+    change(draft with { name: value })
+  action setEmail(value: string):
+    change(draft with { email: value })
+  action addAddress:
+    if draft.addresses.length < 5:
+      change(draft with { addresses: draft.addresses.concat([AddressRow(key=nextKey, value=newAddress())]).slice(0, 5) })
+      nextKey = nextKey + 1
+  action removeAddress(key: number):
+    if draft.addresses.length > 1:
+      change(draft with { addresses: draft.addresses.filter(a => a.key != key) })
+  action setAddressStreet(key: number, value: string):
+    change(draft with { addresses: draft.addresses.map(a => a.key == key ? a with { value: a.value with { street: value } } : a) })
+  action setAddressCity(key: number, value: string):
+    change(draft with { addresses: draft.addresses.map(a => a.key == key ? a with { value: a.value with { city: value } } : a) })
+  action addPaymentMethod:
+    if draft.paymentMethods.length < 3:
+      change(draft with { paymentMethods: draft.paymentMethods.concat([PaymentMethodRow(key=nextKey, value=newPaymentMethod())]).slice(0, 3) })
+      nextKey = nextKey + 1
+  action removePaymentMethod(key: number):
+    change(draft with { paymentMethods: draft.paymentMethods.filter(p => p.key != key) })
+  action setPaymentMethodType(key: number, value: string):
+    change(draft with { paymentMethods: draft.paymentMethods.map(p => p.key == key ? p with { value: p.value with { type: (value == "MASTERCARD" ? "MASTERCARD" : "VISA") } } : p) })
+  action setPaymentMethodCardNumber(key: number, value: string):
+    change(draft with { paymentMethods: draft.paymentMethods.map(p => p.key == key ? p with { value: p.value with { cardNumber: value } } : p) })
+  action touch(field: string):
+    touched = touched.includes(field) ? touched : touched.concat([field]).slice(-64)
+    send checked = validateCustomer(toCustomer(draft, initial))
+  action submit:
+    if !pending(saved):
+      submitted = true
+      saving = true
+      send checked = validateCustomer(toCustomer(draft, initial))
+  action onChecked(found: Violation[]):
+    if saving:
+      saving = false
+      if found.length == 0:
+        if editing:
+          send saved = updateCustomer(initial.id ?? 0, toCustomer(draft, initial))
+        else:
+          send saved = createCustomer(toCustomer(draft, initial))
+  action onSaved(customer: Customer):
+    customersChanged()
+    if editing:
+      goBack()
+    else:
+      replaceWith(path("customer", customer.id ?? 0))
+  action cancel:
+    goBack()
+  slot:
+    draft
+    editing
+    violations
+    setName
+    setEmail
+    addAddress
+    canAddAddress = draft.addresses.length < 5
+    removeAddress
+    canRemoveAddress = draft.addresses.length > 1
+    setAddressStreet
+    setAddressCity
+    addPaymentMethod
+    canAddPaymentMethod = draft.paymentMethods.length < 3
+    removePaymentMethod
+    setPaymentMethodType
+    setPaymentMethodCardNumber
+    touch
+    submit
+    cancel
+    saving = pending(saved)
+    saveError = match failure(saved) { case some(f) => f.code, case none => "" }
+  view:
+    column width="100%":
+      children

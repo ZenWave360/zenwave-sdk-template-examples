@@ -1,0 +1,170 @@
+// OWNED BY THE PROJECT. How the list looks. It reads the state and calls the actions of CustomerListModel.
+use { Card, Control, Danger, Page, Primary, Problem, SearchField } from "./parts.contract"
+use { Customer, CustomerSearchCriteria } from "../behavior/customer-types.contract"
+
+component CustomerListView:
+  inject:
+    customers: Customer[200]
+    totalElements: number
+    viewName: string
+    loaded: bool
+    loading: bool
+    loadError: string
+    reload: action()
+    showAs: action(string)
+    removing: Customer?
+    askDelete: action(Customer)
+    confirmDelete: action()
+    deleting: bool
+    deleteError: string
+  // On the web an action can only open a dialog of its own component, so the rows get it as a prop.
+  action ask(customer: Customer):
+    askDelete(customer)
+    showModal("customer-delete")
+  view:
+    Page(title="Customers", titleId="customer.list.title"):
+      row gap=8 align-items="center" flex-wrap="wrap":
+        link "New customer" href=path("createCustomer")
+          testId="customer-service.create-customer"
+          style=[Primary]
+          text-decoration="none"
+        view flex=1
+        row role="group" aria-label="Show as" gap=4:
+          button "Table" press=showAs("table")
+            aria-pressed=(viewName != "cards")
+            testId="customer.list.as-table"
+            style=[Control]
+          button "Cards" press=showAs("cards")
+            aria-pressed=(viewName == "cards")
+            testId="customer.list.as-cards"
+            style=[Control]
+      CustomerSearch()
+      if loadError != "":
+        Problem(id="customer.list.error", code=loadError, retry=reload, canRetry=true)
+      elif loaded && customers.isEmpty():
+        text "No customers found" testId="customer.list.empty" style=[Card] color="text.muted"
+      elif loaded:
+        text `${totalElements} ${totalElements == 1 ? "customer" : "customers"}` role="status"
+          testId="customer.list.total"
+          color="text.muted"
+        if viewName == "cards":
+          CustomerCards(ask=ask)
+        else:
+          CustomerTable(ask=ask)
+        CustomerPager()
+      elif loading:
+        text "Loading…" role="status" testId="customer.list.loading" color="text.muted"
+      if deleteError != "":
+        Problem(id="customer-service.delete-customer.error", code=deleteError)
+      dialog id="customer-delete" role="alertdialog" aria-label="Delete customer" testId="customer-service.delete-customer.confirm":
+        text `Delete ${removing?.name ?? ""}? This cannot be undone.`
+        button "Cancel" commandfor="customer-delete"
+          command="close"
+          testId="customer-service.delete-customer.cancel"
+          style=[Control]
+        button "Delete" press=confirmDelete
+          disabled=deleting
+          destructive=true
+          commandfor="customer-delete"
+          command="close"
+          testId="customer-service.delete-customer"
+          style=[Danger]
+
+component CustomerSearch:
+  inject:
+    criteria: CustomerSearchCriteria
+    setName: action(string)
+    setEmail: action(string)
+    setCity: action(string)
+    search: action()
+  view:
+    row role="search" aria-label="Search customers" gap=12 align-items="center" flex-wrap="wrap" style=[Card]:
+      SearchField(
+        id="customer.search.name",
+        label="Name",
+        value=criteria.name,
+        input=setName,
+        submit=search
+      )
+      SearchField(
+        id="customer.search.email",
+        label="Email",
+        value=criteria.email,
+        input=setEmail,
+        submit=search
+      )
+      SearchField(
+        id="customer.search.city",
+        label="City",
+        value=criteria.city,
+        input=setCity,
+        submit=search
+      )
+      button "Search" press=search testId="customer.search" style=[Control]
+
+component CustomerTable(ask: action(Customer)):
+  inject:
+    customers: Customer[200]
+  view:
+    table testId="customer.list" width="100%" border-spacing=0 style=[Card]:
+      thead:
+        tr:
+          th text-align="start" padding=8:
+            text "Name"
+          th text-align="start" padding=8:
+            text "Email"
+          th text-align="start" padding=8:
+            text "Addresses"
+          th aria-label="Actions" padding=8
+      tbody:
+        for customer in customers key=`${customer.id ?? 0}`:
+          tr testId=`customer.row[${customer.id ?? 0}]` border-top="1px solid line.soft":
+            td padding=8:
+              link customer.name href=path("customer", customer.id ?? 0)
+                testId=`customer.row[${customer.id ?? 0}].name`
+            td padding=8:
+              text customer.email
+            td padding=8:
+              text customer.addresses.map(a => a.city).join(", ")
+            td padding=8 text-align="end":
+              CustomerDeleteButton(customer=customer, ask=ask)
+
+component CustomerCards(ask: action(Customer)):
+  inject:
+    customers: Customer[200]
+  view:
+    view testId="customer.list" display="grid" grid-template-columns="repeat(auto-fill, minmax(240px, 1fr))" gap=12:
+      for customer in customers key=`${customer.id ?? 0}`:
+        column testId=`customer.row[${customer.id ?? 0}]` gap=8 style=[Card]:
+          link customer.name href=path("customer", customer.id ?? 0)
+            testId=`customer.row[${customer.id ?? 0}].name`
+            font-weight=700
+          text customer.email color="text.muted"
+          for address, i in customer.addresses key=i:
+            text `${address.street}, ${address.city}` font-size=14
+          row justify-content="flex-end":
+            CustomerDeleteButton(customer=customer, ask=ask)
+
+component CustomerDeleteButton(customer: Customer, ask: action(Customer)):
+  view:
+    button "Delete" press=ask(customer)
+      aria-label=`Delete ${customer.name}`
+      testId=`customer.row[${customer.id ?? 0}].delete`
+      style=[Danger]
+
+component CustomerPager:
+  inject:
+    page: number
+    totalPages: number
+    goToPage: action(number)
+  view:
+    row gap=8 align-items="center" justify-content="center" role="navigation" aria-label="Pages":
+      button "Previous" press=goToPage(page - 1)
+        disabled=(page <= 0)
+        testId="customer.list.previous"
+        style=[Control]
+      text `Page ${page + 1} of ${totalPages}` testId="customer.list.page"
+      button "Next" press=goToPage(page + 1)
+        disabled=(page + 1 >= totalPages)
+        testId="customer.list.next"
+        style=[Control]

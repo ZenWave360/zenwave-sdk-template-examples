@@ -1,0 +1,95 @@
+// OWNED BY THE PROJECT. Looks shared by the screens. Nothing here knows about customers.
+style Control:
+  padding="8px 12px"
+  border-radius="radius.control"
+  border="1px solid line.soft"
+  background-color="surface.card"
+  color="-exact-label"
+  font-size=15
+
+style Primary = Control with:
+  background-color="fill.accent"
+  color="ink.on-accent"
+  border="1px solid fill.accent"
+
+style Danger = Control with:
+  color="text.danger"
+
+style Card:
+  background-color="surface.card"
+  border="1px solid line.soft"
+  border-radius="radius.card"
+  padding=16
+
+component Page(title: string, titleId: string):
+  slot
+  view:
+    column gap=16 padding="24px 16px" max-width=960 width="100%" margin="0 auto" box-sizing="border-box":
+      h1 title testId=titleId font-size=26 margin=0
+      children
+
+// A labelled text field with its error. `id` is the model-derived id of UI-CONVENTIONS.md.
+component Field(id: string, label: string, value: string, code: string = "", input: action(string), blur: action() = noop, submit: action() = noop, required: bool = false, kind: string = "text"):
+  view:
+    column gap=4 flex=1 min-width=180:
+      label display="flex" flex-direction="column" gap=4 font-size=13 color="text.muted":
+        text (required ? `${label} *` : label)
+        input
+          id=id
+          testId=id
+          type=kind
+          value=value
+          input=input
+          blur=blur
+          submit=submit
+          aria-required=required
+          aria-invalid=(code != "")
+          aria-describedby=`${id}.error` style=[Control]
+          width="100%"
+          box-sizing="border-box"
+      FieldError(id=`${id}.error`, label=label, code=code)
+
+component SearchField(id: string, label: string, value: string, input: action(string), submit: action()):
+  view:
+    label display="flex" flex-direction="column" gap=4 flex=1 min-width=180 font-size=13 color="text.muted":
+      text label
+      input
+        id=id
+        testId=id
+        type="search"
+        value=value
+        input=input
+        submit=submit style=[Control]
+        width="100%"
+        box-sizing="border-box"
+
+component FieldError(id: string, label: string, code: string):
+  view:
+    text (code == "" ? "" : errorText(label, code)) id=id
+      testId=id
+      color="text.danger"
+      font-size=13
+      min-height=18
+
+fn errorText(label: string, code: string) -> string = match code {
+  case "required" => `${label} is required`,
+  case "maxlength" => `${label} is too long`,
+  case "minlength" => `${label}: add at least one`,
+  case "pattern" => `${label} is not valid`,
+  case _ => `${label} is not valid (${code})`,
+}
+
+component Problem(id: string, code: string, retry: action() = noop, canRetry: bool = false):
+  view:
+    row role="alert" testId=id gap=12 align-items="center" style=[Card] border="1px solid text.danger":
+      text problemText(code) color="text.danger" flex=1
+      if canRetry:
+        button "Try again" press=retry testId=`${id}.retry` style=[Control]
+
+fn problemText(code: string) -> string = match code {
+  case "offline" => "The server cannot be reached.",
+  case "http_400" => "The server found invalid data.",
+  case "http_404" => "It does not exist any more.",
+  case "http_409" => "Somebody else changed it. Load it again.",
+  case _ => `The server could not answer (${code}).`,
+}

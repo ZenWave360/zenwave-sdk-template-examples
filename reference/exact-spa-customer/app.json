@@ -1,0 +1,9 @@
+{
+  "name": "Customers",
+  "app": { "id": "io.zenwave360.example.exactspa", "name": "Customers" },
+  "modules": ["app-sources"],
+  "env": ["API_BASE_URL"],
+  "host": { "web": {} },
+  "web_routes": { "client_shell": true },
+  "web_mounted_references": true
+}

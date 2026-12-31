@@ -1,0 +1,30 @@
+// REGENERABLE. From getCustomer and deleteCustomer. Do not edit.
+// State and actions of one customer. No markup: what it shows is the content of the slot.
+use { Customer } from "./customer-types.contract"
+
+component CustomerDetailModel(id: number):
+  inject:
+    customersRevision: number
+    customersChanged: action()
+    goTo: action(string)
+  resource customer = getCustomer(id) with customersRevision as shape Customer
+  mutation deleted as shape bool then onDeleted
+  action reload:
+    refresh customer
+  action confirmDelete:
+    send deleted = deleteCustomer(id)
+  action onDeleted:
+    customersChanged()
+    goTo(path("customers"))
+  slot:
+    customer
+    loaded = customer is Ok
+    loading = pending(customer)
+    loadError = match failure(customer) { case some(f) => f.code, case none => "" }
+    reload
+    confirmDelete
+    deleting = pending(deleted)
+    deleteError = match failure(deleted) { case some(f) => f.code, case none => "" }
+  view:
+    column width="100%":
+      children

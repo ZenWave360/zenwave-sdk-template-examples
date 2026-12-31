@@ -1,0 +1,135 @@
+// OWNED BY THE PROJECT. How the form looks. It reads the state and calls the actions of CustomerFormModel.
+use { Card, Control, Danger, Field, FieldError, Page, Primary, Problem } from "./parts.contract"
+use { CustomerDraft, Violation } from "../behavior/customer-form.contract"
+
+fn codeOf(violations: Violation[], field: string) -> string = violations.find(v => v.field == field)?.code ?? ""
+
+component CustomerFormView:
+  inject:
+    draft: CustomerDraft
+    editing: bool
+    violations: Violation[]
+    setName: action(string)
+    setEmail: action(string)
+    addAddress: action()
+    canAddAddress: bool
+    removeAddress: action(number)
+    canRemoveAddress: bool
+    setAddressStreet: action(number, string)
+    setAddressCity: action(number, string)
+    addPaymentMethod: action()
+    canAddPaymentMethod: bool
+    removePaymentMethod: action(number)
+    setPaymentMethodType: action(number, string)
+    setPaymentMethodCardNumber: action(number, string)
+    touch: action(string)
+    submit: action()
+    cancel: action()
+    saving: bool
+    saveError: string
+  derive form = editing ? "update-customer" : "create-customer"
+  view:
+    Page(title=(editing ? "Edit customer" : "New customer"), titleId="customer.form.title"):
+      if saveError != "":
+        Problem(id=`${form}.error`, code=saveError)
+      column gap=16 role="form" aria-label=(editing ? "Edit customer" : "New customer") testId=`customer-service.${form}`:
+        row gap=12 flex-wrap="wrap" style=[Card]:
+          Field(
+            id=`${form}.name`,
+            label="Name",
+            value=draft.name,
+            code=codeOf(violations, "name"),
+            input=setName,
+            blur=touch("name"),
+            required=true,
+            submit=submit
+          )
+          Field(
+            id=`${form}.email`,
+            label="Email",
+            value=draft.email,
+            code=codeOf(violations, "email"),
+            input=setEmail,
+            blur=touch("email"),
+            required=true,
+            submit=submit
+          )
+        fieldset style=[Card]:
+          legend:
+            text "Addresses"
+          column gap=8:
+            for row, i in draft.addresses key=row.key:
+              row gap=12 align-items="center" flex-wrap="wrap" testId=`${form}.addresses[${i}]`:
+                Field(
+                  id=`${form}.addresses[${i}].street`,
+                  label="Street",
+                  value=row.value.street,
+                  code=codeOf(violations, `addresses[${i}].street`),
+                  input=setAddressStreet(row.key),
+                  blur=touch(`addresses[${i}].street`),
+                  required=true,
+                  submit=submit
+                )
+                Field(
+                  id=`${form}.addresses[${i}].city`,
+                  label="City",
+                  value=row.value.city,
+                  code=codeOf(violations, `addresses[${i}].city`),
+                  input=setAddressCity(row.key),
+                  blur=touch(`addresses[${i}].city`),
+                  required=true,
+                  submit=submit
+                )
+                button "Remove" press=removeAddress(row.key)
+                  disabled=!canRemoveAddress
+                  aria-label=`Remove address ${i + 1}`
+                  testId=`${form}.addresses[${i}].remove`
+                  style=[Danger]
+            FieldError(
+              id=`${form}.addresses.error`,
+              label="Addresses",
+              code=codeOf(violations, "addresses")
+            )
+            row:
+              button "Add address" press=addAddress
+                disabled=!canAddAddress
+                testId=`${form}.addresses.add`
+                style=[Control]
+        fieldset style=[Card]:
+          legend:
+            text "Payment methods"
+          column gap=8:
+            for row, i in draft.paymentMethods key=row.key:
+              row gap=12 align-items="center" flex-wrap="wrap" testId=`${form}.payment-methods[${i}]`:
+                column gap=4:
+                  label display="flex" flex-direction="column" gap=4 font-size=13 color="text.muted":
+                    text "Type *"
+                    select id=`${form}.payment-methods[${i}].type` testId=`${form}.payment-methods[${i}].type` value=row.value.type change=setPaymentMethodType(row.key) style=[Control]:
+                      option "Visa" value="VISA"
+                      option "Mastercard" value="MASTERCARD"
+                  text "" min-height=18
+                Field(
+                  id=`${form}.payment-methods[${i}].card-number`,
+                  label="Card number",
+                  value=row.value.cardNumber,
+                  code=codeOf(violations, `paymentMethods[${i}].cardNumber`),
+                  input=setPaymentMethodCardNumber(row.key),
+                  blur=touch(`paymentMethods[${i}].cardNumber`),
+                  required=true,
+                  submit=submit
+                )
+                button "Remove" press=removePaymentMethod(row.key)
+                  aria-label=`Remove payment method ${i + 1}`
+                  testId=`${form}.payment-methods[${i}].remove`
+                  style=[Danger]
+            row:
+              button "Add payment method" press=addPaymentMethod
+                disabled=!canAddPaymentMethod
+                testId=`${form}.payment-methods.add`
+                style=[Control]
+        row gap=8:
+          button (saving ? "Saving…" : "Save") press=submit
+            disabled=saving
+            testId=`${form}.submit`
+            style=[Primary]
+          button "Cancel" press=cancel testId=`${form}.cancel` style=[Control]

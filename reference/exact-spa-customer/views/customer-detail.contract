@@ -1,0 +1,60 @@
+// OWNED BY THE PROJECT. How one customer looks. It reads the state and calls the actions of CustomerDetailModel.
+use { Card, Control, Danger, Page, Primary, Problem } from "./parts.contract"
+use { Customer } from "../behavior/customer-types.contract"
+
+component CustomerDetailView:
+  inject:
+    customer: Customer
+    loaded: bool
+    loading: bool
+    loadError: string
+    reload: action()
+    confirmDelete: action()
+    deleting: bool
+    deleteError: string
+  view:
+    Page(title=(loaded ? customer.name : "Customer"), titleId="customer.detail.title"):
+      link "All customers" href=path("customers") testId="customer.detail.back"
+      if loadError != "":
+        Problem(id="customer.detail.error", code=loadError, retry=reload, canRetry=true)
+      elif loaded:
+        if deleteError != "":
+          Problem(id="customer-service.delete-customer.error", code=deleteError)
+        column gap=16 style=[Card] testId="customer.detail":
+          column gap=2:
+            text "Email" color="text.muted" font-size=13
+            text customer.email testId="customer.detail.email"
+          column gap=4:
+            h2 "Addresses" font-size=17 margin=0
+            for address, i in customer.addresses key=i:
+              text `${address.street}, ${address.city}` testId=`customer.detail.addresses[${i}]`
+          column gap=4:
+            h2 "Payment methods" font-size=17 margin=0
+            for method, i in customer.paymentMethods key=i:
+              text `${method.type} ending in ${method.cardNumber.slice(-4)}` testId=`customer.detail.payment-methods[${i}]`
+            empty:
+              text "None" color="text.muted"
+        row gap=8:
+          link "Edit" href=path("updateCustomer", customer.id ?? 0)
+            testId="customer-service.update-customer"
+            style=[Primary]
+            text-decoration="none"
+          button "Delete" command="show-modal"
+            commandfor="customer-detail-delete"
+            disabled=deleting
+            testId="customer.detail.delete"
+            style=[Danger]
+        dialog id="customer-detail-delete" role="alertdialog" aria-label="Delete customer" testId="customer-service.delete-customer.confirm":
+          text `Delete ${customer.name}? This cannot be undone.`
+          button "Cancel" commandfor="customer-detail-delete"
+            command="close"
+            testId="customer-service.delete-customer.cancel"
+            style=[Control]
+          button "Delete" press=confirmDelete
+            destructive=true
+            commandfor="customer-detail-delete"
+            command="close"
+            testId="customer-service.delete-customer"
+            style=[Danger]
+      elif loading:
+        text "Loading…" role="status" testId="customer.detail.loading" color="text.muted"

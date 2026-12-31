@@ -1,0 +1,27 @@
+{
+  "name": "exact-spa-customer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hand-written reference SPA in Exact / Contract for the ZenWave customer model",
+  "scripts": {
+    "gen:types": "openapi-typescript ../../models/customer/openapi.yml --default-non-nullable false -o behavior/openapi-types.ts",
+    "mock:spec": "node scripts/mock-spec.mjs",
+    "mock": "npm run mock:spec && prism mock --errors --port 4010 target/openapi.mock.yml",
+    "check": "exact check web",
+    "build": "exact --static-web build . --out dist",
+    "serve": "sirv dist --single --host 127.0.0.1 --port 8081",
+    "test": "npm run test:unit && npm run test:hostless",
+    "test:unit": "node --test tests/validation.test.mjs",
+    "test:hostless": "exact test",
+    "test:browser": "npm run mock:spec && node --test tests/browser.test.mjs"
+  },
+  "scarfSettings": { "enabled": false },
+  "devDependencies": {
+    "@stoplight/prism-cli": "5.16.0",
+    "openapi-typescript": "7.13.0",
+    "playwright-core": "1.66.1",
+    "sirv-cli": "3.0.1",
+    "yaml": "2.9.1"
+  }
+}

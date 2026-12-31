@@ -1,0 +1,7 @@
+// OWNED BY THE PROJECT. The first page: a link for each service with @ui.
+use { Page } from "./parts.contract"
+
+component HomePage:
+  view:
+    Page(title="ZenWave Customer Example", titleId="home.title"):
+      link "Customers" href=path("customers") testId="home.customers"

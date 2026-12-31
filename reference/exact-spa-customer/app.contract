@@ -1,0 +1,35 @@
+// REGENERABLE. From the service and @ui path of zenwave-model.zdl. Do not edit.
+// The routes, and what more than one screen shares. The pages it names belong to the project (views/).
+use { HomePage } from "./views/home.contract"
+use { CustomerListPage, CustomerDetailPage, CustomerCreatePage, CustomerUpdatePage } from "./views/customer-pages.contract"
+
+routes nav:
+  home "/" HomePage
+  customers "/customers" ?name: string = "" & email: string = "" & city: string = "" & page: uint = 0 & view: string = "table" CustomerListPage:
+    createCustomer "/customers/new" CustomerCreatePage
+    customer "/customers/:id: uint" CustomerDetailPage:
+      updateCustomer "/customers/:id: uint/edit" CustomerUpdatePage
+
+component App:
+  // Every write moves it, and the reads of the open screens ask again.
+  state customersRevision = 0
+  action customersChanged:
+    customersRevision = customersRevision + 1
+  action follow(url: string):
+    nav = go(nav, url)
+  // Only this file can assign `nav`, so the behaviour components navigate through these.
+  action goTo(url: string):
+    nav = go(nav, url)
+  action replaceWith(url: string):
+    nav = replace(nav, url)
+  action goBack:
+    nav = back(nav)
+  provide:
+    customersRevision
+    customersChanged
+    goTo
+    replaceWith
+    goBack
+  view:
+    main navigationKey=`${top(nav).id}` navigate=follow width="100%":
+      outlet
