@@ -1,0 +1,44 @@
+{{~assignRoot "plans" (spaPlans zdl)~}}
+# {{{spaTitle zdl}}}
+
+A single-page app in [Contract](https://github.com/expo/exact), generated from `zenwave-model.zdl` and `openapi.yml` by
+the template set `exact-spa`. It calls the REST API and has no server of its own.
+
+| Files | Who writes them |
+|---|---|
+| `behavior/`, `app.contract`, `app.ts`, `app.json`, `tests/`, `app.test.contract`, `mock/`, this file | the generator, on every run. Do not edit them |
+| `views/`, `app.forma` | the generator once, then you. It never writes them again |
+
+`behavior/` has no markup and `views/` has no HTTP and no rules. A view reads the state of its `...Model` with `inject`
+and keeps the ids (`testId`), because the tests find the controls by them.
+
+## Run
+
+The Exact toolchain has to be in the `PATH`.
+
+```bash
+exact check web && npm run test                       # compiler, validations, screens without a browser
+npm ci                                                # only for the mock and the browser tests
+npm run mock &                                        # http://127.0.0.1:4010, from openapi.yml
+export API_BASE_URL=http://127.0.0.1:4010             # read by the build. Without it: /api on the same server
+npm run build && npm run serve                        # http://127.0.0.1:8081
+npm run test:browser                                  # stop `mock` and `serve` first. BROWSER_PATH: another Chromium
+```
+
+The server of `dist/` has to answer `index.html` for a path it does not know.
+
+## After a change of the model
+
+Generate again, then `exact check web && npm run test`:
+
+- a field or a command that is gone: the compiler names the line of the view that still uses it;
+- a new required field, or a new command: `exact test` names the control that the view does not have;
+- a new optional field: nothing fails. It is in `behavior/`, and in no view that was already there.
+
+## Screens
+{{#each plans as |p|}}
+- **{{p.LabelMany}}** (`{{p.ui}}`):{{#if p.list}} list `{{p.list.method}}`;{{/if}}{{#if p.get}} detail `{{p.get.method}}`;{{/if}}{{#each p.commands as |c|}} `{{c.method}}`{{#unless @last}},{{/unless}}{{/each}}
+{{~#each p.skipped as |s|}}
+  - left out: `{{s.name}}`, {{s.reason}}
+{{~/each}}
+{{~/each}}

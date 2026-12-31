@@ -97,7 +97,7 @@ component {{f.name}}FormModel(command: string, id: {{p.idType}}, initial: {{f.dr
 {{~#each f.commands as |c|}}
   mutation {{c.method}}Sent as shape {{c.reply}} then on{{c.Method}}
 {{~/each}}
-  derive violations = (checked ?? []).filter(v => submitted || touched.includes(v.field)).slice(0, 64)
+  derive violations = (checked ?? []).slice(0, 64).filter(v => submitted || touched.slice(0, 64).includes(v.field))
   derive saving = {{#each f.commands as |c|}}pending({{c.method}}Sent){{#unless @last}} || {{/unless}}{{/each}}
   action change(next: {{f.draft}}):
     draft = next

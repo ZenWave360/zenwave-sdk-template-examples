@@ -24,6 +24,7 @@ generators:
       - { slot: single, template: templates/app/app.contract.hbs, target: app.contract }
       - { slot: single, template: templates/app/app.ts.hbs, target: app.ts }
       - { slot: single, template: templates/app/app.json.hbs, target: app.json }
+      - { slot: single, template: templates/app/README.md.hbs, target: README.md }
       - { slot: single, template: templates/behavior/rules.contract.hbs, target: behavior/rules.contract }
       - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/types.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-types.contract' }
       - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/types.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-types.ts' }

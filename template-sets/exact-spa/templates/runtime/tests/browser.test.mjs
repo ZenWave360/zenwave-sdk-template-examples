@@ -74,13 +74,21 @@ const bodyValue = (f) => (f.kind === "number" ? Number(f.value) : f.value);
 const bodyOf = (fields) => Object.fromEntries(fields.filter((f) => f.kind !== "checkbox").map((f) => [f.name, bodyValue(f)]));
 const checkboxes = (fields) => Object.fromEntries(fields.filter((f) => f.kind === "checkbox").map((f) => [f.name, f.value]));
 
+/** Leaves out the optional fields that this view does not have. A required one has to be there. */
+async function shownIn({ form, model: shape }) {
+  await id(`${form}.submit`).waitFor();
+  const found = await Promise.all(shape.fields.map(async (f) => f.required || (await id(`${form}.${f.kebab}`).count()) > 0));
+  return { ...shape, fields: shape.fields.filter((_, i) => found[i]) };
+}
 async function fillControl(testId, field) {
   if (field.kind === "checkbox") await id(testId).setChecked(field.value);
   else if (field.kind === "select") await id(testId).selectOption(field.value);
   else await id(testId).fill(field.value);
 }
 const rowCount = (row) => Math.max(row.min, 1);
-async function fill({ form, model: { fields, rows } }) {
+async function fill(command) {
+  const { form } = command;
+  const { fields, rows } = await shownIn(command);
   for (const f of fields) await fillControl(`${form}.${f.kebab}`, f);
   for (const row of rows) {
     for (let i = 0; i < rowCount(row); i++) {
@@ -237,11 +245,12 @@ for (const service of model.services) {
           await shot(`${form}-errors`);
           assert.equal(calls().length, 0);
         }
+        const shown = await shownIn(command);
         await fill(command);
         await shot(`${form}-filled`);
         await id(`${form}.submit`).click();
         await settled(calls, 1);
-        assert.deepEqual(calls()[0], { call: `${command.verb} ${path}`, body: filled(shape), status: command.status });
+        assert.deepEqual(calls()[0], { call: `${command.verb} ${path}`, body: filled(shown), status: command.status });
         if (command.role !== "create" || command.opensDetail) await text(`${kebab}.detail.title`, get.title);
         else if (list) await id(`${kebab}.list.total`).waitFor();
       });
@@ -260,7 +269,7 @@ for (const service of model.services) {
         const { body } = calls()[0];
         if (field) assert.equal(body[field.name], `${field.value}x`);
         for (const f of shape.fields.filter((o) => o !== field)) assert.deepEqual(body[f.name], bodyValue(f), f.name);
-        if (shape.isEntity) assert.equal(body.version ?? 3, 3);
+        if (shape.isEntity && service.version !== null) assert.equal(body.version, service.version);
         await text(`${kebab}.detail.title`, get.title);
       });
     }

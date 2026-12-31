@@ -28,7 +28,7 @@ component Page(title: string, titleId: string):
   slot
   view:
     column gap=16 padding="24px 16px" max-width=960 width="100%" margin="0 auto" box-sizing="border-box":
-      h1 title testId=titleId font-size="max(26px, 1.625rem)" margin=0
+      h1 title testId=titleId font-size="max(26px, 1.625rem)" margin=0 overflow-wrap="anywhere"
       children
 
 // A label over its value. `id` is the id of UI-CONVENTIONS.md.
@@ -36,7 +36,7 @@ component Fact(id: string, label: string, value: string):
   view:
     column gap=2:
       text label color="text.muted" font-size="max(13px, 0.8125rem)"
-      text (value == "" ? "–" : value) testId=id
+      text (value == "" ? "–" : value) testId=id overflow-wrap="anywhere"
 
 component Field(id: string, label: string, value: string, error: string, input: action(string), blur: action(), submit: action(), required: bool = false, kind: string = "text", keyboard: string = "text"):
   view:

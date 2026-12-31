@@ -101,11 +101,11 @@ function _mockResponses(op, examples, errors, zdl) {
   if (examples) responses[op.status] = { content: { 'application/json': { examples: examples } } };
   errors.forEach(function (e) {
     if (!responses[e.status] || responses[e.status] === problem) {
-      responses[e.status] = { description: 'Refused', content: { 'application/json': { schema: { type: 'object' }, examples: {} } } };
+      responses[e.status] = { description: 'Refused', content: { 'application/problem+json': { examples: {} } } };
     }
     const value = { status: Number(e.status), title: e.name, detail: e.label + ' (from the mock)', error: e.name };
     if (e.output) value.data = _sample(e.name, 1, zdl);
-    responses[e.status].content['application/json'].examples[e.name] = { value: value };
+    responses[e.status].content['application/problem+json'].examples[e.name] = { value: value };
   });
   return responses;
 }
@@ -133,7 +133,7 @@ function spaMock(zdl) {
   });
   const problem = {
     description: 'Error',
-    content: { 'application/json': {
+    content: { 'application/problem+json': {
       schema: { type: 'object', properties: { status: { type: 'integer' }, title: { type: 'string' } } },
       example: { status: 500, title: 'Answer requested from the mock' },
     } },
@@ -166,6 +166,7 @@ function _titleText(title, record) {
 function _serviceTest(p, zdl) {
   const samples = _samplesOf(p, zdl);
   const id = p.idText ? 'id-1' : '1';
+  const version = samples.states[0].value.version; // an edit has to send it back
   const route = function (name) {
     const found = p.routes.filter(function (r) { return r.name === name; })[0];
     return found ? found.path.replace(/^"([^"]*)".*$/, '$1').replace(/:id: \w+/, id) : null;
@@ -195,7 +196,7 @@ function _serviceTest(p, zdl) {
     };
   });
   return {
-    entity: p.entity, kebab: p.kebab, label: p.label, Label: p.Label, labelMany: p.labelMany, id: id, homeId: p.list ? 'home.' + p.kebabMany : null,
+    entity: p.entity, kebab: p.kebab, label: p.label, Label: p.Label, labelMany: p.labelMany, id: id, version: version === undefined ? null : version, homeId: p.list ? 'home.' + p.kebabMany : null,
     list: list, get: get, commands: commands,
   };
 }

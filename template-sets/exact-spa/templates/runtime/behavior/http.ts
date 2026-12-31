@@ -72,6 +72,11 @@ export function numberOf(text: string): number | null {
   return text.trim() === "" ? null : Number(text);
 }
 
+/** An optional yes or no: false only when the record had a value, so a box that nobody ticked is not an answer. */
+export function flag(value: boolean, before: boolean | null | undefined): boolean | null {
+  return value || (before ?? null) !== null ? value : null;
+}
+
 /** A page of the API, or a plain list as its only page. */
 export function page<J, T>(answer: any, number: number, read: (json: J) => T): Page<T> {
   if (Array.isArray(answer)) {

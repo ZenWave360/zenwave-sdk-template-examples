@@ -240,7 +240,8 @@ function _control(member, zdl) {
     required: member.required, draftType: member.isBoolean ? 'bool' : 'string', tsType: member.isBoolean ? 'boolean' : 'string',
     initial: member.isBoolean ? 'false' : member.isEnum && member.required ? _quote(names[0]) : '""',
     from: _draftOf(member), check: _checkOf(member),
-    body: member.isNumber ? 'http.numberOf(draft.' + member.name + ')' : 'draft.' + member.name,
+    body: member.isNumber ? 'http.numberOf(draft.' + member.name + ')'
+      : member.isBoolean && !member.required ? 'http.flag(draft.' + member.name + ', draft.from?.' + member.name + ')' : 'draft.' + member.name,
     // the user has to write it: a select and a checkbox always have a value
     typed: member.required && kind !== 'select' && kind !== 'checkbox',
   };
@@ -295,6 +296,7 @@ function _form(inputName, commands, entity, zdl, skipped) {
     rows: lists.map(function (m) { return _formRow(m, zdl, skipped, lists); }),
     readOnly: _readOnlyNames(members), prefills: commands.some(function (c) { return c.isUpdate; }), many: commands.length > 1,
   };
+  if (!isEntity) form.fields.forEach(function (f) { f.body = f.body.replace(/draft\.from\?\.\w+/, 'null'); }); // its draft has no `from`
   // an edit starts from the entity: the values of the fields that both have
   const own = {};
   _members(String(entity.name), zdl, []).forEach(function (m) { own[m.name] = m; });
@@ -467,6 +469,7 @@ function spaPlan(service, zdl) {
   p.commands.forEach(function (c) { c.opensDetail = c.isCreate && !!p.get && c.returnsEntity; });
   p.hasDelete = p.buttons.some(function (c) { return c.isDelete; });
   p.usesPrimary = p.links.length > 0 || p.buttons.some(function (c) { return !c.isDelete; });
+  p.canBeRefused = p.buttons.some(function (c) { return c.hasErrors; });
   p.buttonErrors = _typeNames([], p.buttons.filter(function (c) { return c.hasErrors; }).map(function (c) { return { errors: c.errors }; }), false);
   p.hasDetailButtons = p.links.length + p.buttons.length > 0;
   p.replies = p.commands.filter(function (c) { return c.hasErrors; });

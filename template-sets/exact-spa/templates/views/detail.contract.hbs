@@ -1,6 +1,6 @@
 {{~assignRoot "p" (spaPlan service zdl)~}}
 // WRITTEN ONCE, owned by the project. How one {{p.label}} looks: it reads the state of {{p.entity}}DetailModel and calls its actions.
-use { Card, {{#if p.buttons}}Control, {{#if p.hasDelete}}Danger, {{/if}}{{/if}}{{#if p.detailFields}}Fact, {{/if}}Page, {{#if p.usesPrimary}}Primary, {{/if}}Problem{{#if p.buttonErrors}}, Refusal{{/if}}{{#if p.showsNumbers}}, numberText{{/if}} } from "./parts.contract"
+use { Card, {{#if p.buttons}}Control, {{#if p.hasDelete}}Danger, {{/if}}{{/if}}{{#if p.detailFields}}Fact, {{/if}}Page, {{#if p.usesPrimary}}Primary, {{/if}}Problem{{#if p.canBeRefused}}, Refusal{{/if}}{{#if p.showsNumbers}}, numberText{{/if}} } from "./parts.contract"
 use { PendingRules } from "./pending-rules.contract"
 {{~#if p.showsEnums}}
 use { enumText } from "./texts.contract"
