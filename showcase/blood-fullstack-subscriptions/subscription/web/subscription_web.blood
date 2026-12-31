@@ -1,0 +1,177 @@
+/// The routes of the pages of Subscription, and what their forms send. `SubscriptionWeb.Live` implements them.
+namespace app.subscription.web
+
+@derive(http.Api)
+pub service SubscriptionWeb {
+    @http.get(path: "/subscriptions")
+    @http.query_struct(search)
+    fn list(search: SubscriptionSearch) -> http.Response fails { app.subscription.SubscriptionError, http.Answered }
+
+    @http.get(path: "/subscriptions/new")
+    fn new_form() -> http.Response
+
+    @http.post(path: "/subscriptions")
+    @http.form(form)
+    fn create(form: SubscribeInputForm) -> http.Response fails { app.subscription.SubscriptionError }
+
+    @http.get(path: "/subscriptions/{id}")
+    @http.query_struct(query)
+    fn edit_form(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.subscription.SubscriptionError }
+
+    @http.get(path: "/subscriptions/{id}/pause")
+    fn pause_subscription_form(id: i64) -> http.Response
+
+    @http.post(path: "/subscriptions/{id}/pause")
+    @http.form(form)
+    fn pause_subscription(id: i64, form: PauseInputForm) -> http.Response fails { app.subscription.SubscriptionError }
+
+    @http.post(path: "/subscriptions/{id}/resume")
+    fn resume_subscription(id: i64) -> http.Response fails { app.subscription.SubscriptionError }
+
+    @http.get(path: "/subscriptions/{id}/cancel")
+    fn cancel_subscription_form(id: i64) -> http.Response
+
+    @http.post(path: "/subscriptions/{id}/cancel")
+    @http.form(form)
+    fn cancel_subscription(id: i64, form: CancelInputForm) -> http.Response fails { app.subscription.SubscriptionError }
+}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct SubscribeInputForm {
+    pub customer_email: str,
+    pub plan: str,
+    pub start_date: str,
+}
+
+pub fn SubscribeInputForm.empty() -> SubscribeInputForm {
+    SubscribeInputForm { customer_email: "", plan: "", start_date: "" }
+}
+
+pub fn SubscribeInputForm.to_subscribe_input(form: SubscribeInputForm) -> app.subscription.SubscribeInput fails { app.runtime.InvalidField } {
+    app.subscription.SubscribeInput {
+        customer_email: form.customer_email.clone(),
+        plan: app.runtime.web.filled("plan", app.runtime.web.typed("plan", form.plan, app.subscription.Plan.parse(form.plan.trim()), "one of the options")?)?,
+        start_date: app.runtime.web.filled("startDate", app.runtime.web.typed("startDate", form.start_date, app.runtime.Date.parse(form.start_date.trim()), "a date")?)?,
+    }
+}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct SubscriptionForm {
+    pub version: i64 = 0,
+    pub customer_email: str,
+    pub plan: str,
+    pub start_date: str,
+    pub resume_on: str,
+}
+
+pub fn SubscriptionForm.of(c: app.subscription.Subscription) -> SubscriptionForm {
+    SubscriptionForm {
+        version: c.version,
+        customer_email: c.customer_email.clone(),
+        plan: "${c.plan}",
+        start_date: "${c.start_date}",
+        resume_on: app.runtime.web.text_of(c.resume_on),
+    }
+}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct PauseInputForm {
+    pub resume_on: str,
+}
+
+pub fn PauseInputForm.empty() -> PauseInputForm {
+    PauseInputForm { resume_on: "" }
+}
+
+pub fn PauseInputForm.to_pause_input(form: PauseInputForm) -> app.subscription.PauseInput fails { app.runtime.InvalidField } {
+    app.subscription.PauseInput {
+        resume_on: app.runtime.web.filled("resumeOn", app.runtime.web.typed("resumeOn", form.resume_on, app.runtime.Date.parse(form.resume_on.trim()), "a date")?)?,
+    }
+}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct CancelInputForm {
+    pub reason: str,
+}
+
+pub fn CancelInputForm.empty() -> CancelInputForm {
+    CancelInputForm { reason: "" }
+}
+
+pub fn CancelInputForm.to_cancel_input(form: CancelInputForm) -> app.subscription.CancelInput fails { app.runtime.InvalidField } {
+    app.subscription.CancelInput {
+        reason: app.runtime.web.lines(form.reason),
+    }
+}
+
+/// The page number, which starts at 1.
+@derive(http.Query, Eq, Show)
+pub struct SubscriptionSearch {
+    pub page: i64 = 1,
+    pub notice: Option<app.web.Notice> = .None,
+}
+
+/// The address of another page of the same list.
+pub fn SubscriptionSearch.page_url(search: SubscriptionSearch, page: i64) -> html.Url {
+    let query = http.format_query(SubscriptionSearch { page, notice: .None, ..search.clone() })
+    html.Url.parse("/subscriptions?$query") ?? html.Url.invalid()
+}
+
+/// A row of the list. Its values are text, ready to show.
+pub struct SubscriptionRow {
+    pub edit_url: html.Url,
+    pub customer_email: str,
+    pub plan: str,
+    pub start_date: str,
+    pub resume_on: str,
+    pub status: str,
+}
+
+pub fn SubscriptionRow.of(c: app.subscription.Subscription) -> SubscriptionRow {
+    SubscriptionRow {
+        edit_url: subscription_url(c.id),
+        customer_email: app.runtime.web.link_text(c.customer_email.clone(), c.id),
+        plan: plan_label(.Some(c.plan)),
+        start_date: "${c.start_date}",
+        resume_on: app.runtime.web.text_of(c.resume_on),
+        status: subscription_status_label(.Some(c.status)),
+    }
+}
+
+pub fn subscription_url(id: i64) -> html.Url { html.Url.parse("/subscriptions/$id") ?? html.Url.invalid() }
+
+pub fn plan_label(value: Option<app.subscription.Plan>) -> str {
+    match value {
+        .Some(.BASIC) => "Basic"
+        .Some(.PRO) => "Pro"
+        .Some(.TEAM) => "Team"
+        .None => ""
+    }
+}
+
+/// The options of a `<select>`, with the one of the form selected.
+pub fn plan_options(selected: str) -> Vec<app.web.Choice> {
+    [app.web.Choice { value: x.text(), label: plan_label(.Some(x)), selected: x.text() == selected } for x in app.subscription.Plan.all()]
+}
+
+pub fn subscription_status_label(value: Option<app.subscription.SubscriptionStatus>) -> str {
+    match value {
+        .Some(.ACTIVE) => "Active"
+        .Some(.PAUSED) => "Paused"
+        .Some(.CANCELLED) => "Cancelled"
+        .None => ""
+    }
+}
+
+/// The options of a `<select>`, with the one of the form selected.
+pub fn subscription_status_options(selected: str) -> Vec<app.web.Choice> {
+    [app.web.Choice { value: x.text(), label: subscription_status_label(.Some(x)), selected: x.text() == selected } for x in app.subscription.SubscriptionStatus.all()]
+}

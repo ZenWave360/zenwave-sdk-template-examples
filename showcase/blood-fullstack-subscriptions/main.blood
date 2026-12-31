@@ -1,0 +1,22 @@
+namespace app
+
+pub fn database_url() -> str needs { std.sys.Env } {
+    std.sys.Env.var("DATABASE_URL") ?? "postgres://postgres:admin123@127.0.0.1:5432/app"
+}
+
+pub fn main() needs { std.sys.Env } fails { std.sys.IoError, http.RouteConflict, sql.Error } {
+    provide {
+        std.sys.Host,
+        tx.CommitSignal.None,
+        tx.pg.Open(tx.pg.config(database_url())?),
+        app.subscription.PostgresSubscriptions,
+        app.subscription.web.SubscriptionWeb.Live,
+        app.subscription.web.SubscriptionWeb.Http.App,
+        app.runtime.web.ProblemApp,
+        app.web.WebApp,
+    } {
+        migrate()?
+        std.sys.Stdio.eprintln("http://localhost:8080/subscriptions")
+        http.serve_with(8080, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?
+    }
+}
