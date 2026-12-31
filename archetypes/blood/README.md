@@ -16,7 +16,8 @@ with AVX2 and BMI2, and Docker with at least 4 GB of memory.
 - `docker compose down` keeps the volumes, and `./clean.sh` does not remove them: use
   `docker volume rm <set>-<model>_blood-store`. If the client answers "requires API version 1.21"
   (Rancher Desktop), put `DOCKER_API_VERSION=1.47` before the command. Do not use `down -v`: it also removes the shared cache.
-- Packages: `http`, `sql` and `sql.pg`; `whatwg` ([blood-html](https://github.com/jamesward/blood-html), third party, pinned to a commit) and `html` for the pages; `regex` for the `pattern` constraints; `decimal` for `BigDecimal`; `verify` (property tests) and `yaml`
+- Packages: `http` and `sql`; `tx` and `tx.pg` of [Transfusion](https://github.com/ZenWave360/blood-transfusion) for the connection and the transactions; `whatwg` ([blood-html](https://github.com/jamesward/blood-html), third party, pinned to a commit) and `html` for the pages; `regex` for the `pattern` constraints; `decimal` for `BigDecimal`; `verify` (property tests) and `yaml`
   (the test that compares the service with `openapi.yml`) only for tests.
+- `archetypes/blood-events` has the same `package.blood` and `package.lock` with the package `events` added, for a ZDL with events. Copy them over these ones. The packages of Transfusion must have the same tag, also between the two folders.
 - Run the application: `docker compose run --service-ports blood blood run`. It listens on http://localhost:8080, only
   for this machine.
