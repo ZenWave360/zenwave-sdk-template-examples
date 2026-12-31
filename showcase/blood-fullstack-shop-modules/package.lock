@@ -10,6 +10,17 @@ Lock {
       path: "pkg/decimal"
     }
     LockedDep {
+      name: "events"
+      url: "https://github.com/ZenWave360/blood-transfusion.git"
+      version: "0.1.0"
+      rev: "v0.1.0"
+      commit: "5b515ecc1614ba39bc3c4280ffc599f1cab44820"
+      hash: "blake3:9b6e38e8b4f356cb1aa800aa3eab515228c4227cefed574284b2eda34ac726b1"
+      path: "lib/events"
+      deps: ["sql", "tx"]
+      caps: [.Clock, .Scheduler]
+    }
+    LockedDep {
       name: "html"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"

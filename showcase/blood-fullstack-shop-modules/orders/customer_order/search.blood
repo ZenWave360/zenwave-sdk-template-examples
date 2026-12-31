@@ -1,0 +1,25 @@
+/// Extension point: the search query of the PostgreSQL adapter. Generated once; regeneration keeps your changes.
+namespace app.orders.customer_order
+
+priv fn list_orders_query(
+    page: app.runtime.PageRequest,
+    sort: Vec<CustomerOrderSort>,
+) -> app.runtime.Page<CustomerOrder> needs { sql.Db } fails { sql.Error } {
+    let order: Vec<sql.Query> = []
+    for s in sort {
+        let column = match s.field {
+            .Id => "id"
+            .Status => "status"
+            .CustomerName => "customer_name"
+            .Quantity => "quantity"
+        }
+        order.push(if s.direction is .Desc { sql.desc(sql.ident(column)) } else { sql.asc(sql.ident(column)) })
+    }
+    order.push(sql.asc(sql.ident("id")))
+    let order_by = sql.order_by(order)
+    let limit = page.size
+    let offset = page.offset()
+    let total = sql"SELECT count(*) FROM orders.customer_order".scalar<i64>()?
+    let content = sql"SELECT id, version, status, customer_name, quantity FROM orders.customer_order $order_by LIMIT $limit OFFSET $offset".query_as<CustomerOrder>()?
+    app.runtime.Page { content, number: page.number, size: page.size, total_elements: total }
+}

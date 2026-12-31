@@ -1,0 +1,36 @@
+/// The enums of the CustomerOrder aggregate. The API, the forms and the database use the names of the ZDL.
+namespace app.orders.customer_order
+
+/// Status.
+@derive(Copy, Eq, std.Json)
+pub enum Status { PLACED, PAID }
+
+pub fn Status.all() -> Vec<Status> { [.PLACED, .PAID] }
+
+pub fn Status.text(x: Status) -> str {
+    match x {
+        .PLACED => "PLACED"
+        .PAID => "PAID"
+    }
+}
+
+pub fn Status.parse(text: str) -> Option<Status> { Status.all().find(|x| x.text() == text) }
+
+impl std.Show for Status {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for Status {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for Status {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for Status {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        Status.parse(text) ?? fail sql.Error.Decode
+    }
+}

@@ -1,0 +1,42 @@
+/// The commands without the API, as another inbound adapter calls them. Generated once; regeneration keeps your changes.
+namespace app.payments.payment
+
+/// The field that a command refuses, or "" when it accepts the input.
+fn refused_by_create(c: RequestPaymentInput) -> str needs { CommandNeeds } fails { PaymentError } {
+    try {
+        let _ = request_payment(c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+
+test "the commands refuse an invalid payment without the API" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
+            app.migrate()?
+            let customer_name = app.testing.unique("command")?
+            let ok = RequestPaymentInput { order_id: 7, customer_name: customer_name.clone() }
+            assert refused_by_create(RequestPaymentInput { customer_name: "", ..ok.clone() })? == "customerName"
+            assert refused_by_create(RequestPaymentInput { customer_name: app.testing.long_text(101), ..ok.clone() })? == "customerName"
+            assert refused_by_create(RequestPaymentInput { customer_name: "a\0b", ..ok.clone() })? == "customerName"
+            assert sql"SELECT count(*) FROM payments.payment WHERE customer_name = $customer_name".scalar<i64>()? == 0
+        }
+    }
+}
+
+test "each action runs only in the states that allow it" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
+            app.migrate()?
+            {
+                let customer_name = app.testing.unique("state")?
+                let made = request_payment(RequestPaymentInput { order_id: 7, customer_name: customer_name.clone() })?
+                let _ = receive_payment(made.id)?
+                let .Some(now) = get_payment(made.id)? else { assert false; return }
+                assert now.status == .Some(.RECEIVED) && now.version == 1
+            }
+        }
+    }
+}

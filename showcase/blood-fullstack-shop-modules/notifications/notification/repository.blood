@@ -1,0 +1,40 @@
+/// Persistence of the Notification aggregate: the port that the command bodies use, and its PostgreSQL adapter.
+namespace app.notifications.notification
+
+pub service NotificationRepository {
+    fn insert(c: Notification) -> Notification fails { sql.Error }
+
+    fn find(id: i64) -> Option<Notification> fails { sql.Error }
+
+    /// Saves the notification if the stored version is still `c.version`, and increments it.
+    /// `None` if there is no notification with that id.
+    fn update(c: Notification) -> Option<Notification> fails { NotificationError, sql.Error }
+
+    /// `false` if there is no notification with that id.
+    fn delete(id: i64) -> bool fails { sql.Error }
+}
+
+/// Provided once, in `main`. Its queries join the transaction that a command has open.
+pub layer PostgresNotifications: NotificationRepository needs { sql.Db } {
+    fn insert(c: Notification) -> Notification fails { sql.Error } {
+        let customer_name = c.customer_name.clone()
+        sql"INSERT INTO notifications.notification (version, customer_name) VALUES (0, $customer_name) RETURNING id, version, customer_name".returning_one<Notification>()?
+    }
+
+    fn find(id: i64) -> Option<Notification> fails { sql.Error } {
+        sql"SELECT id, version, customer_name FROM notifications.notification WHERE id = $id".query_opt<Notification>()?
+    }
+
+    fn update(c: Notification) -> Option<Notification> fails { NotificationError, sql.Error } {
+        let id = c.id
+        let version = c.version
+        let customer_name = c.customer_name.clone()
+        let saved = sql"UPDATE notifications.notification SET version = version + 1, customer_name = $customer_name WHERE id = $id AND version = $version RETURNING id, version, customer_name".returning_opt<Notification>()?
+        if saved is .None && sql"SELECT count(*) FROM notifications.notification WHERE id = $id".scalar<i64>()? > 0 { fail NotificationError.VersionConflict }
+        saved
+    }
+
+    fn delete(id: i64) -> bool fails { sql.Error } {
+        sql"DELETE FROM notifications.notification WHERE id = $id".exec()? > 0
+    }
+}

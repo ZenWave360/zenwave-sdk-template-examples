@@ -1,0 +1,31 @@
+/// The operations of `openapi.yml`. `PaymentApi.Live` implements them: when the contract changes,
+/// the layer does not compile until it is changed too.
+namespace app.payments.payment.api
+
+/// Query parameters of listPayments.
+@derive(http.Query, Eq, Show)
+pub struct ListPaymentsQuery {
+    /// The number of results page
+    pub page: i32 = 0,
+    /// The number of results in a single page
+    pub limit: i32 = 20,
+    /// Sort results by field name and direction (asc or desc)
+    pub sort: Vec<str>,
+}
+
+@derive(http.Api)
+@http.Api(prefix: "/api")
+pub service PaymentApi {
+    /// listPayments
+    @http.get(path: "/payments", status: 200)
+    @http.query_struct(query)
+    fn list_payments(query: ListPaymentsQuery) -> PaymentPaginatedDto fails { app.payments.payment.PaymentError, http.Answered }
+
+    /// getPayment
+    @http.get(path: "/payments/{id}", status: 200)
+    fn get_payment(id: i64) -> PaymentDto fails { app.payments.payment.PaymentError, http.Answered }
+
+    /// receivePayment
+    @http.put(path: "/payments/{id}/received", status: 200)
+    fn receive_payment(id: i64) -> PaymentDto fails { app.payments.payment.PaymentError, http.Answered }
+}
