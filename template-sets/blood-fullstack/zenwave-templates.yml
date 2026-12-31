@@ -281,3 +281,20 @@ generators:
         when: '{{#if (hasCommandTests service zdl)}}true{{/if}}'
         overwrite: false
       - { slot: single, template: templates/tests/events_tests.blood.hbs, target: 'tests/{{root zdl}}events_tests.blood', when: '{{#if (hasEventTests zdl)}}true{{/if}}', overwrite: false }
+
+  # The application of several modules, from a ZDL that only names them. It writes what names all the modules, and what `main` uses
+  # that a module may not have (the log of the listeners). The rest of runtime/ and web/ comes from the modules.
+  application-blood:
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    helpers:
+      - helpers/module.js         # the names of a module
+      - helpers/application.js
+    templates:
+      - { slot: single, template: templates/application/main.blood.hbs, target: main.blood }
+      - { slot: single, template: templates/application/apis.blood.hbs, target: apis.blood }
+      - { slot: single, template: templates/application/migrations.blood.hbs, target: migrations.blood }
+      - { slot: single, raw: true, template: templates/runtime/log.blood, target: runtime/log.blood }
+      - { slot: single, raw: true, template: templates/project/check_listeners.sh, target: check_listeners.sh }
+      - { slot: single, template: templates/web/layout.blood.hbs, target: web/layout.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}', overwrite: false }
+      - { slot: single, template: templates/tests/application.blood.hbs, target: tests/application.blood }
+      - { slot: single, raw: true, template: templates/tests/application_tests.blood, target: tests/application_tests.blood }
