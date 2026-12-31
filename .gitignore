@@ -4,3 +4,4 @@ target/
 .reference/
 *.log
 dist/
+.worktree/
