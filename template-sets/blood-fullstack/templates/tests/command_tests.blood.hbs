@@ -2,7 +2,7 @@
 namespace {{{model.namespace}}}
 
 /// The field that a command refuses, or "" when it accepts the input.
-fn refused_by_create(c: {{{type}}}) -> str needs { sql.Db } fails { {{{model.error}}} } {
+fn refused_by_create(c: {{{type}}}) -> str needs { CommandNeeds } fails { {{{model.error}}} } {
     try {
         let _ = {{{create.fn}}}(c)?
         ""
@@ -13,7 +13,7 @@ fn refused_by_create(c: {{{type}}}) -> str needs { sql.Db } fails { {{{model.err
 }
 {{~#if update}}
 
-fn refused_by_update({{{update.key.params}}}, c: {{{model.name}}}) -> str needs { sql.Db } fails { {{{model.error}}} } {
+fn refused_by_update({{{update.key.params}}}, c: {{{model.name}}}) -> str needs { CommandNeeds } fails { {{{model.error}}} } {
     try {
         let _ = {{{update.fn}}}({{{update.key.args}}}, c)?
         ""
@@ -25,7 +25,7 @@ fn refused_by_update({{{update.key.params}}}, c: {{{model.name}}}) -> str needs 
 {{~/if}}
 {{~#if search}}
 
-fn refused_by_search(criteria: {{{model.criteria.name}}}) -> str needs { sql.Db } fails { {{{model.error}}} } {
+fn refused_by_search(criteria: {{{model.criteria.name}}}) -> str needs { CommandNeeds } fails { {{{model.error}}} } {
     try {
         let _ = {{{search.fn}}}(criteria, app.runtime.PageRequest { number: 0, size: 1 }, [])?
         ""
@@ -38,9 +38,7 @@ fn refused_by_search(criteria: {{{model.criteria.name}}}) -> str needs { sql.Db 
 
 test "the commands refuse an invalid {{{model.label}}} without the API" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool) } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
             app.migrate()?
             let {{{marker.snake}}} = app.testing.unique("command")?
             let ok = {{{type}}} { {{#each samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
@@ -63,9 +61,7 @@ test "the commands refuse an invalid {{{model.label}}} without the API" {
 
 test "each action runs only in the states that allow it" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool) } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
             app.migrate()?
 {{~#each steps}}
 {{~#if this.moves}}

@@ -1,5 +1,8 @@
 {{#with (aggregate service zdl)}}/// Extension point: the bodies of the commands. Generated once; regeneration keeps your changes.
-/// They run inside the transaction that `commands.blood` opens.
+/// The ones that write run inside the transaction that `commands.blood` opens.
+{{~#if publishes}}
+/// Never catch `events.ListenerFailed` here: the event, and what its listener wrote before it failed, would be saved.
+{{~/if}}
 namespace {{{namespace}}}
 {{~#each methods}}
 
@@ -7,8 +10,8 @@ namespace {{{namespace}}}
 {{#if this.criteria}}    criteria: {{{this.criteria}}},
 {{/if}}    page: app.runtime.PageRequest,
     sort: Vec<{{{../sort}}}>,
-) -> {{{this.returns}}} needs { {{{../repository}}} } fails { {{{../error}}}, sql.Error } {
-{{~else}}pub fn {{{this.fn}}}_body({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { {{{../repository}}} } fails { {{{../error}}}, sql.Error } {
+) -> {{{this.returns}}} needs { {{{../repository}}}{{#if this.publish}}, tx.Current, events.Publisher{{/if}} } fails { {{{../error}}}, {{#if this.publish}}events.ListenerFailed, {{/if}}sql.Error } {
+{{~else}}pub fn {{{this.fn}}}_body({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { {{{../repository}}}{{#if this.publish}}, tx.Current, events.Publisher{{/if}} } fails { {{{../error}}}, {{#if this.publish}}events.ListenerFailed, {{/if}}sql.Error } {
 {{~/if}}
 {{~#if this.unknown}}
 {{~#if this.checksState}}
@@ -30,16 +33,33 @@ namespace {{{namespace}}}
     // TODO: {{{this}}}
 {{~/each}}
 {{~#if this.create}}
-    {{{../repository}}}.insert({{{this.value}}})?
+    {{#if this.returnsSaved}}let saved = {{/if}}{{{../repository}}}.insert({{{this.value}}})?
+{{~#each this.publish}}
+    {{{this}}}
+{{~/each}}
+{{~#if this.returnsSaved}}
+    saved
+{{~/if}}
 {{~/if}}
 {{~#if this.get}}
     {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})?
 {{~/if}}
 {{~#if this.changes}}
 {{~#if this.optional}}
-    {{{../repository}}}.update({{{this.value}}})?
+{{~#if this.returnsSaved}}
+    let .Some(saved) = {{{../repository}}}.update({{{this.value}}})? else { return .None }
+{{~#each this.publish}}
+    {{{this}}}
+{{~/each}}
+    .Some(saved)
 {{~else}}
-    let .Some({{#if this.nothing}}_{{else}}saved{{/if}}) = {{{../repository}}}.update({{{this.value}}})? else { fail {{{../error}}}.NotFound }
+    {{{../repository}}}.update({{{this.value}}})?
+{{~/if}}
+{{~else}}
+    let .Some({{#if this.savedUnused}}_{{else}}saved{{/if}}) = {{{../repository}}}.update({{{this.value}}})? else { fail {{{../error}}}.NotFound }
+{{~#each this.publish}}
+    {{{this}}}
+{{~/each}}
 {{~#unless this.nothing}}
     saved
 {{~/unless}}
@@ -52,6 +72,9 @@ namespace {{{namespace}}}
 {{~else}}
     if !{{{../repository}}}.delete(id)? { fail {{{../error}}}.NotFound }
 {{~/if}}
+{{~#each this.publish}}
+    {{{this}}}
+{{~/each}}
 {{~/if}}
 {{~#if this.search}}
     {{{../repository}}}.search({{{this.args}}})?

@@ -1,38 +1,25 @@
-{{#with (aggregate service zdl)}}/// The commands of {{{service}}}. Each one is one transaction: it commits when the body returns
+{{#with (aggregate service zdl)}}/// The commands of {{{service}}}. Each one that writes is one transaction: it commits when the body returns
 /// and rolls back when it fails. The input is checked first. The bodies are in `command_bodies.blood`.
 namespace {{{namespace}}}
+
+/// What the commands need from whoever calls them.
+pub bundle CommandNeeds = { {{{needs}}} }
 
 /// Takes only `sql.Error`: a new `{{{error}}}` that a command does not handle does not compile.
 {{#if unique}}priv fn database_failure(e: sql.Error) -> {{{error}}} { if e is .UniqueViolation { .AlreadyExists } else { .Database } }{{else}}priv fn database_failure(_e: sql.Error) -> {{{error}}} { .Database }{{/if}}
 {{~#each methods}}
 
-pub fn {{{this.fn}}}({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { sql.Db } fails { {{{../error}}}{{#if this.checked}}, app.runtime.InvalidField{{/if}} } {
+pub fn {{{this.fn}}}({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { CommandNeeds } fails { {{{../error}}}{{#if this.checked}}, app.runtime.InvalidField{{/if}} } {
 {{~#if this.checked}}
     {{{this.checked}}}.validate()?
 {{~/if}}
-{{~#if this.commits}}
-    // @commitOn: with these errors the transaction commits, so they leave it as a value and fail after it.
-    let outcome = try {
-        sql.{{{this.transaction}}}|mut tx: sql.Tx| -> Result<{{#if this.returns}}{{{this.returns}}}{{else}}(){{/if}}, {{{../error}}}> {
-            provide { sql.InTx(tx.id()), {{{../adapter}}} } {
-                try { .Ok({{{this.fn}}}_body({{{this.args}}})?) } catch {
-{{~#each this.commits}}
-                    {{{../../error}}}.{{{this.pattern}}} => .Err({{{../../error}}}.{{{this.value}}})
-{{~/each}}
-                    e => fail e
-                }
-            }
-        })?
-{{~else}}
-    try {
-        sql.{{{this.transaction}}}|mut tx: sql.Tx| -> {{#if this.returns}}{{{this.returns}}}{{else}}(){{/if}} {
-            provide { sql.InTx(tx.id()), {{{../adapter}}} } { {{{this.fn}}}_body({{{this.args}}})? }
-        })?
-{{~/if}}
-    } catch {
+    {{#if this.commits}}let outcome = {{/if}}try { {{#if this.plain}}{{{this.fn}}}_body({{{this.args}}})?{{else}}{{{this.fn}}}_tx.in_tx({{{this.args}}})?{{/if}} } catch {
 {{~#each ../errors}}
         {{{../../error}}}.{{{this.pattern}}} => fail .{{{this.value}}}
 {{~/each}}
+{{~#if this.publishes}}
+        events.ListenerFailed { listener, error } => fail .ListenerFailed(events.ListenerFailed { listener: listener.clone(), error: error.clone() })
+{{~/if}}
         e => fail database_failure(e)
     }
 {{~#if this.commits}}
@@ -42,5 +29,25 @@ pub fn {{{this.fn}}}({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}
     }
 {{~/if}}
 }
+{{~#unless this.plain}}
+{{~#if this.commits}}
+
+/// @commitOn: any error that leaves a transactional function rolls it back. So this one returns those errors as a value,
+/// the transaction commits, and the command fails after it.
+@derive(tx.{{{this.transaction}}})
+priv fn {{{this.fn}}}_tx({{{this.params}}}) -> Result<{{#if this.returns}}{{{this.returns}}}{{else}}(){{/if}}, {{{../error}}}> needs { {{{../repository}}}{{#if this.publishes}}, tx.Current, events.Publisher, sql.Db, tx.Manager{{/if}} } fails { {{{../error}}}, {{#if this.publishes}}events.ListenerFailed, {{/if}}sql.Error } {
+    try { .Ok({{{this.fn}}}_body({{{this.args}}})?) } catch {
+{{~#each this.commits}}
+        {{{../../error}}}.{{{this.pattern}}} => .Err({{{../../error}}}.{{{this.value}}})
+{{~/each}}
+        e => fail e
+    }
+}
+{{~else}}
+
+@derive(tx.{{{this.transaction}}})
+priv fn {{{this.fn}}}_tx({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { {{{../repository}}}{{#if this.publishes}}, tx.Current, events.Publisher, sql.Db, tx.Manager{{/if}} } fails { {{{../error}}}, {{#if this.publishes}}events.ListenerFailed, {{/if}}sql.Error } { {{{this.fn}}}_body({{{this.args}}})? }
+{{~/if}}
+{{~/unless}}
 {{~/each}}
 {{~/with}}

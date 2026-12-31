@@ -4,15 +4,50 @@ pub fn database_url() -> str needs { std.sys.Env } {
     std.sys.Env.var("DATABASE_URL") ?? "postgres://postgres:admin123@127.0.0.1:5432/app"
 }
 
-pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error } {
-    provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(database_url())?
-        defer pool.close()
-        provide { {{{layers}}} } {
-            migrate()?
+pub fn main() needs { std.sys.Env } fails { std.sys.IoError, http.RouteConflict, sql.Error{{#if hasEvents}}, events.ListenerFailed{{/if}} } {
+    provide {
+        std.sys.Host,
+{{~#if hasEvents}}
+        std.tasks.PoolTasks,
+        app.runtime.StderrLog,
+        events.Live,
+{{~else}}
+        tx.CommitSignal.None,
+{{~/if}}
+        tx.pg.Open(tx.pg.config(database_url())?),
+{{~#each backend}}
+        {{{this}}},
+{{~/each}}
+{{~#unless hasEvents}}
+{{~#each layers}}
+        {{{this}}},
+{{~/each}}
+{{~/unless}}
+    } {
+        migrate()?
+{{~#if hasEvents}}
+        serve()?
+    }
+}
+
+/// Events are delivered while this block runs. What publishes is provided inside it.
+priv fn serve() needs { events.DeliveryNeeds, {{#each repositories}}{{{this}}}, {{/each}}std.sys.Stdio, std.sys.Net, std.sys.Poll } fails { std.sys.IoError, http.RouteConflict, sql.Error, events.ListenerFailed } {
+    events.with_delivery { worker =>
+        provide {
+            events.Publisher.WithDelivery(worker),
+{{~#each layers}}
+            {{{this}}},
+{{~/each}}
+        } {
             std.sys.Stdio.eprintln("{{#if pages}}http://localhost:8080{{{home}}}{{#if rest}}, API in {{/if}}{{/if}}{{#if rest}}http://localhost:8080{{{prefix}}}{{/if}}")
             http.serve_with(8080, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?
         }
+    }?
+}
+{{~else}}
+        std.sys.Stdio.eprintln("{{#if pages}}http://localhost:8080{{{home}}}{{#if rest}}, API in {{/if}}{{/if}}{{#if rest}}http://localhost:8080{{{prefix}}}{{/if}}")
+        http.serve_with(8080, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?
     }
 }
+{{~/if}}
 {{~/with}}

@@ -4,7 +4,7 @@ namespace {{{this.namespace}}}
 
 const PAGE_SIZE: i64 = 20
 
-pub layer {{{this.service}}}.Live: {{{this.service}}} needs { sql.Db } {
+pub layer {{{this.service}}}.Live: {{{this.service}}} needs { {{{this.domain}}}.CommandNeeds } {
     fn list(search: {{{this.name}}}Search) -> http.Response fails { {{{this.domain}}}.{{{this.error}}}, http.Answered } {
 {{~#if this.criteria}}
         let found = try {
@@ -156,7 +156,7 @@ pub layer {{{this.service}}}.Live: {{{this.service}}} needs { sql.Db } {
 }
 {{~#if this.whole}}
 
-priv fn current({{{this.key.params}}}) -> {{{this.domain}}}.{{{this.name}}} needs { sql.Db } fails { {{{this.domain}}}.{{{this.error}}} } {
+priv fn current({{{this.key.params}}}) -> {{{this.domain}}}.{{{this.name}}} needs { {{{this.domain}}}.CommandNeeds } fails { {{{this.domain}}}.{{{this.error}}} } {
     let .Some(found) = {{{this.domain}}}.{{{this.get.fn}}}({{{this.key.args}}})? else { fail {{{this.domain}}}.{{{this.error}}}.NotFound }
     found
 }
@@ -213,7 +213,7 @@ priv fn edit_page(status: u16, notice: Option<app.web.Notice>, {{#if this.showsE
 {{~#if this.plainActions}}
 
 /// The page again, after an action that was refused.
-priv fn refused_page(status: u16, message: str, {{{this.key.params}}}) -> http.Response needs { sql.Db } fails { {{{this.domain}}}.{{{this.error}}} } {
+priv fn refused_page(status: u16, message: str, {{{this.key.params}}}) -> http.Response needs { {{{this.domain}}}.CommandNeeds } fails { {{{this.domain}}}.{{{this.error}}} } {
     let found = current({{{this.key.args}}})?
     edit_page(status, .None, .Some(message.clone()), {{{this.key.args}}}, {{{this.editForm.name}}}Form.of(found), found)
 }

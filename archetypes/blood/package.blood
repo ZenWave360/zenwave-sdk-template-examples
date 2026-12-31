@@ -6,7 +6,8 @@ Package {
     deps: [
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
-        Dep { name: "sql.pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "tx", source: .Git { url: "https://github.com/ZenWave360/blood-transfusion.git", rev: "v0.1.0", path: "lib/tx" }, caps: [.Clock] }
+        Dep { name: "tx.pg", source: .Git { url: "https://github.com/ZenWave360/blood-transfusion.git", rev: "v0.1.0", path: "lib/tx_pg" }, caps: [.Clock, .Fs, .Net, .Random] }
         Dep { name: "regex", source: .Blood, caps: [] }
         Dep { name: "whatwg", source: .Git { url: "https://github.com/jamesward/blood-html.git", rev: "6e2ab5efcdd349eca28fed7ff7dc979c12dc5c33" }, caps: [] }
         Dep { name: "html", source: .Blood, caps: [] }
@@ -20,6 +21,7 @@ Package {
         Grant { via: ["http", "schedule"], caps: [.Clock] }
         Grant { via: ["http", "tls"], caps: [.Fs] }
         Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
-        Grant { via: ["sql.pg", "pg"], caps: [.Clock, .Fs, .Net, .Random] }
+        Grant { via: ["tx.pg", "sql.pg"], caps: [.Clock, .Fs, .Net, .Random] }
+        Grant { via: ["tx.pg", "pg"], caps: [.Clock, .Fs, .Net, .Random] }
     ]
 }

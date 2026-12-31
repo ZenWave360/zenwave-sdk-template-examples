@@ -1,0 +1,29 @@
+{{#with (aggregate service zdl)}}/// Extension point: the listeners that call the commands of {{{service}}}. Generated once; regeneration keeps your changes.
+/// The derive says when each one runs. `events.AfterCommit`: after the commit of who publishes, in its own transaction,
+/// and it is tried again if it fails. `events.InTransaction`: inside that transaction, and if it fails nothing is saved.
+/// The name of a listener is stored with its deliveries: after renaming it, the unfinished ones stay without a listener.
+namespace {{{namespace}}}
+{{~#each listeners}}
+
+@derive(events.AfterCommit)
+pub fn {{{this.fn}}}({{#unless this.uses}}_{{/unless}}event: {{{this.event.type}}}) needs { {{{../needs}}} } fails { {{{this.fails}}} } {
+{{~#if this.calls}}
+{{~#each this.ignored}}
+    // TODO: `{{{this}}}` is not in the event
+{{~/each}}
+{{~#if this.needsId}}
+    // TODO: take the id of the {{{../label}}} from the event. No field of it is known to be that id
+    let id: i64 = fail {{{../error}}}.NotImplemented
+{{~/if}}
+    {{#unless this.method.nothing}}let _ = {{/unless}}{{{this.command}}}({{{this.args}}})?
+{{~else}}
+{{~#if this.lacks}}
+    // TODO: call `{{{this.command}}}`. The event does not have {{#each this.lacks}}`{{{this}}}`{{#unless @last}}, {{/unless}}{{/each}}, which `{{{this.method.input.name}}}` needs
+{{~else}}
+    // TODO: call `{{{this.command}}}` with what it needs from the event
+{{~/if}}
+    fail {{{../error}}}.NotImplemented
+{{~/if}}
+}
+{{~/each}}
+{{~/with}}

@@ -1,0 +1,5 @@
+{{#with (aggregate service zdl)}}/// The listeners of the model, for `main`. Overwritten: a new `@listener` does not compile until its function is in `listeners.blood`.
+namespace {{{namespace}}}
+
+pub bundle Listeners = { {{#each listeners}}{{{this.fn}}}.Listener{{#unless @last}}, {{/unless}}{{/each}} }
+{{~/with}}

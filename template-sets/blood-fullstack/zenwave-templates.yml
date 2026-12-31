@@ -16,6 +16,7 @@ generators:
       - { slot: single, raw: true, template: templates/runtime/constraints.blood, target: runtime/constraints.blood }
       - { slot: single, raw: true, template: templates/runtime/like.blood, target: runtime/like.blood }
       - { slot: single, raw: true, template: templates/runtime/page.blood, target: runtime/page.blood }
+      - { slot: single, raw: true, template: templates/runtime/log.blood, target: runtime/log.blood, when: '{{#if (hasEvents zdl)}}true{{/if}}' }
       - { slot: single, raw: true, template: templates/runtime/web/problem_app.blood, target: runtime/web/problem_app.blood }
       - { slot: single, raw: true, template: templates/runtime/web/problems.blood, target: runtime/web/problems.blood }
       - { slot: single, raw: true, template: templates/runtime/web/requests.blood, target: runtime/web/requests.blood }
@@ -33,6 +34,8 @@ generators:
       # --- project: it does not need a contract, the ZDL may have only pages
       - { slot: single, template: templates/project/migrations.blood.hbs, target: migrations.blood }
       - { slot: single, template: templates/project/main.blood.hbs, target: main.blood }
+      # the listeners that no program provides; from Transfusion, the same tag as the packages
+      - { slot: single, raw: true, template: templates/project/check_listeners.sh, target: check_listeners.sh, when: '{{#if (hasEvents zdl)}}true{{/if}}' }
       - slot: single
         template: templates/project/apis.blood.hbs
         target: apis.blood
@@ -55,6 +58,19 @@ generators:
         template: templates/aggregate/inputs.blood.hbs
         target: '{{aggregateFolder service zdl}}/inputs.blood'
         when: '{{#if (hasInputs service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/events.blood.hbs
+        target: '{{aggregateFolder service zdl}}/events.blood'
+        when: '{{#if (declaresEvents service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/listeners_bundle.blood.hbs
+        target: '{{aggregateFolder service zdl}}/listeners_bundle.blood'
+        when: '{{#if (hasListeners service zdl)}}true{{/if}}'
+      - slot: service
+        template: templates/aggregate/listeners.blood.hbs
+        target: '{{aggregateFolder service zdl}}/listeners.blood'
+        when: '{{#if (hasListeners service zdl)}}true{{/if}}'
+        overwrite: false
       - slot: service
         template: templates/aggregate/command_bodies.blood.hbs
         target: '{{aggregateFolder service zdl}}/command_bodies.blood'
@@ -127,3 +143,4 @@ generators:
         target: 'tests/{{aggregateFolder service zdl}}_command_tests.blood'
         when: '{{#if (hasCommandTests service zdl)}}true{{/if}}'
         overwrite: false
+      - { slot: single, template: templates/tests/events_tests.blood.hbs, target: tests/events_tests.blood, when: '{{#if (hasEventTests zdl)}}true{{/if}}', overwrite: false }

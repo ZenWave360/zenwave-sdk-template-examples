@@ -2,7 +2,7 @@
 /// The DTO checks the constraints of the contract; the command checks again the ones of the domain.
 namespace {{{namespace}}}.api
 
-pub layer {{{api}}}.Live: {{{api}}}{{{needs}}} {
+pub layer {{{api}}}.Live: {{{api}}}{{{layerNeeds}}} {
 {{~#each operations}}
     fn {{{this.fn}}}({{{this.params}}}){{{this.returns}}} fails { {{{../fails}}} } {
 {{~#unless this.method}}

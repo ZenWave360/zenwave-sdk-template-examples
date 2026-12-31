@@ -8,15 +8,20 @@ pub fn migrations() -> Vec<sql.Migration> {
 {{{this}}}{{#unless @last}};{{/unless}}
 {{~/each}}
 """ },
+{{~#if hasEvents}}
+        // The publications of the event bus. Always after the first one: `sql.migrate` refuses a number below one already applied.
+        sql.Migration { version: 2, name: "events", up: events.SCHEMA_PG },
+{{~/if}}
     ]
 }
 
 /// Applies the pending migrations. The lock makes a second process (or test) wait for the first one.
-pub fn migrate() needs { sql.Db } fails { sql.Error } {
-    sql.tx_write(|mut tx: sql.Tx| -> () {
-        let _ = tx.query_as<LockRow>(sql"SELECT 1 AS locked FROM pg_advisory_xact_lock(360)")?
-        let _ = sql.migrate(migrations())?
-    })?
+pub fn migrate() needs { sql.Db, tx.Manager } fails { sql.Error } { migrate_locked.in_tx()? }
+
+@derive(tx.Transactional)
+priv fn migrate_locked() needs { sql.Db } fails { sql.Error } {
+    let _ = sql"SELECT 1 AS locked FROM pg_advisory_xact_lock(360)".query_as<LockRow>()?
+    let _ = sql.migrate(migrations())?
 }
 
 @derive(Copy, sql.Row)

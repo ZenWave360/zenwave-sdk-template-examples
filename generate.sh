@@ -33,7 +33,7 @@ build() { # $1 archetype, in the project folder
       mvn -B -ntp -q $BUILD_ARGS test-compile ;;
     blood) # needs Docker; tests run against PostgreSQL
       local rc=0
-      docker compose run --rm -T blood sh -c "blood pkg fetch && blood check && blood lint && blood test" || rc=$?
+      docker compose run --rm -T blood sh -c "blood pkg fetch && blood check && blood lint && { [ ! -f check_listeners.sh ] || sh check_listeners.sh app.main; } && blood test" || rc=$?
       docker compose down --remove-orphans # some Compose versions ignore run --rm. Keeps the volumes: the next build is incremental
       return $rc ;;
   esac

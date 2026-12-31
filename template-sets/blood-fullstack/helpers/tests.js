@@ -247,7 +247,10 @@ function hasApiTests(service, zdl) { return !!testModel(service, zdl); }
  * The data of the tests of the commands, or null. Only from the ZDL: a service needs no operation in openapi.yml to have them.
  * They need create, get, a long enough text without pattern, and a sample of each pattern.
  */
-function commandTest(service, zdl) {
+function commandTest(service, zdl) { const t = _commandTest(service, zdl); return t && t.data; }
+
+/** The same, and what gives a value to other commands: a helper cannot return a function. */
+function _commandTest(service, zdl) {
   const model = aggregate(service, zdl);
   const role = function (r) { return model.methods.filter(function (m) { return m[r] && !m.unknown; })[0] || null; };
   const create = role('create');
@@ -275,26 +278,105 @@ function commandTest(service, zdl) {
   const update = role('update');
   const searchable = model.search && model.criteria && model.criteria.fields.some(function (f) { return f.name === free.name && _roomy(_both(f, null)); });
   const key = function (m, from) { return m.key.fields.map(function (f) { return from + '.' + f.snake; }).join(', '); };
+  const callArgs = function (m) { // of an action over `made`, or null without a sample
+    const input = m.input ? values(m.input.fields, null) : [];
+    return input.some(function (v) { return !v; }) ? null
+      : [key(m, 'made')].concat(m.input ? [m.input.name + ' { ' + input.map(function (v) { return v.snake + ': ' + v.value; }).join(', ') + ' }'] : []).join(', ');
+  };
   // the actions, from the first state: the ones that it allows change the state, and the others are refused
   const steps = !state ? [] : model.methods.filter(function (m) { return m.action && m.from.length && (!m.unknown || m.checksState); }).map(function (m) {
-    const input = m.input ? values(m.input.fields, null) : [];
-    if (input.some(function (v) { return !v; })) return null;
+    const args = callArgs(m);
+    if (args === null) return null;
     const allowed = m.from.indexOf(start) >= 0;
     return {
-      fn: m.fn, args: [key(m, 'made')].concat(m.input ? [m.input.name + ' { ' + input.map(function (v) { return v.snake + ': ' + v.value; }).join(', ') + ' }'] : []).join(', '),
+      fn: m.fn, args: args,
       moves: allowed && !!m.to && !m.unknown, refused: !allowed, to: state.optional ? '.Some(.' + m.to + ')' : '.' + m.to, maybe: m.optional,
     };
   }).filter(function (x) { return x && (x.moves || x.refused); });
-  return {
+  return { callArgs: callArgs, sampleOf: function (fields) { return values(fields, null); }, start: start, data: {
     model: model, type: create.inputType, marker: model.fields.filter(function (f) { return f.name === free.name; })[0], samples: samples,
     invalid: _wrongValues(fields.filter(function (f) { return !f.isState; }).map(function (f) { return _both(f, null); }))
       .concat(fields.filter(function (f) { return f.minItems; }).map(function (f) { return { field: f.name, value: f.snake + ': []' }; })),
     create: create, get: get, getKey: key(get, 'made'), update: update && update.ofEntity && update.optional && !update.guard && !free.naturalId ? update : null, updateKey: update ? key(update, 'made') : '',
     search: searchable ? model.search : null, searchWrong: searchable && !model.criteria.fields.filter(function (f) { return f.name === free.name; })[0].optional ? '"a\\0b"' : '.Some("a\\0b")', steps: steps, state: state,
-  };
+  } };
 }
 
 function hasCommandTests(service, zdl) { return !!commandTest(service, zdl); }
+
+/** Whether every value that `source` accepts is accepted by `target`, in what the sample data of the tests needs. */
+function _accepts(target, source) {
+  if (target.text) return (!target.pattern || target.pattern === source.pattern) && target.minlength <= source.minlength && (!target.maxlength || source.maxlength > 0 && source.maxlength <= target.maxlength);
+  return (target.min === '' || source.min !== '' && Number(source.min) >= Number(target.min)) && (target.max === '' || source.max !== '' && Number(source.max) <= Number(target.max));
+}
+
+/**
+ * The data of the tests of the events, or null. They need a create that publishes an event, and a complete listener of it that
+ * calls the create of an aggregate with constraints that the sample data meets.
+ */
+function eventTest(zdl) {
+  if (!_hasEvents(zdl)) return null;
+  const models = _values(zdl.services).map(function (s) { return aggregate(s, zdl); });
+  let found = null;
+  _values(zdl.services).forEach(function (service) {
+    if (found) return;
+    const made = _commandTest(service, zdl);
+    if (!made) return;
+    const test = made.data;
+    models.forEach(function (consumer) {
+      consumer.listeners.forEach(function (listener) {
+        if (found || !listener.complete || !listener.method.create || listener.method.unknown || test.create.published.indexOf(listener.event.name) < 0) return;
+        const fits = listener.mapped.every(function (x) {
+          if (x.source.name === test.marker.name) return _roomy(_both(x.field, null));
+          const own = test.model.fields.filter(function (f) { return f.name === x.source.name; })[0];
+          return own ? own.structured || _accepts(x.field, own) : _accepts(x.field, { min: 1, max: '', text: false });
+        });
+        if (fits) found = { made: made, test: test, consumer: consumer, listener: listener };
+      });
+    });
+  });
+  if (!found) return null;
+  const same = found.listener.mapped.filter(function (x) { return x.source.name === found.test.marker.name && x.field.text; })[0];
+  const target = same && found.consumer.fields.filter(function (f) { return f.name === same.field.name; })[0];
+  return {
+    model: found.test.model, marker: found.test.marker, samples: found.test.samples, type: found.test.type, create: found.test.create, get: found.test.get, getKey: found.test.getKey,
+    consumer: found.consumer, subscriber: found.consumer.namespace + '.' + found.listener.fn, copied: target || null,
+    failure: found.consumer.namespace + '.' + found.consumer.error + '.Database',
+    kept: _keptFailure(found.made, models, zdl),
+  };
+}
+
+/** A command with @commitOn that the tests can call, the error, and an event with a listener that its body could publish before it fails. */
+function _keptFailure(test, models, zdl) {
+  const model = test.data.model;
+  const listened = function (name) { return models.some(function (m) { return m.listeners.some(function (x) { return x.event.name === name; }); }); };
+  let kept = null;
+  _values(zdl.services).forEach(function (service) {
+    if (service.name !== model.service) return;
+    model.methods.forEach(function (m) {
+      if (kept || !m.commits.length || !m.action || m.unknown || m.from.length && m.from.indexOf(test.start) < 0) return;
+      const args = test.callArgs(m);
+      const error = m.commits[0];
+      const output = error.payload ? model.outputs.filter(function (x) { return x.name === error.payload; })[0] : null;
+      const values = output ? test.sampleOf(output.fields.filter(function (f) { return !f.optional; })) : [];
+      if (args === null || values.some(function (v) { return !v; })) return;
+      _eventNames(service.methods[m.name]).concat(_keys(zdl.events)).forEach(function (name) {
+        if (kept || !listened(name)) return;
+        const event = _event(name, m.where, zdl);
+        const payload = _payload(event, [{ ref: 'saved', id: 'saved.id', version: 'saved.version', fields: model.fields }]);
+        if (payload.required.length) return;
+        kept = {
+          fn: m.fn, nothing: m.nothing, args: args, error: error, event: event, publish: _publish(event, payload, model),
+          failure: model.error + '.' + error.name + (output ? '(' + output.name + ' { ' + values.map(function (v) { return v.snake + ': ' + v.value; }).join(', ') + ' })' : ''),
+          pattern: model.error + '.' + error.name + (output ? '(_)' : ''),
+        };
+      });
+    });
+  });
+  return kept;
+}
+
+function hasEventTests(zdl) { return !!eventTest(zdl); }
 
 function testModels(zdl) {
   return _values(zdl.services).map(function (s) { return testModel(s, zdl); }).filter(function (t) { return t; });

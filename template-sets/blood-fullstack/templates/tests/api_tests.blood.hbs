@@ -3,9 +3,7 @@ namespace {{{model.namespace}}}.api
 
 test "create answers {{{createStatus}}} with id and version, and get returns the same {{{model.label}}}" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
@@ -20,9 +18,7 @@ test "create answers {{{createStatus}}} with id and version, and get returns the
 
 test "create ignores the id of the body" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let made = api.{{{create.fn}}}({{{dto}}} { id: .Some(-7), ..app.testing.{{{model.folder}}}("Ada") })?
@@ -33,9 +29,7 @@ test "create ignores the id of the body" {
 
 test "an unknown id answers 404" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             assert app.testing.refusal(try api.{{{get.fn}}}(-1)).is_problem(404)
@@ -53,9 +47,7 @@ test "an unknown id answers 404" {
 
 test "update saves and increments the version" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
@@ -69,9 +61,7 @@ test "update saves and increments the version" {
 
 test "of two updates from the same version one is saved and the other gets 409" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
@@ -85,9 +75,7 @@ test "of two updates from the same version one is saved and the other gets 409" 
 
 test "update without version answers 422" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
@@ -103,9 +91,7 @@ test "update without version answers 422" {
 
 test "delete answers {{{removeStatus}}} and the {{{model.label}}} is gone" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let made = api.{{{create.fn}}}(app.testing.{{{model.folder}}}("Ada"))?
@@ -120,9 +106,7 @@ test "delete answers {{{removeStatus}}} and the {{{model.label}}} is gone" {
 
 test "a constraint violation answers 422 and names the field" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let ok = app.testing.{{{model.folder}}}("Ada")
@@ -144,9 +128,7 @@ test "a constraint violation answers 422 and names the field" {
 
 test "a malformed body answers 422" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let missing = http.call_req(http.TestReq.post("{{{createPath}}}").body_json({{{missing.body}}}))
             assert missing.status == 422 && missing.content_type() == .Some("application/problem+json")
@@ -163,9 +145,7 @@ test "a malformed body answers 422" {
 
 test "search filters, sorts and pages" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let mark = app.testing.unique("search")?
@@ -190,9 +170,7 @@ test "search filters, sorts and pages" {
 
 test "search refuses a wrong page, limit or sort" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let all = {{{search.body.name}}} {}
@@ -211,9 +189,7 @@ test "search refuses a wrong page, limit or sort" {
 
 test "a database failure answers 500 without details" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url().replace("/app", "/no_such_database"))?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url().replace("/app", "/no_such_database"))?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             let refused = app.testing.refusal(try api.{{{get.fn}}}(1))
             assert refused.is_problem(500)
@@ -224,12 +200,10 @@ test "a database failure answers 500 without details" {
 
 test "a command that fails after its first write leaves nothing stored" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool) } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
             app.migrate()?
             let mark = app.testing.unique("rollback")?
-            provide { app.testing.FailAfterInsert, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+            provide { app.testing.FailAfterInsert, app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
                 let api = {{{model.api}}}.Http.Client { base: "http://local" }
                 assert app.testing.refusal(try api.{{{create.fn}}}(app.testing.{{{model.folder}}}(mark))).is_problem(500)
             }
@@ -238,11 +212,33 @@ test "a command that fails after its first write leaves nothing stored" {
     }
 }
 
+priv fn create_status(text: str) -> u16 needs { http.App } { http.call_req(http.TestReq.post("{{{createPath}}}").json(app.testing.{{{model.folder}}}(text))).status }
+
+/// Creates one while the first request has its transaction open and its row in the database.
+priv fn create_meanwhile(mark: str) -> (u16, i64) needs { http.App, sql.Db, app.testing.Turn } fails { sql.Error, app.testing.TooLate } {
+    app.testing.Turn.reached(1)?
+    let status = create_status("$mark second")
+    let seen = sql"SELECT count(*) FROM {{{model.table}}} WHERE {{{marker.column}}} LIKE ${"$mark%"}".scalar<i64>()?
+    let _ = app.testing.Turn.next(1)
+    (status, seen)
+}
+
+test "two requests at the same time do not share a transaction" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Turn.Live, app.testing.FirstInsertWaits, app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp } {
+            app.migrate()?
+            let mark = app.testing.unique("parallel")?
+            let (first, (second, seen)) = all { create_status("$mark first"), create_meanwhile(mark)? }
+            // The second one commits and does not see the row of the first one, which is undone alone.
+            assert (first, second, seen) == (500, {{{createStatus}}}, 1)
+            assert sql"SELECT {{{marker.column}}} FROM {{{model.table}}} WHERE {{{marker.column}}} LIKE ${"$mark%"}".scalar<str>()? == "$mark second"
+        }
+    }
+}
+
 test "a valid {{{model.label}}}, saved and loaded, is equal to the original" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp, http.Call.Loopback } {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             verify.property(seed: 360, trials: 100) { mut t =>
@@ -261,9 +257,7 @@ test "a valid {{{model.label}}}, saved and loaded, is equal to the original" {
 
 test "an unknown path or method answers Problem Details" {
     provide { std.sys.Host } {
-        let pool = sql.pg.Pool.open_url(app.database_url())?
-        defer pool.close()
-        provide { sql.pg.Pooled(pool), {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp } {
             let path = http.call_req(http.TestReq.get("{{{unknownPath}}}"))
             assert path.status == 404 && path.content_type() == .Some("application/problem+json")
             let method = http.call_req(http.TestReq.patch("{{{createPath}}}"))

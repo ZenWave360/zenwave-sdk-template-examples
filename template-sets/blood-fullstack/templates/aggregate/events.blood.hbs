@@ -1,0 +1,19 @@
+{{#with (aggregate service zdl)}}/// The events that {{{name}}} declares. Whoever publishes one does not know who listens.
+/// They are stored with their full name and as JSON until every listener has finished. After renaming an event, or
+/// changing its fields, the rows of before cannot be delivered.
+namespace {{{namespace}}}
+{{~#each events}}
+
+/// {{{this.doc}}}.
+@derive(Eq, Show, std.Json, events.Event)
+@std.Json(rename_all: "camelCase")
+pub struct {{{this.name}}} {
+{{~#each this.fields}}
+{{~#if this.doc}}
+    /// {{{this.doc}}}
+{{~/if}}
+    {{{this.jsonAttribute}}}pub {{{this.snake}}}: {{{this.type}}}{{{this.defaultValue}}},
+{{~/each}}
+}
+{{~/each}}
+{{~/with}}

@@ -30,7 +30,7 @@ const _GENERATED_NAMES = ['id', 'version'];
 const _LOCAL_NAMES = ['c', 'saved', 'found', 'input'];
 const _BLOOD_WORDS = ['break', 'const', 'continue', 'else', 'ensures', 'enum', 'false', 'fn', 'for', 'if',
   'let', 'loop', 'match', 'move', 'mut', 'namespace', 'priv', 'recur', 'region', 'requires', 'return', 'self', 'struct', 'test', 'true', 'while'];
-const _FOLDER_NAMES = ['unique', 'refusal', 'long_text', 'app', 'web', 'whatwg', 'html', 'runtime', 'testing', 'tests', 'docs', 'apis', 'main', 'migrations', 'http', 'sql', 'std', 'regex', 'yaml', 'verify'];
+const _FOLDER_NAMES = ['unique', 'refusal', 'long_text', 'app', 'web', 'whatwg', 'html', 'runtime', 'testing', 'tests', 'docs', 'apis', 'main', 'migrations', 'http', 'sql', 'tx', 'events', 'event_publication', 'std', 'regex', 'yaml', 'verify'];
 // SQL words that PostgreSQL does not accept as a table or column name without quotes.
 const _SQL_RESERVED = ('all analyse analyze and any array as asc asymmetric authorization between binary both case cast check collate column '
   + 'constraint create cross current_date current_time current_timestamp current_user default deferrable desc distinct do else end except false '
@@ -99,7 +99,7 @@ function _nested(owner, namespace, scope, child) {
 }
 
 /** A field that is a struct, a list of them, or a list of texts. A list is never `Option`: one that is missing is empty. */
-function _structured(where, field, target, namespace, scope, child) {
+function _structured(where, field, target, namespace, scope, child, inEvent) {
   const many = !!field.isArray;
   if (!target && field.type !== 'String') _refuse(where, 'arrays are only supported of String and of nested types');
   _keys(field.options).forEach(function (o) { if (['json', 'eager', 'lazy'].indexOf(o) < 0) _refuse(where, '@' + o + ' is not supported'); });
@@ -108,7 +108,9 @@ function _structured(where, field, target, namespace, scope, child) {
   const words = _snake(field.name);
   const snake = _ident(words);
   if (_GENERATED_NAMES.indexOf(snake) >= 0) _refuse(where, 'the name is reserved in the generated code');
-  const nested = target ? _nested(target, namespace, scope, child) : null;
+  // an event takes a type as the aggregate already has it, also the one of a relationship
+  const same = inEvent && target ? scope.nested.filter(function (x) { return x.name === target.name; })[0] : null;
+  const nested = same || (target ? _nested(target, namespace, scope, child) : null);
   const one = nested ? nested.type : 'str';
   const optional = !many && !v.required;
   const f = {
@@ -157,10 +159,10 @@ function _children(entity, zdl, namespace, scope) {
   });
 }
 
-function _field(owner, field, namespace, scope) {
+function _field(owner, field, namespace, scope, inEvent) {
   const where = owner.name + '.' + field.name;
   const target = scope && !field.isEnum ? (scope.zdl.entities || {})[field.type] || (scope.zdl.inputs || {})[field.type] || (scope.zdl.outputs || {})[field.type] : null;
-  if (scope && !field.isEnum && (target || field.isArray)) return _structured(where, field, target, namespace, scope, false);
+  if (scope && !field.isEnum && (target || field.isArray)) return _structured(where, field, target, namespace, scope, false, inEvent);
   const type = field.isEnum ? { blood: namespace + '.' + field.type, sql: 'TEXT' } : _TYPES[field.type];
   if (field.isArray) _refuse(where, 'arrays are not supported');
   if (!type) _refuse(where, 'type ' + field.type + ' is not supported (only ' + _keys(_TYPES).join(', ') + ')');
@@ -172,7 +174,7 @@ function _field(owner, field, namespace, scope) {
   const validations = field.validations || {};
   const words = _snake(field.name);
   const snake = _ident(words);
-  if (_GENERATED_NAMES.indexOf(snake) >= 0) _refuse(where, 'the name is reserved in the generated code');
+  if (!inEvent && _GENERATED_NAMES.indexOf(snake) >= 0) _refuse(where, 'the name is reserved in the generated code');
   const result = {
     name: field.name, snake: snake, pascal: _pascal(field.name), where: where,
     blood: type.blood, text: type.blood === 'str', enumName: field.isEnum ? field.type : '',
@@ -198,7 +200,7 @@ function _field(owner, field, namespace, scope) {
   return result;
 }
 
-function _fields(owner, namespace, scope) { return _values(owner.fields).map(function (f) { return _field(owner, f, namespace, scope); }); }
+function _fields(owner, namespace, scope, inEvent) { return _values(owner.fields).map(function (f) { return _field(owner, f, namespace, scope, inEvent); }); }
 
 /** The enums of the fields, once each. Every aggregate has its own copy: two aggregates do not share types. */
 function _enums(fields, zdl, namespace) {
@@ -226,10 +228,10 @@ function _target(method) {
   return success ? success.to : '';
 }
 
-/** The value of `target` taken from the field of an input with the same name, or null when their types do not allow it. */
-function _assigned(target, source) {
+/** The value of `target` taken from the field of `from` (an input, if it is not given) with the same name, or null when their types do not allow it. */
+function _assigned(target, source, from) {
   if (target.blood !== source.blood || source.optional && !target.optional) return null;
-  const value = 'input.' + source.snake + source.clone;
+  const value = (from || 'input') + '.' + source.snake + source.clone;
   return target.optional && !source.optional ? '.Some(' + value + ')' : value;
 }
 
@@ -306,7 +308,7 @@ function _method(service, method, model, zdl) {
     params: params.join(', '), args: args.join(', '), key: key, options: method.options || {},
     returns: role === 'search' ? 'app.runtime.Page<' + e + '>' : _returned(method, model, zdl, where), returnsEntity: one, optional: maybe, nothing: nothing,
     checked: criteria ? 'criteria' : method.parameter ? 'input' : '',
-    transaction: role === 'get' || role === 'search' ? 'tx_with(.ReadOnly, ' : 'tx_write(', where: where,
+    publishes: _list(method.withEvents).length > 0, publish: [], published: [], where: where,
   };
   ['create', 'get', 'update', 'remove', 'search', 'action', 'other'].forEach(function (r) { result[r] = r === role; });
 
@@ -316,6 +318,10 @@ function _method(service, method, model, zdl) {
     return { name: error.name, payload: payload, commit: _list(method.commitOn).indexOf(error.name) >= 0, status: _errorStatus(method, error.name), pattern: error.name + (payload ? '(v)' : ''), value: error.name + (payload ? '(v.clone())' : '') };
   });
   result.commits = result.errors.filter(function (x) { return x.commit; });
+  // one query needs no transaction, and several see one snapshot; what an unwritten command with @get does is only to read
+  const reads = !result.publishes && !result.commits.length;
+  result.plain = reads && role === 'get';
+  result.transaction = reads && (role === 'search' || role === 'other' && !!result.options.get) ? 'ReadOnly' : 'Transactional';
   _body(result, method, model);
   return result;
 }
@@ -368,8 +374,8 @@ function _body(m, method, model) {
   }
   if (m.other) { m.unknown = true; todo.push('the model does not say what this command does'); }
   m.errors.forEach(function (x) { todo.push('fail with `' + model.error + '.' + x.name + '` when it is the case' + (x.commit ? '; what was saved before stays saved' : '')); });
-  _list(method.withEvents).forEach(function (v) { todo.push('publish ' + (typeof v === 'string' ? v : _list(v).join(' or ')) + ' (events are not generated yet)'); });
-  if (method.options && method.options.listener) todo.push('call it from its @listener (listeners are not generated yet)');
+  _published(m, method, model, todo);
+  _listeners(method).filter(function (x) { return x.zdl; }).forEach(function (x) { todo.push('call it when ' + x.zdl + ' publishes ' + x.event + ' (the events of another module are not supported)'); });
   m.todo = todo;
   m.absent = m.optional ? 'return .None' : 'fail ' + model.error + '.NotFound';
   m.finder = m.key ? m.key.finder : '';
@@ -377,6 +383,145 @@ function _body(m, method, model) {
   m.checksState = m.unknown && !!m.guard;
   m.byNaturalKey = !!m.key && m.key === model.naturalKey;
 }
+
+// ---------------------------------------------------------------- events
+
+/** The occurrences of @listener in a method: `[{ event, zdl }]`. */
+function _listeners(method) {
+  const all = _list(method.optionsList).filter(function (o) { return o.name === 'listener'; }).map(function (o) { return o.value; });
+  return all.length ? all : method.options && method.options.listener ? [method.options.listener] : [];
+}
+
+/** The names of the events of a method, also the alternative ones. */
+function _eventNames(method) {
+  return _list(method.withEvents).reduce(function (all, e) { return all.concat(typeof e === 'string' ? [e] : _list(e)); }, []);
+}
+
+/** The service whose aggregate declares an event: the one of its @copy, else the first that publishes it, else the first one. */
+function _eventOwner(event, zdl) {
+  const services = _values(zdl.services);
+  const copy = event.options && event.options.copy;
+  return services.filter(function (s) { return s.aggregates[0] === copy; })[0]
+    || services.filter(function (s) { return _values(s.methods).some(function (m) { return _eventNames(m).indexOf(event.name) >= 0; }); })[0]
+    || services[0];
+}
+
+/** An event, in the namespace of the aggregate that declares it. `scope` is the one of that aggregate, or a new one to only read the event. */
+function _event(name, where, zdl, scope) {
+  const event = (zdl.events || {})[name];
+  if (!event) _refuse(where, 'the event ' + name + ' is not in the model');
+  const folder = _snake(_eventOwner(event, zdl).aggregates[0]);
+  _values(event.fields).forEach(function (f) {
+    const type = !f.isEnum && (zdl.entities || {})[f.type];
+    if (type && type.options && type.options.aggregate) _refuse(name + '.' + f.name, 'an aggregate cannot be inside an event: use its fields, or @copy(' + f.type + ')');
+  });
+  const fields = _fields(event, 'app.' + folder, scope || { zdl: zdl, nested: [] }, true);
+  return { name: name, type: 'app.' + folder + '.' + name, snake: _snake(name), doc: (_firstLine(event.comment || event.javadoc) || name).replace(/\.$/, ''), fields: fields };
+}
+
+/**
+ * The payload of an event: each field from the first of `sources` (`{ ref, fields, id, version }`) that has one with the same name and type.
+ * `missing` are the ones without a value: the required ones, without which there is no payload, and the optional ones, which stay empty.
+ */
+function _payload(event, sources) {
+  const required = [];
+  const optional = [];
+  const values = [];
+  event.fields.forEach(function (f) {
+    let value = null;
+    sources.forEach(function (s) {
+      if (value) return;
+      const some = function (v) { return f.optional ? '.Some(' + v + ')' : v; };
+      if (f.name === 'id' && s.id && f.blood === 'i64') value = some(s.id);
+      else if (f.name === 'version' && s.version && (f.blood === 'i32' || f.blood === 'i64')) value = some(s.version + (f.blood === 'i32' ? '.to_i32()' : ''));
+      else {
+        const source = s.fields.filter(function (x) { return x.name === f.name; })[0];
+        if (source) value = _assigned(f, source, s.ref);
+      }
+    });
+    if (value) values.push(f.snake + ': ' + value); else (f.optional || f.many ? optional : required).push(f.name);
+  });
+  return { literal: event.type.replace(/^.*\./, '') + ' { ' + values.join(', ') + ' }', required: required, optional: optional };
+}
+
+/** What the body of a command publishes, after it saved. The alternative events, and the ones without a value for a required field, are a TODO. */
+function _published(m, method, model, todo) {
+  const zdl = model.scope.zdl;
+  const saves = (m.create || m.update || m.action) && !m.unknown;
+  const removes = m.remove;
+  const sources = saves ? [{ ref: 'saved', id: 'saved.id', version: 'saved.version', fields: model.fields }] : [];
+  if (removes) sources.push(m.key === model.naturalKey ? { ref: 'found', id: 'found.id', version: 'found.version', fields: model.fields } : { ref: '', id: 'id', fields: [] });
+  if (m.input) sources.push({ ref: 'input', fields: m.input.fields });
+  _list(method.withEvents).forEach(function (v) {
+    if (typeof v !== 'string') { _list(v).forEach(function (n) { _event(n, m.where, zdl); }); todo.push('publish ' + _list(v).map(function (n) { return '`' + n + '`'; }).join(' or ') + ', with `events.publish(...)?`'); return; }
+    const event = _event(v, m.where, zdl);
+    const payload = _payload(event, sources);
+    if (!saves && !removes) { todo.push('publish `' + v + '`, with `events.publish(...)?`'); return; }
+    if (payload.required.length) { todo.push('publish `' + v + '`, with `events.publish(...)?`: the model does not say the value of ' + payload.required.join(', ')); return; }
+    if (payload.optional.length) m.publish.push('// TODO: `' + v + '` also has ' + payload.optional.join(', '));
+    m.publish.push(_publish(event, payload, model));
+    m.published.push(v);
+  });
+  // a body declares only what it uses, so the one that does not publish yet says what to add
+  if (m.publishes && !m.publish.length) todo.push('to publish, add `tx.Current, events.Publisher` to `needs` and `events.ListenerFailed` to `fails`');
+  m.returnsSaved = m.publish.length > 0 && saves;
+  m.savedUnused = m.nothing && !m.publish.length;
+}
+
+function _publish(event, payload, model) { return 'events.publish(' + (event.type.indexOf(model.namespace + '.') === 0 ? '' : event.type.replace(/[^.]*$/, '')) + payload.literal + ')?'; }
+
+/**
+ * The functions that listen, for the commands of an aggregate with @listener({event: X}). The shapes are the ones of the SDK:
+ * an input is mapped by name, an id is left to write, and the rest needs custom code.
+ */
+function _listenerFns(service, model, zdl) {
+  const result = [];
+  _values(service.methods).forEach(function (method) {
+    const m = model.methods.filter(function (x) { return x.name === method.name; })[0];
+    _listeners(method).forEach(function (x) {
+      if (!x || !x.event) _refuse(m.where, '@listener needs an event: @listener({event: SomeEvent})');
+      if (x.zdl) return; // the body of the command says so
+      const event = _event(x.event, m.where, zdl);
+      const custom = !!m.options.paginated || !!method.naturalId || !!method.parameterIsArray || (method.parameter ? !m.input : !m.key);
+      const fn = { fn: m.fn + '_on_' + event.snake, event: event, method: m, command: m.fn, custom: custom, needsId: !custom && !!m.key, values: [], lacks: [], ignored: [], invalid: false, mapped: [] };
+      if (!custom && m.input) m.input.fields.forEach(function (f) {
+        const source = event.fields.filter(function (e) { return e.name === f.name; })[0];
+        const value = source ? _listened(f, source, model) : null;
+        if (value) { fn.values.push(f.snake + ': ' + value.text); fn.mapped.push({ field: f, source: source }); if (value.fails) fn.invalid = true; } else (f.optional || f.many ? fn.ignored : fn.lacks).push(f.name);
+      });
+      fn.complete = !custom && !fn.needsId && !fn.lacks.length;
+      fn.calls = !custom && !fn.lacks.length;
+      fn.uses = fn.mapped.length > 0 && fn.calls;
+      fn.fails = model.error + (m.checked || fn.invalid ? ', app.runtime.InvalidField' : '');
+      if (!fn.calls) fn.fails = model.error;
+      fn.args = (m.key && !custom ? m.key.fields.map(function (k) { return k.snake; }) : []).concat(m.input ? [m.input.name + ' { ' + fn.values.join(', ') + ' }'] : []).join(', ');
+      if (result.some(function (y) { return y.fn === fn.fn; })) _refuse(m.where, 'two @listener of the same event');
+      result.push(fn);
+    });
+  });
+  return result;
+}
+
+/** The value of a field of an input taken from the event. An enum of the ZDL is another type in each aggregate. */
+function _listened(target, source, model) {
+  const value = 'event.' + source.snake;
+  const absent = 'fail app.runtime.invalid_field("' + target.name + '", "is not in the event")';
+  if (target.enumName && target.enumName === source.enumName && target.blood !== source.blood) {
+    if (!source.optional) return { text: target.optional ? target.blood + '.parse(' + value + '.text())' : target.blood + '.parse(' + value + '.text()) ?? ' + absent, fails: !target.optional };
+    return target.optional ? { text: 'if ' + value + ' is .Some(v) { ' + target.blood + '.parse(v.text()) } else { .None }' }
+      : { text: 'if ' + value + ' is .Some(v) { ' + target.blood + '.parse(v.text()) ?? ' + absent + ' } else { ' + absent + ' }', fails: true };
+  }
+  if (target.blood !== source.blood) return null;
+  if (source.optional && !target.optional) return { text: value + source.clone + ' ?? ' + absent, fails: true };
+  return { text: _assigned(target, source, 'event') };
+}
+
+function _hasEvents(zdl) { return _keys(zdl.events).length > 0; }
+
+/** Whether the project has events: then it uses the bus and its table. */
+function hasEvents(zdl) { return _hasEvents(zdl); }
+function declaresEvents(service, zdl) { const m = aggregate(service, zdl); return m.events.length > 0; }
+function hasListeners(service, zdl) { const m = aggregate(service, zdl); return m.listeners.length > 0; }
 
 // ---------------------------------------------------------------- the contract
 
@@ -805,7 +950,8 @@ function _errors(model, fields, natural) {
   if (model.methods.some(function (m) { return m.guard; })) own.push({ name: 'InvalidState', status: 409, doc: 'The state of the ' + model.label + ' does not allow the command.' });
   model.unique = natural.length > 0 || fields.some(function (f) { return f.unique || f.child && f.nested.fields.some(function (x) { return x.unique; }); });
   if (model.unique) own.push({ name: 'AlreadyExists', status: 409, doc: doc.AlreadyExists });
-  if (model.methods.some(function (m) { return m.unknown; })) own.push({ name: 'NotImplemented', status: 501, doc: 'The body of the command is not written yet.' });
+  if (model.methods.some(function (m) { return m.unknown; }) || model.listeners.some(function (x) { return !x.complete; })) own.push({ name: 'NotImplemented', status: 501, doc: 'The code is not written yet.' });
+  if (model.publishes) own.push({ name: 'ListenerFailed', status: 500, payload: 'events.ListenerFailed', doc: 'A listener of the same transaction refused the event, so nothing was saved.' });
   own.push({ name: 'Database', status: 500 });
   const declared = [];
   model.methods.forEach(function (m) {
@@ -871,6 +1017,10 @@ function aggregate(service, zdl) {
   if (searches.length > 1) _refuse(service.name, 'only one @paginated method is supported');
   model.search = searches[0] || null;
   model.findByKey = model.naturalKey && model.methods.some(function (m) { return m.key === model.naturalKey; }) ? model.naturalKey : null;
+  model.events = _keys(zdl.events).filter(function (n) { return _eventOwner(zdl.events[n], zdl).name === service.name; }).map(function (n) { return _event(n, n, zdl, scope); });
+  model.listeners = _listenerFns(service, model, zdl);
+  model.publishes = model.methods.some(function (m) { return m.publishes; });
+  model.needs = ['sql.Db', 'tx.Manager', model.repository].concat(model.publishes ? ['events.Publisher'] : []).join(', ');
   model.errors = _errors(model, fields, natural);
   model.errorPayloads = model.errors.some(function (x) { return x.payload; });
   model.patterns = fields.filter(function (f) { return f.pattern; });
@@ -890,9 +1040,9 @@ function aggregate(service, zdl) {
     if (model.ownCriteria) model.patterns = model.patterns.concat(model.criteria.fields.filter(function (f) { return f.pattern; }));
   }
   model.fields.forEach(function (f) { f.saved = f.structured ? (f.optional ? 'if c.' + f.snake + ' is .Some(v) { .Some(std.json.encode(v)) } else { .None }' : 'std.json.encode(c.' + f.snake + ')') : 'c.' + f.snake + f.clone; f.savedType = f.structured && f.optional ? ': Option<str>' : ''; });
-  const structs = model.inputs.concat(model.outputs, model.nested);
+  const structs = model.inputs.concat(model.outputs, model.nested, model.events);
   model.enums = _enums(structs.reduce(function (all, x) { return all.concat(x.fields); }, fields.concat(model.criteria ? model.criteria.fields : [])), zdl, model.namespace);
-  const taken = [model.name, model.name + 'Row', model.error, model.repository, model.sort, model.sort + 'Field', model.api].concat(model.ownCriteria ? [model.criteria.name] : []);
+  const taken = [model.name, model.name + 'Row', model.error, model.repository, model.sort, model.sort + 'Field', model.api, 'CommandNeeds', 'Listeners'].concat(model.ownCriteria ? [model.criteria.name] : []);
   structs.forEach(function (x) { if (taken.indexOf(x.name) >= 0) _refuse(x.name, 'the name is used by the generated code of ' + model.name); taken.push(x.name); });
   model.enums.forEach(function (e) {
     if (taken.indexOf(e.name) >= 0) _refuse('enum ' + e.name, 'the name is used by the generated code of ' + model.name);
@@ -918,7 +1068,8 @@ function hasEnums(service, zdl) { return aggregate(service, zdl).enums.length > 
 /** Whether a field of the project, or a property of the contract, has one of these types: `usesType('Date', zdl)`. `Int` is any whole number with a limit. */
 function usesType(name, zdl) {
   const fields = [];
-  _values(zdl.services).forEach(function (s) { const m = aggregate(s, zdl); m.inputs.concat(m.outputs, m.nested).reduce(function (all, x) { return all.concat(x.fields); }, m.fields.concat(m.criteria ? m.criteria.fields : [])).forEach(function (f) { fields.push({ type: f.blood, limited: f.checks.length > 0, items: f.checks.join(' ').indexOf('app.runtime.items(') >= 0 }); }); });
+  _values(zdl.services).forEach(function (s) { const m = aggregate(s, zdl); m.inputs.concat(m.outputs, m.nested).reduce(function (all, x) { return all.concat(x.fields); }, m.fields.concat(m.criteria ? m.criteria.fields : [])).forEach(function (f) { fields.push({ type: f.blood, limited: f.checks.length > 0, items: f.checks.join(' ').indexOf('app.runtime.items(') >= 0 }); });
+    m.events.forEach(function (e) { e.fields.forEach(function (f) { fields.push({ type: f.blood, limited: false, items: false }); }); }); }); // nothing checks an event
   const doc = _document(zdl);
   if (doc) project(zdl).apis.forEach(function (a) { a.dtos.forEach(function (d) { d.properties.forEach(function (p) { fields.push({ type: p.type.replace(/^.*<|>$/g, ''), limited: p.checks.length > 0, items: p.checks.join(' ').indexOf('app.runtime.items(') >= 0 }); }); }); });
   return fields.some(function (f) { return name === 'Items' ? f.items : name === 'Int' ? f.limited && (f.type === 'i32' || f.type === 'i64') : f.type === 'app.runtime.' + name; });
@@ -944,7 +1095,11 @@ function domain(zdl) {
       statements.push('CREATE INDEX ON ' + c.tableSql + ' (' + c.foreign + ')');
     });
   });
-  return { aggregates: aggregates, statements: statements };
+  return {
+    aggregates: aggregates, statements: statements, hasEvents: _hasEvents(zdl), adapters: aggregates.map(function (a) { return a.namespace + '.' + a.adapter; }),
+    listeners: aggregates.filter(function (a) { return a.listeners.length; }).map(function (a) { return a.namespace + '.Listeners'; }),
+    repositories: aggregates.map(function (a) { return a.namespace + '.' + a.repository; }),
+  };
 }
 
 // ---------------------------------------------------------------- REST: one API for each group of operations
@@ -982,7 +1137,7 @@ function restApi(groupKind, groupName, openapi, zdl) {
       .concat(operation.query.length ? ['query: ' + operation.queryName] : [], operation.body ? ['body: ' + operation.body.name] : []).join(', ');
     model.operations.push(operation);
   });
-  model.needs = model.operations.some(function (o) { return o.method; }) ? ' needs { sql.Db }' : '';
+  model.layerNeeds = model.operations.some(function (o) { return o.method; }) ? ' needs { ' + model.namespace + '.CommandNeeds }' : '';
   return model;
 }
 
@@ -1020,10 +1175,12 @@ function project(zdl) {
   const mounts = apis.map(function (a, k) { return { fn: a.folder, service: names[k] }; })
     .concat(pages.map(function (w) { return { fn: w.folder + '_web', service: w.namespace + '.' + w.service }; }));
   const app = mounts.length > 1 ? ['app.Apis.Mounted', 'app.Apis.Http.App'] : [mounts[0].service + '.Http.App'];
+  const base = domain(zdl);
   return {
+    hasEvents: base.hasEvents, backend: base.adapters.concat(base.listeners), repositories: base.repositories,
     apis: apis, names: names, mounts: mounts, several: mounts.length > 1, rest: apis.length > 0, prefix: prefix, operations: operations.length,
     pages: pages.length > 0, home: site ? site.home : '',
-    layers: ['sql.pg.Pooled(pool)'].concat(mounts.map(function (m) { return m.service + '.Live'; }), app, ['app.runtime.web.ProblemApp'], site ? ['app.web.WebApp'] : []).join(', '),
+    layers: mounts.map(function (m) { return m.service + '.Live'; }).concat(app, ['app.runtime.web.ProblemApp'], site ? ['app.web.WebApp'] : []),
   };
 }
 

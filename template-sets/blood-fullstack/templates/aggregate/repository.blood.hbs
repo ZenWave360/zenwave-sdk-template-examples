@@ -20,9 +20,8 @@ pub service {{{repository}}} {
 {{~/if}}
 }
 
-/// Provide it only inside the transaction of a command (`commands.blood`). A layer keeps the `sql.Db` of the place
-/// where it is provided: provided outside, it writes outside the transaction, and nothing refuses it.
-priv layer {{{adapter}}}: {{{repository}}} needs { sql.Db } {
+/// Provided once, in `main`. Its queries join the transaction that a command has open.
+pub layer {{{adapter}}}: {{{repository}}} needs { sql.Db } {
     fn insert(c: {{{name}}}) -> {{{name}}} fails { {{#if children}}{{{error}}}, {{/if}}sql.Error } {
 {{~#each own}}
         let {{{this.snake}}}{{{this.savedType}}} = {{{this.saved}}}
