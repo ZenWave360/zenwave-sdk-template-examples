@@ -6,7 +6,7 @@ Blood is pre-alpha: this set is research, not something to deploy. The generated
 
 ## Requirements
 
-ZenWave SDK 2.12 or later, Java 17+, jbang, and Docker with at least 4 GB of memory on a CPU with AVX2 and BMI2 (see [archetypes/blood](../../archetypes/blood/README.md)).
+ZenWave SDK 2.14 or later, Java 17+, jbang, and Docker with at least 4 GB of memory on a CPU with AVX2 and BMI2 (see [archetypes/blood](../../archetypes/blood/README.md)).
 
 ## Use it
 
@@ -33,19 +33,52 @@ service CustomerService for (Customer) { ... }
 
 | Method of the service | Page |
 |---|---|
-| `@paginated` search (required) | `GET /customers`: search form, table, previous and next |
-| get by id (required) | `GET /customers/{id}`: the edit form, or its fields disabled without an update method |
+| list (required) | `GET /customers`: search form, table; previous and next if it is `@paginated` |
+| get by id (required) | `GET /customers/{id}`: the edit form, or a page to read without an update method |
 | create | `GET /customers/new`, `POST /customers` |
+| another create with its own input, like `inviteMember(InviteInput)` | `GET /members/new/invite`, `POST /members/new/invite` |
 | update | `POST /customers/{id}` |
-| delete | `POST /customers/{id}/delete` |
+| another update, like `updateEmail(id, ChangeEmailInput)` | as an action with an input |
+| delete | a button with a confirmation, `POST /customers/{id}/delete` |
 | action with an input, like `pause(id, PauseInput)` | `GET /customers/{id}/pause`: its form, `POST /customers/{id}/pause` |
 | action without an input, like `resume(id)` | a button with a confirmation, `POST /customers/{id}/resume` |
 
-An action has the name of the last part of its REST path (`@post("/{id}/pause")`), else the one of the method without the entity. With `@transition` the page shows it only in the states of `from`. With `@natural id` the address has the natural key: `/products/{sku}`. `@ui(onSuccess: ..., onFailure: { SomeError: ... })` in a method changes where it goes: `paymentDetails`, `paymentsList` or `redirect:/path/{param}`.
+An action has the name of the last part of its REST path (`@post("/{id}/pause")`), else the one of the method without the entity. A command that only the system calls (`@listener`) has no page. With `@transition` the page shows it only in the states of `from`. With `@natural id` the address has the natural key: `/products/{sku}`. `@ui(onSuccess: ..., onFailure: { SomeError: ... })` in a method changes where it goes: `paymentDetails`, `paymentsList` or `redirect:/path/{param}`.
 
 A `@json` array and a relationship are lists inside the form, with buttons to add and remove rows that the server handles.
 
-The pages are plain HTML in `<aggregate>/web/<aggregate>_pages.blood`, and they are yours: change them freely. The compiler checks the HTML and every `{{value}}`. They need no JavaScript.
+After a command, the page says what was done: `?notice=updateCustomer` in the address is the name of the command, and `notice_text` in `<aggregate>_web.blood` has its text.
+
+Each page is a file of plain HTML in `<aggregate>/web`, and it is yours: change it freely. The compiler checks the HTML and every `{{value}}`. They need no JavaScript.
+
+| File | What it has |
+|---|---|
+| `customer_list.blood` | the table and the search form |
+| `customer_form.blood` | the pages to create and to edit |
+| `customer_details.blood` | the page to read, only without an update method |
+| `<command>.blood`, like `pause_subscription.blood` | the page of a command with its own input |
+| `customer_fields.blood`, `<input>_fields.blood` | the controls of a form, for all the pages that have it |
+
+### Change the screens
+
+`helpers/framework.js` decides which screens a service has, with their routes, texts, columns and controls. It starts with one small function for each decision:
+
+| Function | Decides |
+|---|---|
+| `uiMethodRole` | what a method is: list, create, get, update, delete, action, or other (no screen) |
+| `uiRoute` | its path, after the one of `@ui` |
+| `uiLabel`, `uiSubmit`, `uiTitle`, `uiConfirm`, `uiDone` | its texts |
+| `uiNavigation` | where it goes afterwards |
+| `uiControlKind` | the control of a field |
+| `uiColumns` | the columns of the list |
+
+To change one, write it again in a file of yours, and name that file after `helpers/framework.js` in `helpers` of `zenwave-templates.yml`. The last one wins:
+
+```js
+function uiConfirm(method, service, zdl) {
+  return null; // no question before a command
+}
+```
 
 ### Generate and run
 
@@ -57,7 +90,7 @@ docker compose run --rm blood sh -c "blood pkg fetch && blood check && blood tes
 docker compose run --service-ports blood blood run      # http://localhost:8080/customers and /api
 ```
 
-Generate again after every change of the model or the contract. What you own is kept: `command_bodies.blood`, `listeners.blood`, `search.blood`, `<aggregate>_api_live.blood`, `web/layout.blood`, `<aggregate>_pages.blood`, `<aggregate>_web_live.blood` and the behaviour tests. After adding a field to the ZDL, add its control to the page: until then its form answers 400 and saves nothing (a new required `Boolean` is the exception: it is saved as false). If the contract has a new operation, the layer does not compile until you write it.
+Generate again after every change of the model or the contract. What you own is kept: `command_bodies.blood`, `listeners.blood`, `search.blood`, `<aggregate>_api_live.blood`, `web/layout.blood`, the pages and `<aggregate>_web_live.blood`, and the behaviour tests. A new command gets its page in a new file, and you add its button to your page and its functions to `<aggregate>_web_live.blood`: that one does not compile until you write them. After adding a field to the ZDL, add its control to `<aggregate>_fields.blood`: until then its form answers 400 and saves nothing (a new required `Boolean` is the exception: it is saved as false). If the contract has a new operation, the layer does not compile until you write it.
 
 A model with something that the set does not support stops the generation with a message, and no file is written:
 
@@ -188,7 +221,7 @@ jbang zw -p TemplateSetCheck 'templates=template-sets/blood-fullstack#backend-bl
 diff -r template-sets/blood-fullstack/templates/runtime ../blood-fullstack-reference/runtime   # the runtime is a copy of the reference app
 ```
 
-The templates of the pages (`templates/web/pages.blood.hbs`, `layout.blood.hbs`) start with `{{=[[ ]]=}}`: there `[[ ]]` is the generator and `{{ }}` belongs to blood-html. What is outside `[[ ]]` is the HTML that the project gets:
+The templates of the pages (`list`, `form`, `details`, `command`, `fields` and `layout` in `templates/web`) start with `{{=[[ ]]=}}`: there `[[ ]]` is the generator and `{{ }}` belongs to blood-html. What is outside `[[ ]]` is the HTML that the project gets:
 
 ```html
 [[~#each form.fields as |f|]]

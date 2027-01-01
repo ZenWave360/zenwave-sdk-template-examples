@@ -1,0 +1,12 @@
+{{=[[ ]]=}}[[#if web.showsError]]
+    pub error: Option<str>,
+[[~/if]]
+[[~#each web.links as |link|]]
+    pub [[link.name]]: html.Url,
+[[~/each]]
+[[~#if web.badge]]
+    pub state: str,
+[[~/if]]
+[[~#each web.states as |a|]]
+    pub [[a.can]]: bool,
+[[~/each]]

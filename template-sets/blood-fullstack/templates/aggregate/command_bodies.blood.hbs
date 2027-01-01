@@ -6,7 +6,7 @@
 namespace {{{namespace}}}
 {{~#each methods}}
 
-{{#if this.search}}pub fn {{{this.fn}}}_body(
+{{#if (and this.list this.paginated)}}pub fn {{{this.fn}}}_body(
 {{#if this.criteria}}    criteria: {{{this.criteria}}},
 {{/if}}    page: app.runtime.PageRequest,
     sort: Vec<{{{../sort}}}>,
@@ -33,16 +33,23 @@ namespace {{{namespace}}}
     // TODO: {{{this}}}
 {{~/each}}
 {{~#if this.create}}
-    {{#if this.returnsSaved}}let saved = {{/if}}{{{../repository}}}.insert({{{this.value}}})?
+    {{#if this.returnsSaved}}let saved = {{else}}{{#if this.nothing}}let _ = {{/if}}{{/if}}{{{../repository}}}.insert({{{this.value}}})?
 {{~#each this.publish}}
     {{{this}}}
 {{~/each}}
 {{~#if this.returnsSaved}}
+{{~#unless this.nothing}}
     saved
+{{~/unless}}
 {{~/if}}
 {{~/if}}
 {{~#if this.get}}
+{{~#if this.optional}}
     {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})?
+{{~else}}
+    let .Some(found) = {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})? else { {{{this.absent}}} }
+    found
+{{~/if}}
 {{~/if}}
 {{~#if this.changes}}
 {{~#if this.optional}}
@@ -65,7 +72,7 @@ namespace {{{namespace}}}
 {{~/unless}}
 {{~/if}}
 {{~/if}}
-{{~#if this.remove}}
+{{~#if this.delete}}
 {{~#if this.byNaturalKey}}
     let .Some(found) = {{{../repository}}}.{{{this.finder}}}({{{this.key.args}}})? else { fail {{{../error}}}.NotFound }
     let _ = {{{../repository}}}.delete(found.id)?
@@ -76,8 +83,8 @@ namespace {{{namespace}}}
     {{{this}}}
 {{~/each}}
 {{~/if}}
-{{~#if this.search}}
-    {{{../repository}}}.search({{{this.args}}})?
+{{~#if this.list}}
+    {{{../repository}}}.search({{{this.queryArgs}}})?{{#unless this.paginated}}.content{{/unless}}
 {{~/if}}
 {{~/if}}
 }

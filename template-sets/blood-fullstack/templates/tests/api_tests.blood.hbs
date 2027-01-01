@@ -33,8 +33,8 @@ test "an unknown id answers 404" {
             app.migrate()?
             let api = {{{model.api}}}.Http.Client { base: "http://local" }
             assert app.testing.refusal(try api.{{{get.fn}}}(-1)).is_problem(404)
-{{~#if remove}}
-            assert app.testing.refusal(try api.{{{remove.fn}}}(-1)).is_problem(404)
+{{~#if delete}}
+            assert app.testing.refusal(try api.{{{delete.fn}}}(-1)).is_problem(404)
 {{~/if}}
 {{~#if update}}
             let change = {{{dto}}} { version: .Some(0), ..{{{model.testing}}}.{{{model.folder}}}("Ada") }
@@ -87,7 +87,7 @@ test "update without version answers 422" {
     }
 }
 {{~/if}}
-{{~#if remove}}
+{{~#if delete}}
 
 test "delete answers {{{removeStatus}}} and the {{{model.label}}} is gone" {
     provide { std.sys.Host } {

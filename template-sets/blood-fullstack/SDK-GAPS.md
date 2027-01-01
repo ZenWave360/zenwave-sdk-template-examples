@@ -20,7 +20,7 @@ Found with SDK 2.12.0-SNAPSHOT while adding transactions, events and listeners t
 
 - Missing: which fields of an event come from the saved aggregate, which from the input, and which have no value. Gap 31 names `serviceMethodEventPublications` of the Java plugin, but it is not available to a set in another language.
 - Why: `withEvents OrderPlaced` should generate the publication, with a `TODO` only for what the model does not say.
-- Workaround: `_payload` and `_published` (`helpers/model.js`), about 40 lines, and similar code in `nodejs-rest-api` (`_payloadValue`, `eventCall`).
+- Workaround: `eventPayload` and `_published` (`helpers/model.js`), about 40 lines, and similar code in `nodejs-rest-api` (`_payloadValue`, `eventCall`).
 - Suggestion: a neutral function in the `zdl` library: `eventPayload(event, method, zdl)` returns for each field `{ field, source: 'entity' | 'input' | 'id' | null }`. The set writes the code and decides about types.
 
 ## 46. The `listener` slot has the mapping modes, but not the mapping
@@ -59,4 +59,4 @@ Found with SDK 2.12.0-SNAPSHOT while adding transactions, events and listeners t
 ## Known gaps that this work met again
 
 - **29**: the reason why `listener` was not used even as a filter: a missing referenced ZDL fails the generation, and here it must be a `TODO`.
-- **40**: `withEvents` with alternatives is a nested list. Another set now has its own function to flatten it (`_eventNames`).
+- **40**: `withEvents` with alternatives is a nested list. `helpers.zdl.methodEvents` of SDK 2.14 flattens it, and this set uses it.

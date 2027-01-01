@@ -1,0 +1,97 @@
+{{=[[ ]]=}}[[#with (webPage page zdl) as |p|]]/// Extension point: the list of the service. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace [[p.web.namespace]]
+[[~#with p.web as |web|]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[pageText page.title]]</h1>
+[[~#each web.creates as |c|]]
+    <p><a href="[[c.formPath]]">[[pageText c.label]]</a></p>
+[[~/each]]
+
+[[#if web.criteria]]    <search>
+      <form method="get" action="[[web.listPath]]">
+[[~#each web.criteria as |f|]]
+        <label for="[[f.snake]]">[[f.label]]</label>
+[[~#if f.choice]]
+        <select id="[[f.snake]]" name="[[f.snake]]">
+          <option value="">Any</option>
+          <option value="true" selected="{{[[f.snake]]_yes}}">Yes</option>
+          <option value="false" selected="{{[[f.snake]]_no}}">No</option>
+        </select>
+[[~else if f.select]]
+        <select id="[[f.snake]]" name="[[f.snake]]">
+          <option value="">Any</option>
+          {{#each [[f.snake]]_options as option}}
+          <option value="{{option.value}}" selected="{{option.selected}}">{{option.label}}</option>
+          {{/each}}
+        </select>
+[[~else if f.date]]
+        <input type="date" id="[[f.snake]]" name="[[f.snake]]" value="{{search.[[f.snake]]}}">
+[[~else]]
+        <input type="search" id="[[f.snake]]" name="[[f.snake]]" value="{{search.[[f.snake]]}}">
+[[~/if]]
+
+[[~#unless @last]]
+[[/unless]]
+[[~/each]]
+
+        <button type="submit">Search</button>
+      </form>
+    </search>
+
+[[/if]]    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+[[~#each web.columns as |f|]]
+          <th scope="col">[[f.label]]</th>
+[[~/each]]
+        </tr>
+      </thead>
+      <tbody>
+        {{#each [[web.list]] as [[web.folder]]}}
+        <tr>
+[[~#each web.columns as |f|]]
+[[~#if @first]]
+          <td><a href="{{[[web.folder]].page_url}}">{{[[web.folder]].[[f.snake]]}}</a></td>
+[[~else]]
+          <td>{{[[web.folder]].[[f.snake]]}}</td>
+[[~/if]]
+[[~/each]]
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+[[~#if web.search.paginated]]
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+[[~/if]]
+    """)
+pub struct [[web.name]]ListPage {
+[[~#if web.criteria]]
+    pub search: [[web.name]]Search,
+[[~/if]]
+[[~#each web.criteriaChoices as |f|]]
+    pub [[f.snake]]_yes: bool,
+    pub [[f.snake]]_no: bool,
+[[~/each]]
+[[~#each web.criteriaSelects as |f|]]
+    pub [[f.snake]]_options: Vec<app.web.Choice>,
+[[~/each]]
+    pub total: i64,
+    pub [[web.list]]: Vec<[[web.name]]Row>,
+[[~#if web.search.paginated]]
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+[[~/if]]
+}
+[[~/with]]
+[[~/with]]

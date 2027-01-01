@@ -1,0 +1,19 @@
+{{=[[ ]]=}}[[#each web.actions as |a|]]
+
+[[#if a.can]]    {{#if [[a.can]]}}
+[[/if]][[#if a.form]]    <p><a href="{{[[a.urlField]]}}">[[pageText a.label]]</a></p>
+[[~else]][[#if a.confirm]]    <details>
+      <summary>[[pageText a.label]]</summary>
+      <form method="post" action="{{[[a.urlField]]}}">
+        <p>[[pageText a.confirm]]</p>
+        <button type="submit">[[pageText a.submit]]</button>
+      </form>
+    </details>
+[[~else]]    <form method="post" action="{{[[a.urlField]]}}">
+      <button type="submit">[[pageText a.submit]]</button>
+    </form>
+[[~/if]][[/if]]
+[[~#if a.can]]
+    {{/if}}
+[[~/if]]
+[[~/each]]

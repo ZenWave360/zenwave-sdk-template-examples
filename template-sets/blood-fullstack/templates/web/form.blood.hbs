@@ -1,0 +1,37 @@
+{{=[[ ]]=}}[[#with (webPage page zdl) as |p|]]/// Extension point: the pages with the form of the [[p.web.label]]. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace [[p.web.namespace]]
+[[~#if p.create]]
+
+[[> templates/partials/web_command_page command=p.create web=p.web]]
+[[~/if]]
+[[~#if p.update]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[pageText p.update.title]]</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+[[~#if p.web.badge]]
+    <p>[[p.web.badge.label]]: <strong>{{state}}</strong></p>
+[[~/if]]
+
+    <form method="post" action="{{[[p.update.urlField]]}}">
+[[~#if p.web.editVersion]]
+      <input type="hidden" name="version" value="{{version}}">
+[[~/if]]
+      {{fields}}
+      <button type="submit">[[pageText p.update.submit]]</button>
+    </form>
+[[~> templates/partials/web_actions web=p.web]]
+
+    <p><a href="[[p.web.listPath]]">Back to the list</a></p>
+    """)
+pub struct [[p.web.pageType]] {
+[[~> templates/partials/web_page_fields web=p.web]]
+[[~#if p.web.editVersion]]
+    pub version: i64,
+[[~/if]]
+    pub fields: [[p.web.editForm.name]]Fields,
+}
+[[~/if]]
+[[~/with]]

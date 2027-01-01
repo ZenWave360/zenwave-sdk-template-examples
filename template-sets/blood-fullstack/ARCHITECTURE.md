@@ -34,7 +34,7 @@ web/                            only with @ui: layout (yours); redirects, error 
   search.blood                  yours: the search query
   http_status.blood             the HTTP status of each error, shared by the API and the pages
   api/                          <aggregate>_api, _api_live (yours), _dtos, _mapping
-  web/                          only with @ui: <aggregate>_web, _pages (yours), _web_live (yours)
+  web/                          only with @ui: <aggregate>_web, _web_live (yours), and one file for each page and each form (yours)
 runtime/                        no entity names, no HTTP
 runtime/web/                    422 answers, paging and sorting of a request, Problem Details for 404 and 405, values of a form
 tests/
@@ -65,9 +65,9 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 ## How the pages work
 
 - **A controller of their own.** `<X>Web` comes from the ZDL and `<X>Api` from the contract. Neither uses the other: the pages have every command of the service, also the ones without an operation in `openapi.yml`. They share only `http_status.blood`, `main` and `apis`, which serve both, and the check that their paths do not clash.
-- **HTML first.** A page is one struct with its whole HTML above it, from `<h1>` to the last link. There are no components: a label and its control are written out, so a page is changed as any HTML.
+- **HTML first.** A page is one struct with its whole HTML above it, from `<h1>` to the last link. There are no components: a label and its control are written out, so a page is changed as any HTML. The controls of a form are a struct of their own (`_fields`), because the pages to create and to edit share them.
 - **Pages call commands, not the REST API.** They check the constraints of the ZDL. The ones that only `openapi.yml` has do not apply to them.
-- **Post/Redirect/Get.** A command that works answers 303 to a page, with what it did in the address (`?notice=saved`), so there are no cookies. A form with a mistake is answered with 422 and what the user wrote. An update of an old version is answered with 409 and nothing is saved.
+- **Post/Redirect/Get.** A command that works answers 303 to a page, with what it did in the address (`?notice=updateCustomer`), so there are no cookies. `notice_text` turns the name of the command into its text, so a link cannot make a page say something else. A form with a mistake is answered with 422 and what the user wrote. An update of an old version is answered with 409 and nothing is saved.
 - **A form is text.** `<Entity>Form` has only `str` fields, so a wrong number can be shown again. `to_<entity>` converts it, and an empty optional control is `None`.
 - **Lists without scripts.** Each row sends the same names, so the form has one `Vec<str>` for each. The buttons to add and remove a row send the form, and the server shows it again without saving. A hidden field, `rows_shown`, is required: a request that does not know about the lists answers 400 instead of erasing them.
 - **Errors of a command** (`InvalidState`, `AlreadyExists`, the declared ones) show the page again with a message. `explained` in `_web_live` has the texts.
@@ -81,15 +81,16 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 |---|---|---|
 | Generated | `main`, `migrations`, `apis`, entity, `nested`, `inputs`, `enums`, `repository`, `commands`, `events`, `listeners_bundle`, `http_status`, `_api`, `_dtos`, `_mapping`, `_web`, `web/web_app`, `tests/support`, `tests/contract_tests` | overwritten |
 | Runtime | `runtime/**`, `check_listeners.sh` (from blood-tx-events) | overwritten |
-| Extension points | `command_bodies`, `listeners`, `search`, `_api_live`, `web/layout`, `_pages`, `_web_live`, `tests/<aggregate>_api_tests`, `_command_tests`, `_web_tests`, `tests/events_tests` | kept |
+| Extension points | `command_bodies`, `listeners`, `search`, `_api_live`, `web/layout`, the pages (`_list`, `_form`, `_details`, `<command>`, `<form>_fields`), `_web_live`, `tests/<aggregate>_api_tests`, `_command_tests`, `_web_tests`, `tests/events_tests` | kept |
 
 ## Template inventory
 
 | Template | Slot | Target |
 |---|---|---|
+| `helpers/framework.js` | helper | which screens a service with `@ui` has, with their routes, texts, columns and controls: what you customise (no output) |
 | `helpers/model.js` | helper | the view of an aggregate and of the project; refuses what is not supported (no output) |
-| `helpers/web.js` | helper | the pages of a service with `@ui`, and the data of their tests (no output) |
-| `helpers/tests.js` | helper | sample data of the tests (no output) |
+| `helpers/web.js` | helper | the Blood code of the screens of `framework.js` (no output) |
+| `helpers/tests.js` | helper | sample data of the tests, also the ones of the pages (no output) |
 | `helpers/module.js` | helper, only `module-blood` | the name of a module, what it gives to the application, and what it refuses (no output) |
 | `module/module`, `module/migrations` | single, only `module-blood` | `<module>/module.blood`, `<module>/migrations.blood` |
 | `helpers/application.js` | helper, only `application-blood` | the modules of the application, and what it refuses (no output) |
@@ -102,7 +103,9 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 | `project/main` | single | `main.blood` |
 | `project/apis` | single (two or more APIs or services with pages) | `apis.blood` |
 | `web/layout`, `web/web_app` | single (`@ui`) | `web/` |
-| `web/web`, `pages`, `live` | service (`@ui`) | `<a>/web/<a>_web.blood`, `_pages.blood`, `_web_live.blood` |
+| `web/web`, `live` | `forEach` of `uiPlans` | `<a>/web/<a>_web.blood`, `_web_live.blood` |
+| `web/list`, `form`, `details`, `command` | `forEach` of `uiPages` of that kind | `<a>/web/<a>_list.blood`, `<a>_form.blood`, `<a>_details.blood`, `<command>.blood` |
+| `web/fields` | `forEach` of `webForms` | `<a>/web/<form>_fields.blood` |
 | `aggregate/entity`, `repository`, `commands`, `command_bodies`, `search`, `http_status`, `enums`, `nested`, `inputs` | service | `<a>/` |
 | `aggregate/events` | service (declares events) | `<a>/events.blood` |
 | `aggregate/listeners`, `listeners_bundle` | service (`@listener`) | `<a>/` |
@@ -111,7 +114,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 | `tests/contract_tests` | openApiByApi | `tests/contract_tests.blood` |
 | `tests/api_tests` | openApiByService | `tests/<a>_api_tests.blood` |
 | `tests/command_tests` | service | `tests/<a>_command_tests.blood` |
-| `tests/web_tests` | service (`@ui`) | `tests/<a>_web_tests.blood` |
+| `tests/web_tests` | `forEach` of `webTests` | `tests/<a>_web_tests.blood` |
 | `tests/events_tests` | single (events, see the limits) | `tests/events_tests.blood` |
 
 ## Decisions
@@ -123,7 +126,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **The mode of a listener is its derive**, not something of the ZDL. The file is generated once, so the change stays.
 - **`ListenerFailed` is 500**, and a variant of the error only of the aggregates that publish. It carries the name of the listener and its error, for who wants to answer something else.
 - **Two archetypes.** A project without events does not have the packages `events` and `events.log`, nor the table. It does have `tx` and `tx.pg`, which open the database and its transactions.
-- **A module is the same templates in another place.** `_space` (`helpers/model.js`) says the namespace, the folder and the schema of a ZDL. The section `module-blood` replaces it (`helpers/module.js`), so a project of one ZDL does not change. The queries name the schema, `FROM orders.customer_order`, and the migrations do not: they run with `search_path`.
+- **A module is the same templates in another place.** `zdlSpace` (`helpers/model.js`) says the namespace, the folder and the schema of a ZDL. The section `module-blood` replaces it (`helpers/module.js`), so a project of one ZDL does not change. The queries name the schema, `FROM orders.customer_order`, and the migrations do not: they run with `search_path`.
 - **The migrations of a module are kept, the ones of a single project are overwritten.** A module lives longer than one generation of the application, and its next migration is written by hand in that file.
 - **The application does not repeat the contracts of its modules.** The SDK does not load them, and naming them again in `application.zdl` is something to forget. So two contracts that clash are found by a generated test and at the start, not by the generation. Both use `path_clash()` over the bundle `Site`, the same one that `main` serves.
 - **Each section writes the files of `runtime/` that it uses.** A module does not depend on another one for them, so removing a module leaves the others complete.
@@ -135,6 +138,9 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **Tests are generated.** In the reference app, most of the defects injected on purpose compile and only a test catches them, for example a command without its transaction, a listener that does nothing, or a `@commitOn` that rolls back. The contract test and the helpers with the sample data are overwritten, because they follow the model. The behaviour tests are written once: they start as the guarantees of the generated code, and they must change when you change a body.
 - **Sample data.** A value for each `pattern` is built from the pattern. If that is not possible, the tests of the REST API ask for an `example` in the contract, and the ones of the commands and the pages are not generated.
 - **A refused model writes nothing.** There is no partial output to clean.
+- **The screens are decided in one file.** `helpers/framework.js` gives each page as data, without Blood code, and `helpers/web.js` writes the code of what it says. The role of a method, the names and the navigation come from the SDK (`helpers.zdl`, `helpers.naming`, `helpers.ui`), and the domain and its tests use the same roles.
+- **One file for each page.** Generating again adds the page of a new command and does not touch yours.
+- **A delete is an action.** It has its button, its confirmation and its message when it is refused, as `resume`.
 - **`[[ ]]` in the templates of the pages.** Handlebars and blood-html both use `{{ }}`. Changing the delimiters of the generator, instead of escaping each `\{{`, keeps the HTML as it is.
 - **`apis.blood` only when it is needed**: a single API, or a single service with pages, is served directly.
 
@@ -154,7 +160,7 @@ The application code, `runtime/` and the contract test are identical for `custom
 - **Methods:** one `@paginated` search for each service. An operation of the contract whose command returns something else than the aggregate (`count() Long`, a `Blob`) answers 501: write it in `_api_live`.
 - **Contract:** constraints `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `minItems`, `maxItems` and `required` in requests; the formats `date`, `date-time` and `uuid`; an `enum` with the values of one of the ZDL; JSON bodies with schemas of `components.schemas`; integer ids of 64 bits; path and query names in lower case; one success status; a search has `page`, `limit` and `sort`.
 - **Behaviour tests** need create and get, and a required `String` without a pattern that accepts from 3 to 60 characters. The ones of the REST API need those two operations in the contract, with the same schema. The ones of the commands and of the pages come only from the ZDL, and need a sample for each `pattern`. A `unique` field with a pattern has no sample that is different each time. What does not meet this gets no tests. The ones of the REST API are not generated for aggregates with `unique`, with a create that takes an input, or with a relationship with `minlength`. They send empty relationships; the ones of the pages send a row.
-- **Pages:** `@ui("/path")` on a service; every method with a key must use the same one (`id` or the natural one). No nested type inside another one. No sorting of the table. A missing constraint of `openapi.yml` is not noticed. A single-line text that has line breaks, saved through the API, loses them when its form is saved.
+- **Pages:** `@ui("/path")` on a service, without variables in the path; a list that returns the aggregate and a get are required; a list that is not `@paginated` reads all the rows; every method with a key must use the same one (`id` or the natural one). No nested type inside another one. No sorting of the table. A missing constraint of `openapi.yml` is not noticed. A single-line text that has line breaks, saved through the API, loses them when its form is saved.
 - **Pages in blood-html:** a struct used by a page cannot have `i32` fields, because the reader that it derives does not compile (seen at commit `6e2ab5e`).
 - **Events:** only inside the process, see the README. The tests of the events need the behaviour tests of the aggregate that publishes, and a complete listener of that event that creates another aggregate, whose constraints accept the sample data. The one of `@commitOn` also needs an action with it whose aggregate has the fields of an event with a listener.
 - **Migrations:** the schema is migration 1 and the table of the events is migration 2. After a change of the model `sql.migrate` refuses it on a database that already has it: write the next migration by hand, or start with an empty database.
