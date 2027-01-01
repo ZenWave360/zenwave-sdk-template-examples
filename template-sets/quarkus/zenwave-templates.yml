@@ -4,7 +4,7 @@ description: >-
   Work in progress: templates are migrated from the quarkus-backend-application jar as they stop
   depending on Java helpers (see ../docs/template-set-plan.md).
 requires:
-  zenwave-sdk: '>=2.11'
+  zenwave-sdk: '>=2.14'
 generators:
   backend-quarkus:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin

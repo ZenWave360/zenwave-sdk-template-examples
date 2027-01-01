@@ -79,11 +79,13 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~/if}}
       page: PageRequest,
     ): Promise<Page<{{aggregate.className}}>> {
+{{~> templates/partials/rules-todo}}
       assertPageRequest(page);
       return deps.{{aggregate.instanceNamePlural}}.search({{#if method.parameter}}criteria, {{/if}}page);
     },
 {{~else if (and (eq role "update") (eq method.parameter aggregate.name))}}
     async {{method.name}}(id: number, input: {{aggregate.className}}Write): Promise<{{aggregate.className}} | null> {
+{{~> templates/partials/rules-todo}}
       const existing = await deps.{{aggregate.instanceNamePlural}}.findById(id);
       if (!existing) {
         return null;
@@ -114,6 +116,7 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
     },
 {{~else if (eq role "delete")}}
     async {{method.name}}(id: number): Promise<void> {
+{{~> templates/partials/rules-todo}}
       await deps.{{aggregate.instanceNamePlural}}.deleteById(id);
 {{~#each (methodEventAlternatives method) as |alternatives|}}
       // TODO: {{alternatives}}
@@ -124,10 +127,12 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
     },
 {{~else if (eq role "get")}}
     async {{method.name}}(id: number): Promise<{{aggregate.className}} | null> {
+{{~> templates/partials/rules-todo}}
       return deps.{{aggregate.instanceNamePlural}}.findById(id);
     },
 {{~else if (and (eq role "create") (eq method.parameter aggregate.name))}}
     async {{method.name}}(input: {{aggregate.className}}Write): Promise<{{aggregate.className}}> {
+{{~> templates/partials/rules-todo}}
       assert{{aggregate.className}}Write(input);
       const saved = await deps.{{aggregate.instanceNamePlural}}.insert({
 {{~#each aggregate.fields as |field|}}
@@ -156,6 +161,7 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~else if (eq role "create")}}
     {{{methodDoc method service}}}
     async {{method.name}}(input: {{method.parameter}}): Promise<{{aggregate.className}}> {
+{{~> templates/partials/rules-todo}}
       assert{{method.parameter}}(input);
       const saved = await deps.{{aggregate.instanceNamePlural}}.insert({
 {{~#each aggregate.fields as |field|}}
@@ -181,6 +187,7 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~else if (or (eq role "action") (eq role "update"))}}
     {{{methodDoc method service}}}
     async {{method.name}}(id: number{{#if method.parameter}}, input: {{method.parameter}}{{/if}}): Promise<{{#if method.returnType}}{{aggregate.className}} | null{{else}}void{{/if}}> {
+{{~> templates/partials/rules-todo}}
       const existing = await deps.{{aggregate.instanceNamePlural}}.findById(id);
       if (!existing) {
         return{{#if method.returnType}} null{{/if}};
@@ -219,6 +226,7 @@ export function create{{aggregate.className}}Operations(deps: {{service.name}}De
 {{~else}}
     {{{methodDoc method service}}}
     async {{method.name}}({{#if method.paramId}}_id: number{{/if}}{{#if method.parameter}}{{#if method.paramId}}, {{/if}}_input: {{method.parameter}}{{/if}}): Promise<{{{returnTsType method service}}}> {
+{{~> templates/partials/rules-todo}}
       throw new Error('{{method.name}} is not implemented');
     },
 {{~/if}}

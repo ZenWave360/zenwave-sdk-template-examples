@@ -5,7 +5,7 @@ description: >-
 include:
   - ../nodejs-rest-api   # shared domain, application, persistence, messaging and project templates
 requires:
-  zenwave-sdk: '>=2.11'
+  zenwave-sdk: '>=2.14'
 helpers:
   - zdl
   - helpers/model.js   # from nodejs-rest-api: methodRole, lifecycle, input and error queries
