@@ -1,4 +1,4 @@
-// The jte code of a page (framework.js): URLs, controls and values. Nothing of Thymeleaf or of Java classes.
+// The jte code of a page (framework.js): URLs, controls and values.
 
 /** A URL of the service as text of an attribute: `/subscriptions/${view.id()}/pause`. */
 function jteUrl(route, plan) {
