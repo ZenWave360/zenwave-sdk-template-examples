@@ -1,20 +1,22 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}{{/each}}{{/if}}{{/each~}}
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type {
   {{entity.className}}Repository,
   {{entity.className}}Update,
   New{{entity.className}},
 } from '../application/{{entity.kebabCase}}-repository.js';
-import type { {{#each entity.fields as |field|}}{{#if field.options.json}}{{field.type}}, {{/if}}{{/each}}{{entity.className}}{{#if paginated}}, Page, PageRequest{{/if}}{{#each entity.relationships as |rel|}}{{#if rel.ownerSide}}, {{rel.otherEntityName}}{{/if}}{{/each}} } from '../domain/{{entity.kebabCase}}.js';
+import type { {{#each (aggregateNestedTypes entity zdl) as |nestedType|}}{{nestedType.className}}, {{/each}}{{entity.className}}{{#if (isPaginated entity zdl)}}, Page, PageRequest{{/if}}{{#each entity.relationships as |rel|}}{{#if rel.ownerSide}}, {{rel.otherEntityName}}{{/if}}{{/each}} } from '../domain/{{entity.kebabCase}}.js';
 import { ConflictError } from '../domain/errors.js';
 {{~#each (fieldEnums entity zdl) as |enumName|}}
 import { is{{enumName}} } from '{{enumDir enumName entity zdl "../domain/" "../../"}}{{kebabCase enumName}}.js';
 {{~/each}}
+{{~#with (jsonImports entity zdl) as |names|}}
+import { {{#each names as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from '../../infrastructure/database/json.js';
+{{~/with}}
 import type {
   DbClient,
   TransactionManager,
 } from '../../infrastructure/transactions/transaction-manager.js';
-{{~#if paginated}}
+{{~#if (isPaginated entity zdl)}}
 import { search{{entity.classNamePlural}} } from './{{entity.kebabCase}}-search.js';
 {{~/if}}
 
@@ -44,11 +46,16 @@ export function create{{entity.className}}Repository(transactions: TransactionMa
     deleteById(id) {
       return delete{{entity.className}}(transactions.client(), id);
     },
-{{~#if paginated}}
-    async search({{#if criteriaName}}criteria, {{/if}}page) {
+{{~#if (isPaginated entity zdl)}}
+    async search({{#if (searchCriteria entity zdl)}}criteria, {{/if}}page) {
       const db = transactions.client();
-      const found = await search{{entity.classNamePlural}}(db, {{#if criteriaName}}criteria, {{/if}}page);
+      const found = await search{{entity.classNamePlural}}(db, {{#if (searchCriteria entity zdl)}}criteria, {{/if}}page);
       return toPage(await find{{entity.classNamePlural}}(db, found.ids), found.total, page);
+    },
+{{~/if}}
+{{~#if (listsAll entity zdl)}}
+    findAll() {
+      return findAll{{entity.classNamePlural}}(transactions.client());
     },
 {{~/if}}
   };
@@ -58,7 +65,7 @@ async function insert{{entity.className}}(db: DbClient, input: New{{entity.class
   const created = await db.{{entity.instanceName}}.create({
     data: {
 {{~#each entity.fields as |field|}}
-      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}toDbDate(input.{{field.name}}){{else}}input.{{field.name}} == null ? null : toDbDate(input.{{field.name}}){{/if}}{{else}}input.{{field.name}}{{/if}},
+      {{field.name}}: {{{toRow field "input"}}},
 {{~/each}}
       version: 0,
 {{~#if entity.options.auditing}}
@@ -71,7 +78,7 @@ async function insert{{entity.className}}(db: DbClient, input: New{{entity.class
       {{rel.fieldName}}: {
         create: input.{{rel.fieldName}}.map(({{owned.instanceName}}) => ({
 {{~#each owned.fields as |nested|}}
-          {{nested.name}}: {{owned.instanceName}}.{{nested.name}},
+          {{nested.name}}: {{{toRow nested owned.instanceName}}},
 {{~/each}}
           version: 0,
 {{~#if owned.options.auditing}}
@@ -106,7 +113,7 @@ async function update{{entity.className}}(db: DbClient, input: {{entity.classNam
     where: { id: BigInt(input.id), version: input.expectedVersion },
     data: {
 {{~#each entity.fields as |field|}}
-      {{field.name}}: {{#if field.options.json}}{{field.name}}ToJson(input.{{field.name}}){{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}toDbDate(input.{{field.name}}){{else}}input.{{field.name}} == null ? null : toDbDate(input.{{field.name}}){{/if}}{{else}}input.{{field.name}}{{/if}},
+      {{field.name}}: {{{toRow field "input"}}},
 {{~/each}}
       version: { increment: 1 },
 {{~#if entity.options.auditing}}
@@ -129,7 +136,7 @@ async function update{{entity.className}}(db: DbClient, input: {{entity.classNam
       await db.{{owned.instanceName}}.create({
         data: {
 {{~#each owned.fields as |nested|}}
-          {{nested.name}}: change.{{nested.name}},
+          {{nested.name}}: {{{toRow nested "change"}}},
 {{~/each}}
           version: 0,
           {{rel.otherEntityFieldName}}Id: BigInt(input.id),
@@ -151,7 +158,7 @@ async function update{{entity.className}}(db: DbClient, input: {{entity.classNam
       },
       data: {
 {{~#each owned.fields as |nested|}}
-        {{nested.name}}: change.{{nested.name}},
+        {{nested.name}}: {{{toRow nested "change"}}},
 {{~/each}}
         version: { increment: 1 },
 {{~#if owned.options.auditing}}
@@ -178,7 +185,19 @@ async function update{{entity.className}}(db: DbClient, input: {{entity.classNam
 async function delete{{entity.className}}(db: DbClient, id: number): Promise<void> {
   await db.{{entity.instanceName}}.deleteMany({ where: { id: BigInt(id) } });
 }
-{{~#if paginated}}
+{{~#if (listsAll entity zdl)}}
+
+async function findAll{{entity.classNamePlural}}(db: DbClient): Promise<{{entity.className}}[]> {
+  const rows = await db.{{entity.instanceName}}.findMany({
+    orderBy: { id: 'asc' },
+{{~#if (hasOwned entity)}}
+    include: {{entity.instanceName}}Include,
+{{~/if}}
+  });
+  return rows.map(to{{entity.className}});
+}
+{{~/if}}
+{{~#if (isPaginated entity zdl)}}
 
 /** Load whole aggregates for the ids, keeping the order of `ids`. */
 async function find{{entity.classNamePlural}}(db: DbClient, ids: bigint[]): Promise<{{entity.className}}[]> {
@@ -209,13 +228,6 @@ function toPage(content: {{entity.className}}[], total: number, page: PageReques
   };
 }
 {{~/if}}
-{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-
-function {{field.name}}ToJson(value: {{embedded.className}}[] | null): Prisma.InputJsonValue | typeof Prisma.DbNull {
-  if (value == null) return Prisma.DbNull;
-  return value;
-}
-{{~/with}}{{/if}}{{/each}}
 
 function to{{entity.className}}(row: {{entity.className}}Row): {{entity.className}} {
 {{~#each entity.fields as |field|}}{{#if field.isEnum}}
@@ -227,7 +239,7 @@ function to{{entity.className}}(row: {{entity.className}}Row): {{entity.classNam
     id: asId(row.id),
     version: row.version,
 {{~#each entity.fields as |field|}}
-    {{field.name}}: {{#if field.options.json}}read{{capitalize field.name}}(row.{{field.name}}){{else if (eq field.type "BigDecimal")}}{{#if field.validations.required}}row.{{field.name}}.toString(){{else}}row.{{field.name}} == null ? null : row.{{field.name}}.toString(){{/if}}{{else if (and (eq field.type "String") (isFalsy field.validations.required))}}row.{{field.name}} ?? ''{{else if (eq field.type "Long")}}{{#if field.validations.required}}Number(row.{{field.name}}){{else}}row.{{field.name}} == null ? null : Number(row.{{field.name}}){{/if}}{{else if (eq field.type "LocalDate")}}{{#if field.validations.required}}fromDbDate(row.{{field.name}}){{else}}row.{{field.name}} == null ? null : fromDbDate(row.{{field.name}}){{/if}}{{else}}row.{{field.name}}{{/if}},
+    {{field.name}}: {{{fromRow field}}},
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
     {{rel.fieldName}}: row.{{rel.fieldName}}.map(to{{rel.otherEntityName}}),
@@ -244,7 +256,7 @@ function to{{entity.className}}(row: {{entity.className}}Row): {{entity.classNam
 
 function to{{owned.className}}(row: {{entity.className}}Row['{{rel.fieldName}}'][number]): {{owned.className}} {
 {{~#each owned.fields as |nested|}}{{#if nested.isEnum}}
-  if (!is{{nested.type}}(row.{{nested.name}})) {
+  if ({{#unless nested.validations.required}}row.{{nested.name}} != null && {{/unless}}!is{{nested.type}}(row.{{nested.name}})) {
     throw new Error(`unknown {{owned.instanceName}} {{nested.name}} {{{concat "${row." nested.name "}"}}}`);
   }
 {{~/if}}{{/each}}
@@ -252,7 +264,7 @@ function to{{owned.className}}(row: {{entity.className}}Row['{{rel.fieldName}}']
     id: asId(row.id),
     version: row.version,
 {{~#each owned.fields as |nested|}}
-    {{nested.name}}: row.{{nested.name}},
+    {{nested.name}}: {{{fromRow nested}}},
 {{~/each}}
 {{~#if owned.options.auditing}}
     createdBy: row.createdBy,
@@ -263,28 +275,18 @@ function to{{owned.className}}(row: {{entity.className}}Row['{{rel.fieldName}}']
   };
 }
 {{~/with}}{{/if}}{{/each}}
-{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+{{~#each (aggregateNestedTypes entity zdl) as |nestedType|}}
 
-function read{{capitalize field.name}}(value: Prisma.JsonValue): {{embedded.className}}[] | null {
-  if (value == null) return null;
-  if (!Array.isArray(value)) {
-    throw new Error('{{entity.instanceName}}.{{field.name}} is not a JSON array');
-  }
-  return value.map((item, index) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      throw new Error(`{{entity.instanceName}}.{{field.name}}[${index}] is not an object`);
-    }
-{{~#each embedded.fields as |nested|}}
-    const {{nested.name}} = item.{{nested.name}};
+function read{{nestedType.className}}(value: Prisma.JsonValue, path: string): {{nestedType.className}} {
+  const item = readObject(value, path);
+  return {
+{{~#each nestedType.fields as |nested|}}
+    {{nested.name}}: {{{fromJson nested}}},
 {{~/each}}
-    if ({{#each embedded.fields as |nested|}}{{#unless @first}} || {{/unless}}typeof {{nested.name}} !== 'string'{{/each}}) {
-      throw new Error(`{{entity.instanceName}}.{{field.name}}[${index}] is missing {{#each embedded.fields as |nested|}}{{#unless @first}}{{#if @last}} or {{else}}, {{/if}}{{/unless}}{{nested.name}}{{/each}}`);
-    }
-    return { {{#each embedded.fields as |nested|}}{{nested.name}}{{#unless @last}}, {{/unless}}{{/each}} };
-  });
+  };
 }
-{{~/with}}{{/if}}{{/each}}
-{{~#if (hasFieldOfType entity "LocalDate")}}
+{{~/each}}
+{{~#if (hasDates (rowTypes entity zdl))}}
 
 /** `yyyy-mm-dd` to a DATE column value (UTC midnight). */
 function toDbDate(value: string): Date {
@@ -303,4 +305,4 @@ function asId(value: bigint): number {
   }
   return id;
 }
-{{!-- Prisma implementation of the aggregate repository port. Slot: entity (aggregate roots). Embedded JSON fields support string members only. --}}
+{{!-- Prisma implementation of the aggregate repository port. Slot: entity (aggregate roots). --}}

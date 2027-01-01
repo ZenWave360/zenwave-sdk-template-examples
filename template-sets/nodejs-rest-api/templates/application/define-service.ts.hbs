@@ -1,5 +1,4 @@
-{{~assign "aggregateName" service.aggregates.[0]}}
-{{~#with (jsonPath zdl "$.entities." aggregateName) as |aggregate|~}}
+{{~#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|~}}
 import { defineService } from '../../infrastructure/transactions/define-service.js';
 import type { TransactionManager } from '../../infrastructure/transactions/transaction-manager.js';
 import type { {{aggregate.className}}Repository } from './{{aggregate.kebabCase}}-repository.js';
@@ -14,7 +13,7 @@ import { {{#each (serviceCommitOnClasses service) as |className|}}{{className}}{
 /** Operations that run in one transaction. Single-query reads are left out. */
 const transactional = [
 {{~#each service.methods as |method|}}
-{{~#unless (eq (methodRole method service) "get")}}
+{{~#unless (eq (zdl.methodRole method service zdl) "get")}}
   '{{method.name}}',
 {{~/unless}}
 {{~/each}}

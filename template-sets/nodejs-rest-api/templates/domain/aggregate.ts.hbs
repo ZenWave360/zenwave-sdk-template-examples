@@ -1,8 +1,10 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{#if method.parameter}}{{assign "criteriaName" method.parameter}}{{/if}}{{/if}}{{/each}}{{/if}}{{/each~}}
+{{~#with (checkImports (checkedTypes entity zdl) (ownedRows entity zdl) zdl) as |checks|~}}
+import { {{#each checks as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from './checks.js';
+{{~/with}}
 import { ConflictError, DomainError, {{#if (hasTransitionGuard entity zdl)}}InvalidTransitionError, {{/if}}type FieldIssue } from './errors.js';
 import { enforce{{entity.className}}Invariants } from './{{entity.kebabCase}}-invariants.js';
-{{~#each (declaredEnums entity zdl) as |enumName|}}
-import { is{{enumName}}, {{#if (hasTransitionGuard entity zdl)}}{{#if (eq enumName (lifecycleType entity))}}{{uncapFirst enumName}}Name, {{/if}}{{/if}}type {{enumName}} } from '{{enumDir enumName entity zdl "./" "../../"}}{{kebabCase enumName}}.js';
+{{~#each (declaredEnums entity zdl) as |e|}}
+import { {{#if e.isChecked}}is{{e.name}}, {{/if}}{{#if e.isState}}{{uncapFirst e.name}}Name, {{/if}}type {{e.name}} } from '{{enumDir e.name entity zdl "./" "../../"}}{{kebabCase e.name}}.js';
 {{~/each}}
 {{~#each (skippedTypes entity zdl) as |skipped|}}
 {{#if skipped.validated}}
@@ -13,19 +15,14 @@ export { assert{{skipped.name}}, type {{skipped.name}} } from './{{kebabCase ski
 export type { {{skipped.name}} } from './{{kebabCase skipped.name}}.js';
 {{~/if}}
 {{~/each}}
-{{~#each entity.fields as |field|}}{{#if field.validations.pattern}}
+{{~#each (nestedTypes entity zdl) as |nestedType|}}
 
-/** ZDL `pattern` validation of `{{field.name}}`. */
-const {{field.name}}Pattern = new RegExp('{{{field.validations.pattern.value}}}');
-{{~/if}}{{/each}}
-{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-
-export type {{embedded.className}} = {
-{{~#each embedded.fields as |nested|}}
-  {{nested.name}}: {{> templates/partials/ts-type field=nested}};
+export type {{nestedType.className}} = {
+{{~#each nestedType.fields as |nested|}}
+  {{nested.name}}: {{tsValueType nested}};
 {{~/each}}
 };
-{{~/with}}{{/if}}{{/each}}
+{{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 
 /** {{owned.className}} as supplied by a command. Id is absent when it is new. */
@@ -33,7 +30,7 @@ export type {{owned.className}}Draft = {
   id?: number;
   version?: number | null;
 {{~#each owned.fields as |nested|}}
-  {{nested.name}}: {{> templates/partials/ts-type field=nested}};
+  {{nested.name}}: {{tsValueType nested}};
 {{~/each}}
 };
 
@@ -41,7 +38,7 @@ export type {{owned.className}} = {
   id: number;
   version: number;
 {{~#each owned.fields as |nested|}}
-  {{nested.name}}: {{> templates/partials/ts-type field=nested}};
+  {{nested.name}}: {{tsValueType nested}};
 {{~/each}}
 {{~#if owned.options.auditing}}
   createdBy: string;
@@ -56,11 +53,14 @@ export type {{owned.className}} = {
  * {{entity.className}} write model.
  * A JSON array that is null was omitted by the caller (allowed). An empty array is still validated.
  * Owned collections omitted by HTTP are normalized to an empty array before validation.
+{{~#if entity.lifecycle}}
+ * `{{entity.lifecycle.field}}` is not here: only the transitions change it.
+{{~/if}}
  */
 export type {{entity.className}}Write = {
   version?: number | null;
-{{~#each entity.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}}{{nullable field}};
+{{~#each (writtenFields entity) as |field|}}
+  {{field.name}}: {{tsValueType field}};
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: {{rel.otherEntityName}}Draft[];
@@ -71,7 +71,7 @@ export type {{entity.className}} = {
   id: number;
   version: number;
 {{~#each entity.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{#if field.options.json}} | null{{/if}}{{nullable field}};
+  {{field.name}}: {{tsValueType field}};
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
   {{rel.fieldName}}: {{rel.otherEntityName}}[];
@@ -83,11 +83,11 @@ export type {{entity.className}} = {
   lastModifiedDate: Date;
 {{~/if}}
 };
-{{~#if paginated}}{{#if (declaresCriteria criteriaName zdl)}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if (isPaginated entity zdl)}}{{#if (declaresCriteria (searchCriteria entity zdl) zdl)}}{{#with (jsonPath zdl "$.inputs." (searchCriteria entity zdl)) as |criteria|}}
 
 export type {{criteria.className}} = {
 {{~#each criteria.fields as |field|}}
-  {{field.name}}?: {{> templates/partials/ts-type field=field}} | null;
+  {{field.name}}?: {{tsType field}} | null;
 {{~/each}}
 };
 {{~/with}}{{/if}}
@@ -122,14 +122,14 @@ export type Page<T> = {
 /** Input of a service method. */
 export type {{input.className}} = {
 {{~#each input.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{nullable field}};
+  {{field.name}}: {{tsValueType field}};
 {{~/each}}
 };
 
 export function assert{{input.className}}(input: {{input.className}}): void {
   const issues: FieldIssue[] = [];
-{{~#each input.fields as |field|}}
-{{> templates/partials/field-checks field=field}}
+{{~#each (checkStatements input.fields "input" "" zdl) as |check|}}
+  {{{check}}}
 {{~/each}}
   if (issues.length > 0) {
     throw new DomainError(issues);
@@ -141,7 +141,7 @@ export function assert{{input.className}}(input: {{input.className}}): void {
 /** Output `{{output.name}}`: the data of the `{{output.name}}` error. */
 export type {{output.className}} = {
 {{~#each output.fields as |field|}}
-  {{field.name}}: {{> templates/partials/ts-type field=field}}{{nullable field}};
+  {{field.name}}: {{tsValueType field}};
 {{~/each}}
 };
 {{~/with}}{{/each}}
@@ -172,11 +172,11 @@ export function assert{{entity.className}}Transition(
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
 
 export type {{owned.className}}Change =
-  | { op: 'create';{{#each owned.fields as |nested|}} {{nested.name}}: {{> templates/partials/ts-type field=nested}}{{#unless @last}};{{/unless}}{{/each}} }
-  | { op: 'update'; id: number; version: number;{{#each owned.fields as |nested|}} {{nested.name}}: {{> templates/partials/ts-type field=nested}}{{#unless @last}};{{/unless}}{{/each}} }
+  | { op: 'create';{{#each owned.fields as |nested|}} {{nested.name}}: {{tsValueType nested}}{{#unless @last}};{{/unless}}{{/each}} }
+  | { op: 'update'; id: number; version: number;{{#each owned.fields as |nested|}} {{nested.name}}: {{tsValueType nested}}{{#unless @last}};{{/unless}}{{/each}} }
   | { op: 'delete'; id: number };
 {{~/with}}{{/if}}{{/each}}
-{{~#if paginated}}
+{{~#if (isPaginated entity zdl)}}
 
 const SORT_FIELDS = new Set<SortField>(['id'
 {{~#each entity.fields as |field|}}{{#if (eq field.type "String")}}, '{{field.name}}'{{/if}}{{/each}}
@@ -185,26 +185,18 @@ const SORT_FIELDS = new Set<SortField>(['id'
 
 export function assert{{entity.className}}Write(input: {{entity.className}}Write): void {
   const issues: FieldIssue[] = [];
-{{~#each entity.fields as |field|}}
-{{~#if (or field.isEnum (eq field.type "LocalDate") (eq field.type "String") (eq field.type "BigDecimal"))}}
-{{> templates/partials/field-checks field=field}}
-{{~/if}}
-{{~#if field.validations.pattern}}
-  checkPattern(issues, '{{field.name}}', input.{{field.name}}, {{field.name}}Pattern);
-{{~/if}}
-{{~#if field.options.json}}
-  check{{capitalize field.name}}(issues, input.{{field.name}});
-{{~/if}}
+{{~#each (checkStatements (writtenFields entity) "input" "" zdl) as |check|}}
+  {{{check}}}
 {{~/each}}
-{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
-  check{{capitalize rel.fieldName}}(issues, input.{{rel.fieldName}});
-{{~/if}}{{/each}}
+{{~#each (ownedRows entity zdl) as |row|}}
+  checkItems(issues, '{{row.name}}', input.{{row.name}}, {{{itemLimits row.relationship.validations}}}, check{{row.entity.className}});
+{{~/each}}
   enforce{{entity.className}}Invariants(input, issues);
   if (issues.length > 0) {
     throw new DomainError(issues);
   }
 }
-{{~#if paginated}}
+{{~#if (isPaginated entity zdl)}}
 
 export function assertPageRequest(input: PageRequest): void {
   const issues: FieldIssue[] = [];
@@ -294,114 +286,22 @@ export function assert{{entity.className}}Version(
     throw new ConflictError(`{{entity.instanceName}} ${existing.id} version conflict`);
   }
 }
-{{~#each entity.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
+{{~#each (nestedTypes entity zdl) as |nestedType|}}
 
-function check{{capitalize field.name}}(issues: FieldIssue[], {{field.name}}: {{embedded.className}}[] | null): void {
-  if ({{field.name}} == null) {
-    return;
-  }
-{{~#if (and field.validations.minlength field.validations.maxlength)}}
-  if ({{field.name}}.length < {{field.validations.minlength.value}} || {{field.name}}.length > {{field.validations.maxlength.value}}) {
-    issues.push({ path: '{{field.name}}', message: 'must contain between {{field.validations.minlength.value}} and {{field.validations.maxlength.value}} items' });
-    return;
-  }
-{{~else if field.validations.maxlength}}
-  if ({{field.name}}.length > {{field.validations.maxlength.value}}) {
-    issues.push({ path: '{{field.name}}', message: 'must contain at most {{field.validations.maxlength.value}} items' });
-    return;
-  }
-{{~else if field.validations.minlength}}
-  if ({{field.name}}.length < {{field.validations.minlength.value}}) {
-    issues.push({ path: '{{field.name}}', message: 'must contain at least {{field.validations.minlength.value}} items' });
-    return;
-  }
-{{~/if}}
-  {{field.name}}.forEach(({{embedded.instanceName}}, index) => {
-{{~#each embedded.fields as |nested|}}{{#if (eq nested.type "String")}}
-    checkText(issues, `{{field.name}}.${index}.{{nested.name}}`, {{embedded.instanceName}}?.{{nested.name}}, {{#if nested.validations.required}}true{{else}}false{{/if}}{{#if nested.validations.maxlength}}, {{nested.validations.maxlength.value}}{{/if}});
-{{~/if}}{{/each}}
-  });
-}
-{{~/with}}{{/if}}{{/each}}
-{{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
-
-function check{{capitalize rel.fieldName}}(issues: FieldIssue[], {{rel.fieldName}}: {{owned.className}}Draft[]): void {
-{{~#if rel.validations.maxlength}}
-  if ({{rel.fieldName}}.length > {{rel.validations.maxlength.value}}) {
-    issues.push({ path: '{{rel.fieldName}}', message: 'must contain at most {{rel.validations.maxlength.value}} items' });
-    return;
-  }
-{{~/if}}
-  {{rel.fieldName}}.forEach(({{owned.instanceName}}, index) => {
-{{~#each owned.fields as |nested|}}
-{{~#if nested.isEnum}}{{#with (jsonPath zdl "$.enums." nested.type) as |enumType|}}
-    if (!is{{nested.type}}({{owned.instanceName}}?.{{nested.name}})) {
-      issues.push({ path: `{{rel.fieldName}}.${index}.{{nested.name}}`, message: 'must be {{#each enumType.values as |member|}}{{#unless @first}}{{#if @last}} or {{else}}, {{/if}}{{/unless}}{{member.name}}{{/each}}' });
-    }
-{{~/with}}{{/if}}
-{{~#if (eq nested.type "String")}}
-    checkText(issues, `{{rel.fieldName}}.${index}.{{nested.name}}`, {{owned.instanceName}}?.{{nested.name}}, {{#if nested.validations.required}}true{{else}}false{{/if}}{{#if nested.validations.maxlength}}, {{nested.validations.maxlength.value}}{{/if}});
-{{~/if}}
+function check{{nestedType.className}}(issues: FieldIssue[], path: string, {{nestedType.instanceName}}: {{nestedType.className}}): void {
+{{~#each (checkStatements nestedType.fields nestedType.instanceName "${path}." zdl) as |check|}}
+  {{{check}}}
 {{~/each}}
-  });
 }
-{{~/with}}{{/if}}{{/each}}
-{{~#if (usesType entity "LocalDate" zdl)}}
+{{~/each}}
+{{~#each (ownedRows entity zdl) as |row|}}
 
-function checkDate(issues: FieldIssue[], path: string, value: unknown, required: boolean): void {
-  if (value == null || value === '') {
-    if (required) {
-      issues.push({ path, message: 'is required' });
-    }
-    return;
-  }
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
-    issues.push({ path, message: 'must be a date (yyyy-mm-dd)' });
-  }
+function check{{row.entity.className}}(issues: FieldIssue[], path: string, {{row.entity.instanceName}}: {{row.entity.className}}Draft): void {
+{{~#each (checkStatements row.entity.fields row.entity.instanceName "${path}." zdl) as |check|}}
+  {{{check}}}
+{{~/each}}
 }
-{{~/if}}
-{{~#if (usesType entity "BigDecimal" zdl)}}
-
-/** A decimal number as a string (`-12.50`), the domain type of a ZDL BigDecimal. */
-function checkDecimal(issues: FieldIssue[], path: string, value: unknown, required: boolean): void {
-  if (value == null || value === '') {
-    if (required) {
-      issues.push({ path, message: 'is required' });
-    }
-    return;
-  }
-  if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value)) {
-    issues.push({ path, message: 'must be a decimal number' });
-  }
-}
-{{~/if}}
-
-function checkText(
-  issues: FieldIssue[],
-  path: string,
-  value: unknown,
-  required: boolean,
-  maxLength?: number,
-): void {
-  if (typeof value !== 'string' || value.length === 0) {
-    if (required) {
-      issues.push({ path, message: 'is required' });
-    }
-    return;
-  }
-  if (maxLength !== undefined && value.length > maxLength) {
-    issues.push({ path, message: `must be at most ${maxLength} characters` });
-  }
-}
-{{~#each entity.fields as |field|}}{{#if field.validations.pattern}}{{assign "hasPattern" true}}{{/if}}{{/each}}
-{{~#if hasPattern}}
-
-function checkPattern(issues: FieldIssue[], path: string, value: unknown, pattern: RegExp): void {
-  if (typeof value === 'string' && value.length > 0 && !pattern.test(value)) {
-    issues.push({ path, message: `must match ${pattern.source}` });
-  }
-}
-{{~/if}}
+{{~/each}}
 {{!--
   Aggregate root write/read models, owned-entity drafts and change plans, and the validations
   declared in ZDL. Slot: entity (aggregate roots only).

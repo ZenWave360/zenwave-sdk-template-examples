@@ -1,8 +1,7 @@
-{{~assign "outputs" (errorOutputs entity zdl)~}}
 import { CommandError } from './errors.js';
-{{~#if outputs}}
+{{~#with (errorOutputs entity zdl) as |outputs|}}
 import type { {{#each outputs as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from './{{entity.kebabCase}}.js';
-{{~/if}}
+{{~/with}}
 {{~#each (aggregateErrors entity zdl) as |error|}}
 
 {{~#if error.output}}

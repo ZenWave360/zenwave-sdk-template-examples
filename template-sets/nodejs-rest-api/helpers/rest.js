@@ -1,5 +1,5 @@
 // REST routes of a service, from the HTTP annotations of its methods (@get, @post, @put, @patch, @delete) and
-// their shape (methodRole, returnKind: helpers/model.js). Methods without an HTTP annotation get no route.
+// their shape (generatedBody, returnKind: helpers/model.js). Methods without an HTTP annotation get no route.
 
 function _restBase(service) {
   const rest = service.options.rest;
@@ -7,18 +7,14 @@ function _restBase(service) {
   return typeof rest === 'object' ? String(rest.path || '') : String(rest);
 }
 
-function _lowerFirst(name) {
-  return name.charAt(0).toLowerCase() + name.slice(1);
-}
-
 /**
  * One route per method with an HTTP annotation:
- * `{method, kind, verb, path, idParam, body, bodyVar, status, optional, errors}`.
- * kind: search (@paginated with criteria), list (@paginated), get, create, update, delete, action, blob, primitive.
+ * `{method, kind, verb, path, idParam, idVar, body, bodyVar, status, optional, errors}`.
+ * kind: search (@paginated with criteria), list (@paginated), all (a list without pages), get, create, update, delete, action, blob, primitive.
  * `path` is the Fastify path (`/api/payments/:paymentId/void`); `idParam` the path variable of the id
  * (`paymentId`, the first `{...}` of the path) when the method has one; `body` the OpenAPI schema of the body.
  */
-function restRoutes(service, options) {
+function _restRoutes(service, options) {
   const basePath = options.data.root.basePath || '';
   const aggregate = service.aggregates[0];
   const routes = [];
@@ -28,10 +24,10 @@ function restRoutes(service, options) {
     const verb = String(http.httpMethod).toLowerCase();
     const suffix = http.httpOptions && http.httpOptions.path ? String(http.httpOptions.path) : '';
     const variable = /\{([^}]+)\}/.exec(suffix);
-    const role = methodRole(method, service);
+    const role = generatedBody(method, service, options.data.root.zdl);
     const returns = returnKind(method, service);
     let kind;
-    if (role === 'list') kind = method.parameter ? 'search' : 'list';
+    if (role === 'list') kind = !helpers.zdl.isMethodPaginated(method) ? 'all' : method.parameter ? 'search' : 'list';
     else if (returns === 'blob') kind = 'blob';
     else if (returns === 'primitive') kind = 'primitive';
     else if (role === 'other') return;
@@ -40,14 +36,16 @@ function restRoutes(service, options) {
     const declared = http.httpOptions && http.httpOptions.status ? parseInt(String(http.httpOptions.status), 10) : NaN;
     let status = !isNaN(declared) ? declared : returns === 'none' ? 204 : verb === 'post' ? 201 : 200;
     if (kind === 'search' && isNaN(declared)) status = 200;
+    const idParam = !method.paramId ? '' : variable ? variable[1] : 'id';
     routes.push({
       method: method.name,
       kind: kind,
       verb: verb,
       path: (basePath + _restBase(service) + suffix).replace(/\{([^}]+)\}/g, ':$1'),
-      idParam: method.paramId && variable ? variable[1] : method.paramId ? 'id' : '',
+      idParam: idParam,
+      idVar: idParam === 'id' ? 'id' : idParam + ': id', // to read it from the path
       body: body,
-      bodyVar: body ? _lowerFirst(body) + 'Body' : '',
+      bodyVar: body ? helpers.naming.asInstanceName(body) + 'Body' : '',
       bodyIsAggregate: body === aggregate,
       status: status,
       optional: !!method.returnTypeIsOptional,
@@ -56,6 +54,12 @@ function restRoutes(service, options) {
     });
   });
   return routes;
+}
+
+/** The REST API of a service: its `routes`, and `paginated` when some are a list by pages. */
+function restApi(service, options) {
+  const routes = _restRoutes(service, options);
+  return { routes: routes, paginated: hasRouteKind(routes, 'list') || hasRouteKind(routes, 'search') };
 }
 
 /** Path variables of the ids of the routes, once each (one params schema per name). */
@@ -99,6 +103,6 @@ function restInputs(routes) {
 /** True if a route sends the aggregate as its response (to<Aggregate>Dto). */
 function sendsAggregate(routes) {
   return Array.from(routes).some(function (route) {
-    return route.returnsAggregate && ['get', 'create', 'update', 'action'].indexOf(route.kind) >= 0;
+    return route.returnsAggregate && ['all', 'get', 'create', 'update', 'action'].indexOf(route.kind) >= 0;
   });
 }

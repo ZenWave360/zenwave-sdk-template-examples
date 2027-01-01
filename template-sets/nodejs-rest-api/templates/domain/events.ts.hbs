@@ -11,10 +11,10 @@ export type {{event.className}}Payload = {
 {{~#if field.isEntity}}{{#with (jsonPath zdl "$.entities." field.type) as |nested|}}
   {{field.name}}: {
 {{~#unless nested.options.json}} id: number;{{/unless}}
-{{~#each nested.fields as |nestedField|}} {{nestedField.name}}: {{#if nestedField.isEnum}}{{nestedField.type}}Name{{else}}{{> templates/partials/ts-type field=nestedField}}{{/if}}{{#unless @last}};{{/unless}}{{/each}} }[];
+{{~#each nested.fields as |nestedField|}} {{nestedField.name}}: {{#if nestedField.isEnum}}{{nestedField.type}}Name{{else}}{{tsType nestedField}}{{/if}}{{#unless @last}};{{/unless}}{{/each}} }[];
 {{~/with}}
 {{~else}}
-  {{field.name}}: {{#if field.isEnum}}{{field.type}}Name{{else}}{{> templates/partials/ts-type field=field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
+  {{field.name}}: {{#if field.isEnum}}{{field.type}}Name{{else}}{{tsType field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
 {{~/if}}
 {{~/each}}
 };

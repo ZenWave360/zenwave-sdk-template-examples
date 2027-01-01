@@ -13,35 +13,82 @@ function _entityServices(entity, zdl) {
   });
 }
 
-function _isScalar(field) {
-  return !field.isArray && !field.isEntity && !(field.options && field.options.json);
+/**
+ * What the backend writes in the body of a method: its role (`zdl.methodRole` of the SDK), or 'other', a stub, when the role does
+ * not say enough to write it: what it returns is not the aggregate, or a list has an id, or an input and no page.
+ */
+function generatedBody(method, service, zdl) {
+  const role = helpers.zdl.methodRole(method, service, zdl);
+  const returns = returnKind(method, service);
+  const returnsOne = returns === 'aggregate' && !method.returnTypeIsArray;
+  const isKnown = {
+    list: returns === 'aggregate' && !method.paramId && (helpers.zdl.isMethodPaginated(method) || !method.parameter),
+    create: returnsOne, get: true, delete: returns === 'none',
+    update: returns === 'none' || returnsOne, action: returns === 'none' || returnsOne, other: false,
+  };
+  return isKnown[role] ? role : 'other';
+}
+
+function _isPaged(method, service, zdl) {
+  return helpers.zdl.isMethodPaginated(method) && generatedBody(method, service, zdl) === 'list';
+}
+
+// { method, body } of each method of the services of the aggregate
+function _bodies(entity, zdl) {
+  return _entityServices(entity, zdl).flatMap(function (service) {
+    return Object.values(service.methods).map(function (method) {
+      return { method: method, body: generatedBody(method, service, zdl), isPaged: _isPaged(method, service, zdl) };
+    });
+  });
+}
+
+/** True if the aggregate has a list by pages (@paginated). */
+function isPaginated(entity, zdl) {
+  return _bodies(entity, zdl).some(function (m) { return m.isPaged; });
+}
+
+/** The input with the criteria of the list by pages, or null. */
+function searchCriteria(entity, zdl) {
+  const paged = _bodies(entity, zdl).filter(function (m) { return m.isPaged && m.method.parameter; })[0];
+  return paged ? String(paged.method.parameter) : null;
+}
+
+/** True if the aggregate has a list without pages: all of them. */
+function listsAll(entity, zdl) {
+  return _bodies(entity, zdl).some(function (m) { return m.body === 'list' && !m.isPaged; });
+}
+
+/** True if the method takes the aggregate itself, its write model. */
+function takesAggregate(method, service) {
+  return method.parameter === service.aggregates[0];
 }
 
 /**
- * What a service method of the aggregate does, from its shape:
- * list (@paginated), get (id only, returns the aggregate, no transition), create (input, no id, returns
- * the aggregate), update (id + the aggregate, or an input of a method named update*), delete (id only,
- * no return), action (the other methods with an id), other (no generated behaviour).
+ * What the bodies of a service use: `write` the write model of the aggregate, `update` its version and the changes of what it
+ * owns, `guard` the check of the states, `lifecycle` the values of its states, `criteria` and `paginated`, and its `inputs`.
  */
-function methodRole(method, service) {
-  const aggregate = service.aggregates[0];
-  const returnsAggregate = method.returnType === aggregate && !method.returnTypeIsArray;
-  if (method.options && method.options.paginated) return 'list';
-  if (method.paramId) {
-    if (!method.parameter) {
-      if (!method.returnType) return method.transition ? 'action' : 'delete';
-      return returnsAggregate && !method.transition ? 'get' : returnsAggregate ? 'action' : 'other';
-    }
-    if (method.returnType && !returnsAggregate) return 'other';
-    return method.parameter === aggregate || /^update/.test(method.name) ? 'update' : 'action';
-  }
-  if (method.parameter && returnsAggregate) return 'create';
-  return 'other';
+function serviceUses(service, zdl) {
+  const entity = zdl.entities[service.aggregates[0]];
+  const methods = Object.values(service.methods).map(function (m) { return { method: m, body: generatedBody(m, service, zdl) }; });
+  const some = function (test) { return methods.some(test); };
+  const isChange = function (m) { return m.body === 'update' || m.body === 'action'; };
+  const guard = some(function (m) { return isChange(m) && _from(m.method).length > 0; });
+  return {
+    write: some(function (m) { return takesAggregate(m.method, service); }),
+    update: some(function (m) { return isChange(m) && takesAggregate(m.method, service); }),
+    guard: !!entity.lifecycle && guard,
+    lifecycle: !!entity.lifecycle && (guard || some(function (m) { return m.body === 'create' || (isChange(m) && !!transitionTo(m.method)); })),
+    paginated: isPaginated(entity, zdl), criteria: searchCriteria(entity, zdl), inputs: serviceInputs(entity, zdl),
+  };
 }
 
-/** `from` states of the method @transition, as a list of names (empty: any state). */
-function transitionFrom(method) {
-  return method.transition ? _list(method.transition.from) : [];
+/** True if the method takes one of the inputs that the aggregate file declares: even a stub validates it. */
+function takesInput(method, service, zdl) {
+  return serviceInputs(zdl.entities[service.aggregates[0]], zdl).indexOf(method.parameter) >= 0;
+}
+
+function _from(method) {
+  return Array.from(helpers.zdl.transitionFrom(method));
 }
 
 /** The one `to` state of the method @transition ('' when it has none, or several: the body picks one). */
@@ -63,21 +110,13 @@ function lifecycleType(entity) {
   return entity.lifecycle ? entity.fields[entity.lifecycle.field].type : '';
 }
 
-/** ' | null' for optional scalar fields that are not strings (strings are '' when empty). */
-function nullable(field) {
-  if (field.validations && field.validations.required) return '';
-  if (field.type === 'String' || !_isScalar(field)) return '';
-  return ' | null';
-}
-
-/** Names of the inputs used as the parameter of create, update and action methods (not the aggregate). */
+/** Names of the inputs of the methods: not the aggregate, nor the criteria of a list by pages. */
 function serviceInputs(entity, zdl) {
   const names = [];
   _entityServices(entity, zdl).forEach(function (service) {
     Object.values(service.methods).forEach(function (method) {
-      const role = methodRole(method, service);
       const input = method.parameter;
-      if (input && input !== entity.name && role !== 'list' && zdl.inputs[input] && names.indexOf(input) < 0) {
+      if (input && input !== entity.name && !_isPaged(method, service, zdl) && zdl.inputs[input] && names.indexOf(input) < 0) {
         names.push(input);
       }
     });
@@ -91,24 +130,78 @@ function _addEnums(names, fields) {
   });
 }
 
-/** Enum types of the aggregate fields and its owned entities, once each. */
+// the types inside the fields, and those inside them, once each
+function _addNested(types, fields, zdl) {
+  Object.values(fields).forEach(function (field) {
+    const type = isNested(field) ? zdl.entities[field.type] || zdl.inputs[field.type] : null;
+    if (type && types.indexOf(type) < 0) {
+      types.push(type);
+      _addNested(types, type.fields, zdl);
+    }
+  });
+  return types;
+}
+
+/** The nested types of the aggregate, stored as JSON, without those of what it owns. */
+function aggregateNestedTypes(entity, zdl) {
+  return _addNested([], entity.fields, zdl);
+}
+
+/** The nested types that the aggregate file declares: those of the aggregate and of its inputs. */
+function nestedTypes(entity, zdl) {
+  const types = aggregateNestedTypes(entity, zdl);
+  declaredInputs(entity, zdl).forEach(function (input) { _addNested(types, zdl.inputs[input].fields, zdl); });
+  return types;
+}
+
+/** The entities that the aggregate owns: `{ name, relationship, entity }`, by the name of their field. */
+function ownedRows(entity, zdl) {
+  return _list(entity.relationships).filter(function (rel) { return rel.ownerSide && zdl.entities[rel.otherEntityName]; })
+    .map(function (rel) { return { name: String(rel.fieldName), relationship: rel, entity: zdl.entities[rel.otherEntityName] }; });
+}
+
+/** The fields that a command may write: all but the one of the @lifecycle, which only the transitions change. */
+function writtenFields(entity) {
+  return Object.values(entity.fields).filter(function (f) { return !entity.lifecycle || entity.lifecycle.field !== f.name; });
+}
+
+/** All that the aggregate file checks, as `[{ fields }]`: the aggregate, its inputs, the nested types and what it owns. */
+function checkedTypes(entity, zdl) {
+  return [{ fields: writtenFields(entity) }].concat(
+    declaredInputs(entity, zdl).map(function (input) { return zdl.inputs[input]; }), nestedTypes(entity, zdl),
+    ownedRows(entity, zdl).map(function (row) { return row.entity; }));
+}
+
+/** The entities that are tables of the aggregate: itself and what it owns. */
+function rowTypes(entity, zdl) {
+  return [entity].concat(ownedRows(entity, zdl).map(function (row) { return row.entity; }));
+}
+
+/** The functions of infrastructure/database/json.ts that the repository of an aggregate calls. */
+function jsonImports(entity, zdl) {
+  const code = rowTypes(entity, zdl).flatMap(function (t) { return Object.values(t.fields); }).filter(isNested)
+    .map(function (f) { return toRow(f, '') + fromRow(f); });
+  const nested = aggregateNestedTypes(entity, zdl);
+  nested.forEach(function (t) { Object.values(t.fields).forEach(function (f) { code.push(fromJson(f)); }); });
+  const all = code.join(' ') + (nested.length > 0 ? ' readObject' : '');
+  return ['isBoolean', 'isNumber', 'isString', 'readItems', 'readObject', 'readOptional', 'readValue', 'toJson']
+    .filter(function (name) { return new RegExp('\\b' + name + '\\b').test(all); });
+}
+
+/** Enum types of the aggregate fields, its nested types and its owned entities, once each. */
 function fieldEnums(entity, zdl) {
   const names = [];
   _addEnums(names, entity.fields);
-  _list(entity.relationships).forEach(function (rel) {
-    if (rel.ownerSide && zdl.entities[rel.otherEntityName]) {
-      _addEnums(names, zdl.entities[rel.otherEntityName].fields);
-    }
-  });
+  aggregateNestedTypes(entity, zdl).forEach(function (type) { _addEnums(names, type.fields); });
+  ownedRows(entity, zdl).forEach(function (row) { _addEnums(names, row.entity.fields); });
   return names;
 }
 
 /** Enum types of the aggregate fields, its owned entities and its service inputs, once each. */
 function entityEnums(entity, zdl) {
   const names = fieldEnums(entity, zdl);
-  serviceInputs(entity, zdl).forEach(function (input) {
-    _addEnums(names, zdl.inputs[input].fields);
-  });
+  serviceInputs(entity, zdl).forEach(function (input) { _addEnums(names, zdl.inputs[input].fields); });
+  nestedTypes(entity, zdl).forEach(function (type) { _addEnums(names, type.fields); });
   return names;
 }
 
@@ -141,7 +234,7 @@ function skippedTypes(entity, zdl) {
   const names = inputs.concat(errorOutputs(entity, zdl));
   _entityServices(entity, zdl).forEach(function (service) {
     Object.values(service.methods).forEach(function (method) {
-      if (method.parameter && methodRole(method, service) === 'list') names.push(method.parameter);
+      if (method.parameter && _isPaged(method, service, zdl)) names.push(method.parameter);
     });
   });
   return names.filter(function (name, i) {
@@ -149,36 +242,25 @@ function skippedTypes(entity, zdl) {
   }).map(function (name) { return { name: name, validated: inputs.indexOf(name) >= 0 }; });
 }
 
-/** Enum types the aggregate file reads: its fields, its owned entities and the inputs it declares, once each. */
+/**
+ * Enums that the aggregate file reads, once each: `{ name, isChecked, isState }`; `isChecked` when a command writes one, `isState`
+ * when a message names the states.
+ */
 function declaredEnums(entity, zdl) {
   const names = fieldEnums(entity, zdl);
-  declaredInputs(entity, zdl).forEach(function (input) {
-    _addEnums(names, zdl.inputs[input].fields);
+  declaredInputs(entity, zdl).forEach(function (input) { _addEnums(names, zdl.inputs[input].fields); });
+  nestedTypes(entity, zdl).forEach(function (type) { _addEnums(names, type.fields); });
+  const checked = [];
+  checkedTypes(entity, zdl).forEach(function (type) { _addEnums(checked, type.fields); });
+  const hasGuard = hasTransitionGuard(entity, zdl);
+  return names.map(function (name) {
+    return { name: name, isChecked: checked.indexOf(name) >= 0, isState: hasGuard && name === lifecycleType(entity) };
   });
-  return names;
-}
-
-/** True if the aggregate fields or the inputs its file declares have a field of the ZDL type. */
-function usesType(entity, type, zdl) {
-  let found = false;
-  const check = function (field) {
-    if (field.type === type) found = true;
-  };
-  Object.values(entity.fields).forEach(check);
-  declaredInputs(entity, zdl).forEach(function (input) {
-    Object.values(zdl.inputs[input].fields).forEach(check);
-  });
-  return found;
 }
 
 /** True if a method of the aggregate services restricts the lifecycle states it can run in. */
 function hasTransitionGuard(entity, zdl) {
-  if (!entity.lifecycle) return false;
-  return _entityServices(entity, zdl).some(function (service) {
-    return Object.values(service.methods).some(function (method) {
-      return transitionFrom(method).length > 0;
-    });
-  });
+  return _entityServices(entity, zdl).some(function (service) { return serviceUses(service, zdl).guard; });
 }
 
 /**
@@ -200,29 +282,11 @@ function lifecycleTarget(method, entity) {
 
 /** Value for a field that nothing provides when an aggregate is created from an input. */
 function emptyValue(field) {
+  if (isNested(field)) return 'null';
+  if (field.isArray) return '[]';
   if (field.type === 'String') return "''";
-  if (field.options && field.options.json) return 'null';
   if (!(field.validations && field.validations.required)) return 'null';
-  return field.type === 'Integer' || field.type === 'Long' ? '0' : 'null as never';
-}
-
-/** True if a create or action method of the aggregate writes a lifecycle state (@transition `to`, or the initial one). */
-function usesLifecycleValue(entity, zdl) {
-  if (!entity.lifecycle) return false;
-  return _entityServices(entity, zdl).some(function (service) {
-    return Object.values(service.methods).some(function (method) {
-      const role = methodRole(method, service);
-      if (role === 'create') return true;
-      return (role === 'action' || role === 'update') && !!transitionTo(method);
-    });
-  });
-}
-
-/** True if a field of the aggregate itself has the ZDL type. */
-function hasFieldOfType(entity, type) {
-  return Object.values(entity.fields).some(function (field) {
-    return field.type === type;
-  });
+  return { Integer: '0', Long: '0', Float: '0', Double: '0', Boolean: 'false', BigDecimal: "'0'" }[field.type] || 'null as never';
 }
 
 /** True if the model declares integration events. */
@@ -312,12 +376,6 @@ function serviceErrorStatuses(service) {
   return result;
 }
 
-const _TS_TYPES = {
-  String: 'string', TextBlob: 'string', LocalDate: 'string', BigDecimal: 'string',
-  Integer: 'number', Long: 'number', Float: 'number', Double: 'number',
-  Boolean: 'boolean', Blob: 'Buffer', AnyBlob: 'Buffer', ImageBlob: 'Buffer',
-};
-
 /**
  * What a method returns (spec:dsl-kotlin/command-outcomes#co-r13): 'none', 'blob' (a single Blob, AnyBlob or
  * ImageBlob: a binary download), 'primitive' (a standard field type), 'aggregate', or 'other'.
@@ -325,14 +383,14 @@ const _TS_TYPES = {
 function returnKind(method, service) {
   if (!method.returnType) return 'none';
   if (helpers.zdl.isBlobReturnType(method)) return 'blob';
-  if (_TS_TYPES[method.returnType]) return 'primitive';
+  if (tsPrimitive(method.returnType)) return 'primitive';
   return method.returnType === service.aggregates[0] ? 'aggregate' : 'other';
 }
 
 /** TypeScript type of what a method returns, `null` included when it is optional (`Long?`). */
 function returnTsType(method, service) {
   if (!method.returnType) return 'void';
-  const base = _TS_TYPES[method.returnType] || (method.returnType === service.aggregates[0] ? method.returnType : 'unknown');
+  const base = tsPrimitive(method.returnType) || (method.returnType === service.aggregates[0] ? method.returnType : 'unknown');
   return base + (method.returnTypeIsArray ? '[]' : '') + (method.returnTypeIsOptional ? ' | null' : '');
 }
 
@@ -358,7 +416,7 @@ function methodEvents(method) {
 /** Alternative events of a method (`withEvents [A | B]`), as `deps.events.a(...) or deps.events.b(...)` strings. */
 function methodEventAlternatives(method) {
   return _list(method.withEvents).filter(function (e) { return typeof e !== 'string'; }).map(function (e) {
-    return Array.from(e).map(function (name) { return 'deps.events.' + _uncap(name) + '(...)'; }).join(' or ');
+    return Array.from(e).map(function (name) { return 'deps.events.' + helpers.naming.asInstanceName(name) + '(...)'; }).join(' or ');
   });
 }
 
@@ -371,10 +429,6 @@ function serviceEvents(service) {
   return names;
 }
 
-function _words(name) {
-  return name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-}
-
 /**
  * JSDoc of a generated service function (create from an input, command, or a stub), with one `@throws` line per error
  * of the method (spec:dsl-kotlin/command-outcomes#co-r12).
@@ -382,11 +436,11 @@ function _words(name) {
 function methodDoc(method, service, options) {
   const zdl = options.data.root.zdl;
   const aggregate = zdl.entities[service.aggregates[0]];
-  const role = methodRole(method, service);
+  const role = generatedBody(method, service, zdl);
   let summary;
-  if (role === 'create') summary = 'Creates the ' + _words(aggregate.className) + ' from the input; fields it does not have start empty.';
+  if (role === 'create') summary = 'Creates the ' + helpers.naming.humanize(aggregate.className, 'lower') + ' from the input; fields it does not have start empty.';
   else if (role === 'action' || role === 'update') {
-    summary = 'Command on an existing ' + _words(aggregate.className) + (method.transition && aggregate.lifecycle ? '; its @transition is checked against the current ' + aggregate.lifecycle.field : '') + '.';
+    summary = 'Command on an existing ' + helpers.naming.humanize(aggregate.className, 'lower') + (method.transition && aggregate.lifecycle ? '; its @transition is checked against the current ' + aggregate.lifecycle.field : '') + '.';
   } else summary = 'TODO: implement ' + method.name + '.';
   const errors = commandErrors(method);
   if (errors.length === 0) return '/** ' + summary + ' */';
@@ -396,13 +450,6 @@ function methodDoc(method, service, options) {
   });
   lines.push('     */');
   return lines.join('\n');
-}
-
-/** Enum types of the scalar fields of the aggregate itself, once each. */
-function aggregateEnums(entity) {
-  const names = [];
-  _addEnums(names, entity.fields);
-  return names;
 }
 
 /** True if the event has an `id` field (its Kafka key). */
@@ -438,10 +485,6 @@ function enumDir(enumName, entity, zdl, localDir, srcDir) {
 
 // --- integration events: each event is declared in the domain/events.ts of one aggregate, each service
 // publishes its events through a facade (application/<s>-events.ts), one Kafka producer (src/event-publisher.ts)
-
-function _uncap(name) {
-  return name.charAt(0).toLowerCase() + name.slice(1);
-}
 
 function _aggregates(zdl) {
   return Object.values(zdl.entities).filter(function (e) { return e.options && e.options.aggregate; });
@@ -544,9 +587,9 @@ function serviceEventMethods(service, zdl) {
     const event = zdl.events[eventName];
     const source = eventCopySource(event, zdl);
     if (source) {
-      return { name: _uncap(eventName), builder: 'build' + eventName, eventName: eventName, kind: 'copy', param: source.instanceName, type: source.className };
+      return { name: helpers.naming.asInstanceName(eventName), builder: 'build' + eventName, eventName: eventName, kind: 'copy', param: source.instanceName, type: source.className };
     }
-    return { name: _uncap(eventName), builder: 'build' + eventName, eventName: eventName, kind: eventHasId(event) ? 'payload' : 'keyed', param: 'payload', type: event.className + 'Payload' };
+    return { name: helpers.naming.asInstanceName(eventName), builder: 'build' + eventName, eventName: eventName, kind: eventHasId(event) ? 'payload' : 'keyed', param: 'payload', type: event.className + 'Payload' };
   });
 }
 
@@ -611,7 +654,7 @@ function _payloadValue(field, method, aggregate, zdl, saved) {
     if (!from || from.type !== field.type || from.isArray !== field.isArray || from.isEntity || field.isEntity) continue;
     if (_required(field) && !_required(from)) continue;
     const ref = sources[i].ref + '.' + field.name;
-    if (field.isEnum) return { expr: _required(from) ? _uncap(field.type) + 'Name(' + ref + ')' : ref + ' == null ? null : ' + _uncap(field.type) + 'Name(' + ref + ')', enumName: field.type };
+    if (field.isEnum) return { expr: _required(from) ? helpers.naming.asInstanceName(field.type) + 'Name(' + ref + ')' : ref + ' == null ? null : ' + helpers.naming.asInstanceName(field.type) + 'Name(' + ref + ')', enumName: field.type };
     return { expr: ref };
   }
   return { expr: _defaultValue(field, zdl), todo: true };
@@ -624,11 +667,11 @@ function _payloadValue(field, method, aggregate, zdl, saved) {
 function eventCall(eventName, method, service, options) {
   const zdl = options.data.root.zdl;
   const aggregate = zdl.entities[service.aggregates[0]];
-  const role = methodRole(method, service);
+  const role = generatedBody(method, service, zdl);
   const saved = role === 'delete' ? null : 'saved';
   const event = zdl.events[eventName];
   const source = eventCopySource(event, zdl);
-  const name = 'deps.events.' + _uncap(eventName);
+  const name = 'deps.events.' + helpers.naming.asInstanceName(eventName);
   if (source) {
     return source.name === aggregate.name && saved ? name + '(' + saved + ');' : '// TODO: ' + name + '(' + source.instanceName + ');';
   }
@@ -652,7 +695,9 @@ function serviceEventEnums(service, zdl) {
   const aggregate = zdl.entities[service.aggregates[0]];
   const names = [];
   Object.values(service.methods).forEach(function (method) {
-    const saved = methodRole(method, service) === 'delete' ? null : 'saved';
+    const body = generatedBody(method, service, zdl);
+    if (body === 'other') return;
+    const saved = body === 'delete' ? null : 'saved';
     methodEvents(method).forEach(function (eventName) {
       const event = zdl.events[eventName];
       if (eventCopySource(event, zdl)) return;
@@ -692,29 +737,25 @@ function eventTopicKey(event) {
   return _topicKey(eventTopic(event));
 }
 
-/** Enums the REST DTO mapping uses: { name, toName } (`<enum>FromName` always; `<enum>Name` when the aggregate DTO sends it). */
+/** Enums the REST DTO mapping uses: { name, toName, fromName }, which of its functions `<enum>Name` and `<enum>FromName`. */
 function dtoEnumImports(entity, zdl) {
   const found = {};
-  const order = [];
-  function add(fields, toName) {
-    Object.values(fields).forEach(function (field) {
-      if (!field.isEnum) return;
-      if (!found[field.type]) { found[field.type] = { name: field.type, toName: false }; order.push(field.type); }
-      if (toName) found[field.type].toName = true;
+  const add = function (fields, use) {
+    Object.values(fields).filter(function (f) { return f.isEnum; }).forEach(function (f) {
+      found[f.type] = found[f.type] || { name: f.type, toName: false, fromName: false };
+      found[f.type][use] = true;
     });
-  }
-  add(entity.fields, true);
-  _list(entity.relationships).forEach(function (rel) {
-    if (rel.ownerSide && zdl.entities[rel.otherEntityName]) add(zdl.entities[rel.otherEntityName].fields, true);
-  });
-  serviceInputs(entity, zdl).forEach(function (input) { add(zdl.inputs[input].fields, false); });
-  return order.map(function (name) { return found[name]; });
+  };
+  add(entity.fields, 'toName');
+  add(writtenFields(entity), 'fromName');
+  ownedRows(entity, zdl).forEach(function (row) { add(row.entity.fields, 'toName'); add(row.entity.fields, 'fromName'); });
+  serviceInputs(entity, zdl).forEach(function (input) { add(zdl.inputs[input].fields, 'fromName'); });
+  return Object.values(found);
 }
 
-/** True if the DTO mapping reads an enum by name (enumValue): an enum field of the aggregate or of a service input. */
-function dtoReadsEnums(entity, zdl) {
-  if (aggregateEnums(entity).length > 0) return true;
-  return serviceInputs(entity, zdl).some(function (input) {
-    return Object.values(zdl.inputs[input].fields).some(function (field) { return field.isEnum; });
-  });
+/** What the DTO mapping reads of a body: `enumValue` an enum by its name, `error` when something may not be valid. */
+function dtoUses(entity, zdl) {
+  const hasEnum = function (fields) { return Object.values(fields).some(function (f) { return f.isEnum; }); };
+  const enumValue = hasEnum(writtenFields(entity)) || serviceInputs(entity, zdl).some(function (input) { return hasEnum(zdl.inputs[input].fields); });
+  return { enumValue: enumValue, error: enumValue || isPaginated(entity, zdl) || ownedRows(entity, zdl).some(function (r) { return hasEnum(r.entity.fields); }) };
 }
