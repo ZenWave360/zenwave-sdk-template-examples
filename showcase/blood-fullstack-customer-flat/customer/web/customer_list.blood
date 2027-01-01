@@ -1,0 +1,54 @@
+/// Extension point: the list of the service. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.customer.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Customers</h1>
+    <p><a href="/customers/new">New customer</a></p>
+
+    <search>
+      <form method="get" action="/customers">
+        <label for="name">Name</label>
+        <input type="search" id="name" name="name" value="{{search.name}}">
+
+        <label for="email">Email</label>
+        <input type="search" id="email" name="email" value="{{search.email}}">
+
+        <button type="submit">Search</button>
+      </form>
+    </search>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each customers as customer}}
+        <tr>
+          <td><a href="{{customer.page_url}}">{{customer.name}}</a></td>
+          <td>{{customer.email}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct CustomerListPage {
+    pub search: CustomerSearch,
+    pub total: i64,
+    pub customers: Vec<CustomerRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}
