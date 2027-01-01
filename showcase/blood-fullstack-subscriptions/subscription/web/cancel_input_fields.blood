@@ -1,0 +1,12 @@
+/// Extension point: the controls of the form of the cancel input. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="reason">Reason</label>
+    <textarea id="reason" name="reason" rows="4" maxlength="500">{{form.reason}}</textarea>
+    """)
+pub struct CancelInputFields {
+    pub form: CancelInputForm,
+}

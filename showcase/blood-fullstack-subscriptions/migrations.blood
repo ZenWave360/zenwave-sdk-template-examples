@@ -1,0 +1,21 @@
+/// The database schema. The audit dates are set by the database and are not part of the entity.
+namespace app
+
+pub fn migrations() -> Vec<sql.Migration> {
+    [
+        sql.Migration { version: 1, name: "init", up: """
+CREATE TABLE subscription (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    version BIGINT NOT NULL,
+    customer_email VARCHAR(254) NOT NULL,
+    plan TEXT NOT NULL,
+    start_date DATE NOT NULL,
+    resume_on DATE,
+    status TEXT NOT NULL
+)
+""" },
+    ]
+}
+
+/// Applies the pending migrations. A second process (or test) waits for the first one.
+pub fn migrate() needs { sql.Db, tx.Manager } fails { sql.Error } { let _ = tx.pg.migrate(migrations())? }

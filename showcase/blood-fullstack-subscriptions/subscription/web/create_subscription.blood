@@ -1,0 +1,20 @@
+/// Extension point: the page of the command createSubscription. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>New subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="/subscriptions">
+      {{fields}}
+      <button type="submit">Save</button>
+    </form>
+
+    <p><a href="/subscriptions">Back to the list</a></p>
+    """)
+pub struct NewSubscriptionPage {
+    pub error: Option<str>,
+    pub fields: SubscribeInputFields,
+}

@@ -1,0 +1,52 @@
+/// Extension point: the page to read the subscription. It has no form, because the service has no update. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+    <p>Status: <strong>{{state}}</strong></p>
+
+    <dl>
+      <dt>Customer email</dt>
+      <dd id="customer_email">{{details.customer_email}}</dd>
+      <dt>Plan</dt>
+      <dd id="plan">{{details.plan}}</dd>
+      <dt>Start date</dt>
+      <dd id="start_date">{{details.start_date}}</dd>
+      <dt>Resume on</dt>
+      <dd id="resume_on">{{details.resume_on}}</dd>
+    </dl>
+
+    {{#if can_pause_subscription}}
+    <p><a href="{{pause_subscription_url}}">Pause</a></p>
+    {{/if}}
+
+    {{#if can_resume_subscription}}
+    <details>
+      <summary>Resume</summary>
+      <form method="post" action="{{resume_subscription_url}}">
+        <p>Resume this subscription?</p>
+        <button type="submit">Resume</button>
+      </form>
+    </details>
+    {{/if}}
+
+    {{#if can_cancel_subscription}}
+    <p><a href="{{cancel_subscription_url}}">Cancel</a></p>
+    {{/if}}
+
+    <p><a href="/subscriptions">Back to the list</a></p>
+    """)
+pub struct SubscriptionDetailsPage {
+    pub error: Option<str>,
+    pub pause_subscription_url: html.Url,
+    pub resume_subscription_url: html.Url,
+    pub cancel_subscription_url: html.Url,
+    pub state: str,
+    pub can_pause_subscription: bool,
+    pub can_resume_subscription: bool,
+    pub can_cancel_subscription: bool,
+    pub details: SubscriptionDetails,
+}

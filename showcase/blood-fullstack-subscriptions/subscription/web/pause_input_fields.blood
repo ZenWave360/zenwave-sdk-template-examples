@@ -1,0 +1,12 @@
+/// Extension point: the controls of the form of the pause input. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="resume_on">Resume on</label>
+    <input type="date" id="resume_on" name="resume_on" value="{{form.resume_on}}" required>
+    """)
+pub struct PauseInputFields {
+    pub form: PauseInputForm,
+}

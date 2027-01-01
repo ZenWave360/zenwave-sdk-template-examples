@@ -1,0 +1,35 @@
+/// The inputs of the commands. The commands check the constraints of the ZDL, whoever calls them.
+namespace app.subscription
+
+/// SubscribeInput.
+@derive(Eq, Show)
+pub struct SubscribeInput {
+    pub customer_email: str,
+    pub plan: app.subscription.Plan,
+    pub start_date: app.runtime.Date,
+}
+
+pub fn SubscribeInput.validate(c: SubscribeInput) fails { app.runtime.InvalidField } {
+    app.runtime.storable("customerEmail", c.customer_email)?
+    app.runtime.max_length("customerEmail", c.customer_email, 254)?
+}
+
+/// PauseInput.
+@derive(Eq, Show)
+pub struct PauseInput {
+    pub resume_on: app.runtime.Date,
+}
+
+pub fn PauseInput.validate(c: PauseInput) fails { app.runtime.InvalidField } {
+}
+
+/// CancelInput.
+@derive(Eq, Show)
+pub struct CancelInput {
+    pub reason: str,
+}
+
+pub fn CancelInput.validate(c: CancelInput) fails { app.runtime.InvalidField } {
+    app.runtime.storable("reason", c.reason)?
+    app.runtime.max_length("reason", c.reason, 500)?
+}

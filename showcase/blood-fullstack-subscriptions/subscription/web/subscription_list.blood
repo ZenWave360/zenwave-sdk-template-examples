@@ -1,0 +1,41 @@
+/// Extension point: the list of the service. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Subscriptions</h1>
+    <p><a href="/subscriptions/new">New subscription</a></p>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Customer email</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each subscriptions as subscription}}
+        <tr>
+          <td><a href="{{subscription.page_url}}">{{subscription.customer_email}}</a></td>
+          <td>{{subscription.status}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct SubscriptionListPage {
+    pub total: i64,
+    pub subscriptions: Vec<SubscriptionRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}

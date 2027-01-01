@@ -1,0 +1,141 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no page explains is answered by `app.web.WebApp` with a page.
+namespace app.subscription.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer SubscriptionWeb.Live: SubscriptionWeb needs { app.subscription.CommandNeeds } {
+    fn list(search: SubscriptionSearch) -> http.Response fails { app.subscription.SubscriptionError, http.Answered } {
+        let found = app.subscription.list_subscriptions(app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        let page = found.number + 1
+        app.web.page(200, "Subscriptions", notice_text(search.notice), whatwg.render(SubscriptionListPage {
+            total: found.total_elements,
+            subscriptions: [SubscriptionRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn new_form() -> http.Response { new_page(200, .None, SubscribeInputForm.empty()) }
+
+    fn create(form: SubscribeInputForm) -> http.Response fails { app.subscription.SubscriptionError } {
+        try {
+            let saved = app.subscription.create_subscription(form.to_subscribe_input()?)?
+            app.web.see_other("${subscription_url(saved.id).as_str()}?notice=createSubscription")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+            e => match explained(e) {
+                .Some(message) => new_page(http.Status.status(e), .Some(message), form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn details(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.subscription.SubscriptionError } {
+        let found = current(id)?
+        details_page(200, notice_text(query.notice), .None, id, found)
+    }
+
+    fn pause_subscription_form(id: i64) -> http.Response { pause_subscription_page(200, .None, id, PauseInputForm.empty()) }
+
+    fn pause_subscription(id: i64, form: PauseInputForm) -> http.Response fails { app.subscription.SubscriptionError } {
+        try {
+            let _ = app.subscription.pause_subscription(id, form.to_pause_input()?)?
+            app.web.see_other("${subscription_url(id).as_str()}?notice=pauseSubscription")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => pause_subscription_page(422, .Some(detail), id, form)
+            e => match explained(e) {
+                .Some(message) => pause_subscription_page(http.Status.status(e), .Some(message), id, form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn resume_subscription(id: i64) -> http.Response fails { app.subscription.SubscriptionError } {
+        try {
+            let _ = app.subscription.resume_subscription(id)?
+            app.web.see_other("${subscription_url(id).as_str()}?notice=resumeSubscription")
+        } catch {
+            e => match explained(e) {
+                .Some(message) => refused_page(http.Status.status(e), message, id)?
+                .None => fail e
+            }
+        }
+    }
+
+    fn cancel_subscription_form(id: i64) -> http.Response { cancel_subscription_page(200, .None, id, CancelInputForm.empty()) }
+
+    fn cancel_subscription(id: i64, form: CancelInputForm) -> http.Response fails { app.subscription.SubscriptionError } {
+        try {
+            let _ = app.subscription.cancel_subscription(id, form.to_cancel_input()?)?
+            app.web.see_other("${subscription_url(id).as_str()}?notice=cancelSubscription")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => cancel_subscription_page(422, .Some(detail), id, form)
+            e => match explained(e) {
+                .Some(message) => cancel_subscription_page(http.Status.status(e), .Some(message), id, form)
+                .None => fail e
+            }
+        }
+    }
+}
+
+priv fn current(id: i64) -> app.subscription.Subscription needs { app.subscription.CommandNeeds } fails { app.subscription.SubscriptionError } {
+    let .Some(found) = app.subscription.get_subscription(id)? else { fail app.subscription.SubscriptionError.NotFound }
+    found
+}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: app.subscription.SubscriptionError) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this subscription while you were editing it. Open it again to see the current data.")
+        .InvalidState => .Some("The subscription is in a state that does not allow it.")
+        _ => .None
+    }
+}
+
+priv fn details_page(status: u16, notice: Option<str>, error: Option<str>, id: i64, c: app.subscription.Subscription) -> http.Response {
+    app.web.page(status, "Subscription", notice, whatwg.render(SubscriptionDetailsPage {
+        error: error.clone(),
+        pause_subscription_url: pause_subscription_url(id),
+        resume_subscription_url: resume_subscription_url(id),
+        cancel_subscription_url: cancel_subscription_url(id),
+        state: subscription_status_label(.Some(c.status)),
+        can_pause_subscription: c.status is .ACTIVE,
+        can_resume_subscription: c.status is .PAUSED,
+        can_cancel_subscription: c.status is .ACTIVE | .PAUSED,
+        details: SubscriptionDetails.of(c),
+    }))
+}
+
+/// The page of the subscription again, after a command that was refused.
+priv fn refused_page(status: u16, message: str, id: i64) -> http.Response needs { app.subscription.CommandNeeds } fails { app.subscription.SubscriptionError } {
+    let found = current(id)?
+    details_page(status, .None, .Some(message.clone()), id, found)
+}
+
+priv fn new_page(status: u16, error: Option<str>, form: SubscribeInputForm) -> http.Response {
+    app.web.page(status, "New subscription", .None, whatwg.render(NewSubscriptionPage {
+        error: error.clone(),
+        fields: SubscribeInputFields { form: form.clone(), plan_options: plan_options(form.plan) },
+    }))
+}
+
+priv fn pause_subscription_page(status: u16, error: Option<str>, id: i64, form: PauseInputForm) -> http.Response {
+    app.web.page(status, "Pause subscription", .None, whatwg.render(PauseSubscriptionPage {
+        error: error.clone(),
+        url: pause_subscription_url(id),
+        back: subscription_url(id),
+        fields: PauseInputFields { form: form.clone() },
+    }))
+}
+
+priv fn cancel_subscription_page(status: u16, error: Option<str>, id: i64, form: CancelInputForm) -> http.Response {
+    app.web.page(status, "Cancel subscription", .None, whatwg.render(CancelSubscriptionPage {
+        error: error.clone(),
+        url: cancel_subscription_url(id),
+        back: subscription_url(id),
+        fields: CancelInputFields { form: form.clone() },
+    }))
+}

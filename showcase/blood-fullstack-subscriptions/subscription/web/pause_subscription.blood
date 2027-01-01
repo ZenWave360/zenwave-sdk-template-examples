@@ -1,0 +1,22 @@
+/// Extension point: the page of the command pauseSubscription. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.subscription.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Pause subscription</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}">
+      {{fields}}
+      <button type="submit">Pause</button>
+    </form>
+
+    <p><a href="{{back}}">Back to the subscription</a></p>
+    """)
+pub struct PauseSubscriptionPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub back: html.Url,
+    pub fields: PauseInputFields,
+}
