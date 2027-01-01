@@ -1,5 +1,7 @@
 # node-ssr-htmx
 
+**Deprecated since 2027-01-01.** It was a second UI, different from the Spring one, to keep the SDK and the models free of one stack; `exact-spa` and `blood-fullstack` do that now. It still generates and its checks run, but it gets no new features. Use [springmvc-jte](../springmvc-jte/) for a server-rendered UI. [nodejs-rest-api](../nodejs-rest-api/), its backend, is not deprecated.
+
 ZenWave SDK template set that generates a server-rendered Node web app (Fastify, Preact SSR, htmx, Tailwind/daisyUI) over a Prisma/PostgreSQL and Kafka/Avro backend from a ZDL model. Architecture, stack and template inventory: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```

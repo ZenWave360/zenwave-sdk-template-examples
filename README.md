@@ -5,11 +5,11 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | Template set | Stack | Archetype | Models |
 |---|---|---|---|
 | [nodejs-rest-api](template-sets/nodejs-rest-api/) | TypeScript, Fastify, Prisma, PostgreSQL, Kafka/Avro | node | customer |
-| [node-ssr-htmx](template-sets/node-ssr-htmx/) | TypeScript, Fastify, server-rendered TSX (Preact) + htmx, Tailwind/daisyUI, Prisma, Kafka/Avro | node | customer |
-| [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx on the ZenWave Spring backend | spring-boot | customer, subscriptions, ui-roles, ... |
+| [node-ssr-htmx](template-sets/node-ssr-htmx/) | **Deprecated.** TypeScript, Fastify, server-rendered TSX (Preact) + htmx, Tailwind/daisyUI, Prisma, Kafka/Avro | node | customer |
+| [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx on the ZenWave Spring backend | spring-boot | customer, subscriptions, ui-inputs, ... |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
 | [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, shop-modules (three ZDLs), ... |
-| [exact-spa](template-sets/exact-spa/) | **Experimental.** Contract (Exact, by Expo) and TypeScript: a single-page app with no server, its behaviour generated on every run and its screens once | exact | customer, orders-shipments, ui-rules, ui-roles |
+| [exact-spa](template-sets/exact-spa/) | **Experimental.** Contract (Exact, by Expo) and TypeScript: a single-page app with no server, its behaviour generated on every run and its screens once | exact | customer, ui-inputs, ui-natural-ids, ui-services, ... |
 
 Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
 

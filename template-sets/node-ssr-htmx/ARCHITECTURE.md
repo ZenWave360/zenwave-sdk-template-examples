@@ -1,5 +1,7 @@
 # node-ssr-htmx: architecture
 
+**Deprecated**: see the [README](README.md).
+
 A Node.js service that renders its own UI on the server, generated from a ZDL model. A service annotated with `@ui` gets server-rendered list/search and form pages (TSX + htmx). There is no REST API and no OpenAPI contract: the browser talks HTML to the process that owns the domain, the database and the events. Domain, application, persistence and messaging are the ones of [nodejs-rest-api](../nodejs-rest-api/ARCHITECTURE.md); only the inbound adapter changes.
 
 **To change what it generates, read `helpers/framework.js` first** ([below](#the-helpers)).
