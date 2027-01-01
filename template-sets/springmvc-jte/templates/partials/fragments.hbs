@@ -1,0 +1,11 @@
+{{#each names as |name|~}}
+@{{#unless @first}}else{{/unless}}if("{{name}}".equals(fragment))
+${ {{~name~}} }
+{{/each~}}
+{{#if names~}}
+@else
+{{/if~}}
+{{> @partial-block}}
+{{~#if names}}
+@endif
+{{~/if}}{{!-- One part of the page when htmx asks for it (`fragment`), else the page, which is the block. Params: names. --}}

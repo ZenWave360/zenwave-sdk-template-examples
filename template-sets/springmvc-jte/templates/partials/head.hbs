@@ -1,0 +1,25 @@
+@import {{layout.adaptersPackage}}.ui.{{page.plan.name}}Views
+{{~#if rules}}
+@import {{layout.adaptersPackage}}.ui.{{page.plan.name}}Rules
+{{~/if}}
+{{~#if texts}}
+@import {{javaSharedPackage layout zdl}}.FormErrors
+{{~/if}}
+@import {{javaSharedPackage layout zdl}}.LayoutModel
+{{~#if (jteFragments page)}}
+@import gg.jte.Content
+{{~/if}}
+{{~#if rows}}
+@import gg.jte.support.ForSupport
+{{~/if}}
+{{~#if (includes rules "List.of()")}}
+@import java.util.List
+{{~/if}}
+@param LayoutModel layout
+@param {{page.plan.name}}Views.{{view}} view
+{{~#if (jteFragments page)}}
+@param String fragment = null
+{{~/if}}
+{{~#if page.plan.pathVars}}
+!{var base = layout.url("{{page.plan.path}}");}
+{{~/if}}{{!-- Imports and parameters of a page. Params: page, view (its record), rows (of its form), texts (true when it prints values), rules (Java expression or null). --}}

@@ -1,0 +1,31 @@
+{{> templates/partials/head page=page view=(concat (capitalize page.name) "View") rows=(jteRows page.form) rules=(rulesOfPage page zdl showRules)}}
+!{var form = view.form();}
+!{var errors = view.errors();}
+{{#each (jteRows page.form) as |row|~}}
+{{> templates/partials/rows row=row url=(jteUrl (uiRowsRoute page row) page.plan)}}
+{{/each~}}
+{{#> templates/partials/fragments names=(jteFragments page)}}@template.layout(layout = layout, title = "{{page.title}}", content = @`<div class="mb-4">
+    <h1 class="text-2xl font-bold">{{page.title}}</h1>
+  </div>
+{{~> templates/partials/pending-rules rules=(rulesOfPage page zdl showRules)}}
+
+  <form id="{{page.name}}" action="{{{jteUrl page.command.route page.plan}}}" method="post" class="card bg-base-100 p-6 shadow-sm">
+    @template.components.csrf(layout = layout)
+{{~#unless (eq page.command.verb "POST")}}
+    <input type="hidden" name="_method" value="{{lower page.command.verb}}" />
+{{~/unless}}
+    @template.components.errorSummary(errors = errors)
+{{~> templates/partials/controls controls=(jteControls page.form.items null) pad="    "}}
+{{~#each (jteRows page.form) as |row|}}
+    ${ {{~row.name~}} }
+{{~/each}}
+
+    <div class="mt-4 flex gap-2">
+      <button type="submit" class="btn btn-primary">{{#if page.command.newRoute}}Save{{else}}{{page.command.label}}{{/if}}</button>
+{{~#if (jteBackUrl page)}}
+      <a class="btn btn-ghost" href="{{{jteBackUrl page}}}">Cancel</a>
+{{~/if}}
+    </div>
+  </form>
+`){{/templates/partials/fragments}}
+{{!-- Page with the form of a command: to create with an input, or an action. forEach: uiPages "command". Written once. --}}

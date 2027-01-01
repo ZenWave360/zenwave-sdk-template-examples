@@ -3,14 +3,17 @@ description: >-
   Spring MVC + jte + htmx UI layer (Tailwind/daisyUI) for `@ui` services, on top of a ZenWave
   Spring Boot backend generated separately. Typed views: one record per page, typed components.
 requires:
-  zenwave-sdk: '>=2.11'
-# Form objects, form mappers and their partials come from the Thymeleaf set (same forms, other views).
-include:
-  - ../springmvc
-# JS helpers (what each method of a @ui service becomes): from the Thymeleaf set
+  zenwave-sdk: '>=2.14'
+# framework.js says which screens there are: read it first, and change it in a file added at the end of this list
 helpers:
   - zdl
-  - helpers/ui.js
+  - naming
+  - ui
+  - helpers/framework.js
+  - helpers/forms.js
+  - helpers/java.js
+  - helpers/jte.js
+  - helpers/rules.js
 options:
   showRules:
     type: boolean
@@ -19,65 +22,75 @@ options:
 generators:
   backend-springmvc-jte:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    formatters:
+      JAVA: palantir # also removes the unused imports: the templates import all that they may need
     templates:
-      - slot: service
-        template: templates/java/Form.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Form.java'
-        when: '{{service.options.ui}}'
-      - slot: input
-        template: templates/java/InputForm.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{entity.name}}Form.java'
-        when: '{{uiIsCommandInput entity.name zdl}}'
-      - slot: service
+      # --- for each page (helpers/framework.js)
+      - forEach: '{{uiPages "list" zdl}}'
+        as: page
+        template: templates/views/list.jte.hbs
+        target: 'src/main/jte/{{page.file}}.jte'
+        overwrite: false
+      - forEach: '{{uiPages "form" zdl}}'
+        as: page
+        template: templates/views/form.jte.hbs
+        target: 'src/main/jte/{{page.file}}.jte'
+        overwrite: false
+      - forEach: '{{uiPages "details" zdl}}'
+        as: page
+        template: templates/views/details.jte.hbs
+        target: 'src/main/jte/{{page.file}}.jte'
+        overwrite: false
+      - forEach: '{{uiPages "command" zdl}}'
+        as: page
+        template: templates/views/command.jte.hbs
+        target: 'src/main/jte/{{page.file}}.jte'
+        overwrite: false
+
+      # --- for each service with @ui
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
+        template: templates/java/Controller.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{plan.name}}Controller.java'
+        overwrite: false
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
         template: templates/java/FormMapper.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}FormMapper.java'
-        when: '{{service.options.ui}}'
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{plan.name}}FormMapper.java'
         overwrite: false
-      - slot: service
-        template: templates/jte/java/Views.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Views.java'
-        when: '{{service.options.ui}}'
-      - slot: service
-        template: templates/jte/java/Controller.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Controller.java'
-        when: '{{service.options.ui}}'
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
+        template: templates/java/Views.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{plan.name}}Views.java'
+      - forEach: '{{rulesPlans showRules zdl}}'
+        as: plan
+        template: templates/java/Rules.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{plan.name}}Rules.java'
         overwrite: false
-      - slot: service
-        template: templates/jte/java/Rules.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{jsonPath (uiPlan service zdl) "$.name"}}Rules.java'
-        when: '{{#if (and showRules service.options.ui)}}{{#if (jsonPath (uiPlan service zdl) "$.rules[*]")}}true{{/if}}{{/if}}'
-        overwrite: false
-      - slot: service
-        template: templates/jte/views/form.jte.hbs
-        target: 'src/main/jte/{{jsonPath (uiPlan service zdl) "$.folder"}}/{{jsonPath (uiPlan service zdl) "$.instance"}}Form.jte'
-        when: '{{service.options.ui}}'
-        overwrite: false
-      - slot: service
-        template: templates/jte/views/list.jte.hbs
-        target: 'src/main/jte/{{jsonPath (uiPlan service zdl) "$.folder"}}/{{jsonPath (uiPlan service zdl) "$.instance"}}List.jte'
-        when: '{{#if service.options.ui}}{{#if (jsonPath (uiPlan service zdl) "$.list")}}true{{/if}}{{/if}}'  # no list page without a list method
-        overwrite: false
-      - slot: input
-        template: templates/jte/views/input-form.jte.hbs
-        target: 'src/main/jte/{{uiInputView entity.name zdl}}.jte'
-        when: '{{uiIsCommandInput entity.name zdl}}'
-        overwrite: false
-      - slot: allServices  # menu links of this ZDL; the layout shows those of every module
-        template: templates/jte/java/Nav.java.hbs
-        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{uiNavClass zdl}}.java'
-        when: '{{uiNavLinks zdl}}'
-      - slot: allServices
-        template: templates/jte/views/layout.jte.hbs
+
+      # --- for each form object, of an aggregate or of the input of a command
+      - forEach: '{{javaForms zdl}}'
+        as: form
+        template: templates/java/Form.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{form.className}}.java'
+
+      # --- once
+      - slot: single # menu links of this ZDL; the layout shows those of every module
+        template: templates/java/Nav.java.hbs
+        target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{javaNavClass zdl}}.java'
+        when: '{{uiMenu zdl}}'
+      - slot: single
+        template: templates/views/layout.jte.hbs
         target: src/main/jte/layout.jte
         overwrite: false
 
-      # --- runtime: no entity names, one copy for all the modules of the application (uiSharedPackage) (source: sample-project, scripts/sync-runtime-templates.sh)
-      - { slot: allServices, template: templates/runtime/java/ui/FormErrors.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/FormErrors.java' }
-      - { slot: allServices, template: templates/runtime/java/ui/LayoutModel.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/LayoutModel.java' }
-      - { slot: allServices, template: templates/runtime/java/ui/NavSection.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/NavSection.java' }
-      - { slot: allServices, template: templates/runtime/java/ui/LayoutModelAdvice.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/LayoutModelAdvice.java' }
-      - { slot: allServices, template: templates/runtime/java/ui/PendingRule.java, target: 'src/main/java/{{asPackageFolder (uiSharedPackage layout zdl)}}/PendingRule.java', when: '{{uiShowsRules showRules zdl}}' }
-      - { slot: allServices, template: templates/runtime/src/main/jte/components/pendingRules.jte, target: src/main/jte/components/pendingRules.jte, when: '{{uiShowsRules showRules zdl}}' }
+      # --- runtime: no entity names, one copy for all the modules of the application (javaSharedPackage)
+      - { slot: allServices, template: templates/runtime/java/ui/FormErrors.java, target: 'src/main/java/{{asPackageFolder (javaSharedPackage layout zdl)}}/FormErrors.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/LayoutModel.java, target: 'src/main/java/{{asPackageFolder (javaSharedPackage layout zdl)}}/LayoutModel.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/NavSection.java, target: 'src/main/java/{{asPackageFolder (javaSharedPackage layout zdl)}}/NavSection.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/LayoutModelAdvice.java, target: 'src/main/java/{{asPackageFolder (javaSharedPackage layout zdl)}}/LayoutModelAdvice.java' }
+      - { slot: allServices, template: templates/runtime/java/ui/PendingRule.java, target: 'src/main/java/{{asPackageFolder (javaSharedPackage layout zdl)}}/PendingRule.java', when: '{{rulesAreShown showRules zdl}}' }
+      - { slot: allServices, template: templates/runtime/src/main/jte/components/pendingRules.jte, target: src/main/jte/components/pendingRules.jte, when: '{{rulesAreShown showRules zdl}}' }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/checkbox.jte, target: src/main/jte/components/checkbox.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/csrf.jte, target: src/main/jte/components/csrf.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/errorSummary.jte, target: src/main/jte/components/errorSummary.jte }
@@ -85,6 +98,7 @@ generators:
       - { slot: allServices, template: templates/runtime/src/main/jte/components/input.jte, target: src/main/jte/components/input.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/select.jte, target: src/main/jte/components/select.jte }
       - { slot: allServices, template: templates/runtime/src/main/jte/components/textarea.jte, target: src/main/jte/components/textarea.jte }
+      - { slot: single, template: templates/runtime/src/main/jte/components/value.jte, target: src/main/jte/components/value.jte, raw: true }
       - { slot: single, template: templates/runtime/src/main/jte/components/pager.jte, target: src/main/jte/components/pager.jte, raw: true }
       - { slot: single, template: templates/runtime/src/main/frontend/app.css, target: src/main/frontend/app.css, raw: true }
       - { slot: single, template: templates/runtime/src/main/resources/static/error/404.html, target: src/main/resources/static/error/404.html, raw: true }

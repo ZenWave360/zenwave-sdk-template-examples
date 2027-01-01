@@ -1,0 +1,59 @@
+package {{layout.adaptersPackage}}.ui;
+
+import {{layout.entitiesPackage}}.{{plan.entity.className}};
+{{~#with (uiPage "list" plan) as |list|}}
+import {{#if list.row.isEntity}}{{layout.entitiesPackage}}{{else}}{{layout.inboundDtosPackage}}{{/if}}.{{list.row.type}};
+{{~#if plan.list.input}}
+import {{layout.inboundDtosPackage}}.{{plan.list.input}};
+{{~/if}}
+{{~/with}}
+{{~#each (javaPlanEnums plan) as |enum|}}
+import {{layout.entitiesPackage}}.{{enum}};
+{{~/each}}
+{{~#if (javaIsModule zdl)}}
+import {{javaSharedPackage layout zdl}}.FormErrors;
+{{~/if}}
+import java.util.List;
+import java.util.Objects;
+import org.springframework.data.domain.Page;
+
+/** Typed models of the {{plan.name}} views: one record for each jte page, the model attribute {@code view}. */
+public final class {{plan.name}}Views {
+
+    private {{plan.name}}Views() {}
+{{~#each (javaViews plan zdl) as |view|}}
+
+    /** {@code {{view.file}}.jte} */
+    public record {{view.name}}({{#each view.params as |p|}}{{{p.type}}} {{p.name}}{{#unless @last}}, {{/unless}}{{/each}}) {
+{{~#if view.isNew}}
+
+        public boolean isNew() {
+            return id == null;
+        }
+{{~/if}}
+{{~#if view.id}}
+
+        /** The key of the {{plan.label}} in the URL of its pages. */
+        public {{view.id.type}} id() {
+            return {{{view.id.path}}};
+        }
+{{~#if plan.statusField}}
+
+        public String status() {
+            return Objects.toString({{plan.instance}}.{{javaGetter plan.statusField}}, null);
+        }
+{{~/if}}
+{{~/if}}
+{{~#if view.hasActions}}
+{{~#each (javaGuards plan) as |guard|}}
+
+        /** The button of {{guard.action}} shows in {{guard.from}}. */
+        public boolean {{guard.name}}() {
+            return {{{guard.condition}}};
+        }
+{{~/each}}
+{{~/if}}
+    }
+{{~/each}}
+}
+{{!-- Typed view models of a @ui service. forEach: uiPlans. Regenerated. --}}

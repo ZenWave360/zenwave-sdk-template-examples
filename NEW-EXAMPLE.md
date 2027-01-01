@@ -2,7 +2,7 @@
 
 Give this file to a coding agent together with three inputs:
 
-- **Example name**: folder name, e.g. `springmvc`.
+- **Example name**: folder name, e.g. `springmvc-jte`.
 - **Target stack**: language, frameworks, persistence, messaging, UI.
 - **Source model**: a ZDL (and the OpenAPI/AsyncAPI contracts it produces), usually from an existing ZenWave example such as `zenwave-playground/examples/<name>`.
 
@@ -50,6 +50,19 @@ Extract templates that regenerate the reference app from the ZDL.
 - Models live only in `models/<model>/` (ZDL plus the contracts the stack reads). Reuse one when it fits; add one when the stack needs a new case.
 - Whitespace: the SDK does not strip lines holding only a block tag and has no formatter for most languages. Use `{{~` on block tags and write templates so the output already passes the stack's formatter.
 - Do not modify the SDK. Record each missing feature in the SDK's `TEMPLATE-SETS-GAPS.md` (what is missing, why, workaround, suggested change).
+
+## Rules for the helpers and the templates
+
+They are for every set; the first two sections of [TEMPLATE-SETS.md](https://github.com/ZenWave360/zenwave-sdk/blob/develop/plugins/backend-application-default/TEMPLATE-SETS.md) to know are `forEach` and the helper libraries.
+
+1. **Helpers calculate, templates draw.** A template has no `assign` to work something out, and no state that changes inside a loop: `@first` and `@last` already exist.
+2. **A partial gets its data as parameters**, and does not read names that its caller left around.
+3. **`helpers/framework.js` is the first file to read and the one to customise**, in every set with a UI. It says which screens the set makes of a service with `@ui`, and how they are called ([TS-R14](https://github.com/ZenWave360/zenwave-specs/blob/main/flows/template-sets.md#ts-r14)). Nothing that can be customised starts with `_`.
+4. **A file does not use the `_` functions of another.** All the files share one scope, so nothing stops you: if it is needed outside, it is public, or it goes to the SDK.
+5. **Look at the libraries of the SDK before writing a helper** (`zdl`, `naming`, `ui`, `java`). If something general is missing, it is added there.
+6. **A set does not include another only for its helpers.** `include` is to share templates.
+
+Screens come from `forEach` over `uiPages`, not from a `when` in a `service` entry. What makes the code of the stack (Java expressions, jte) is in helpers of its own, beside `framework.js`: `template-sets/springmvc-jte/helpers/` is the example. `./test-override.sh <set>` checks that a function of `framework.js` can be written again.
 
 ## Phase C: generator verification
 

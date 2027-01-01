@@ -1,0 +1,34 @@
+{{~#with handler.open as |open|}}
+
+    /** {{handler.command.name}}: the page with its form. */
+    @GetMapping("{{open.path}}")
+    public String {{handler.command.name}}Form({{{open.params}}}) {
+        var form = new {{handler.form.className}}();
+{{~#each open.rows as |row|}}
+        form.{{javaGetter row.name}}.add(new {{handler.form.className}}.{{row.type}}Form());
+{{~/each}}
+        return {{{open.view}}};
+    }
+{{~/with}}
+
+    /** {{handler.command.name}}. */
+    @{{capitalize (lower handler.command.verb)}}Mapping{{#if handler.path}}("{{handler.path}}"){{/if}}
+    public String {{handler.command.name}}({{{handler.params}}}) {
+{{~#if handler.invalid}}
+        if (result.hasErrors()) {
+            return {{{handler.invalid}}};
+        }
+{{~/if}}
+{{~#if handler.failures}}
+        try {
+{{~/if}}
+            {{{handler.call}}};
+{{~> templates/partials/move move=handler.success}}
+{{~#each handler.failures as |failure|}}
+        } catch ({{failure.exceptions}} e) {
+{{~> templates/partials/move move=failure}}
+{{~/each}}
+{{~#if handler.failures}}
+        }
+{{~/if}}
+    }{{!-- Handler of a command: validation, the call, and where it goes. Params: handler (helpers/java.js). --}}

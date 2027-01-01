@@ -1,4 +1,4 @@
-package {{uiSharedPackage layout zdl}};
+package {{javaSharedPackage layout zdl}};
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -12,9 +12,9 @@ import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.support.RequestContextUtils;
 import org.springframework.web.util.UriTemplate;
 
-{{#if (uiIsModule zdl)}}
+{{#if (javaIsModule zdl)}}
 /** Adds {@link LayoutModel} ({@code layout}) to the model of the UI controllers of every module. */
-@ControllerAdvice(basePackages = "{{regexReplace (uiSharedPackage layout zdl) "[.]ui$" ""}}")
+@ControllerAdvice(basePackages = "{{regexReplace (javaSharedPackage layout zdl) "[.]ui$" ""}}")
 {{~else}}
 /** Adds {@link LayoutModel} ({@code layout}) to the model of the UI controllers (this package). */
 @ControllerAdvice(basePackageClasses = LayoutModelAdvice.class)

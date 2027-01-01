@@ -1,0 +1,30 @@
+{{> templates/partials/head page=page view="DetailsView" texts=true rows=null rules=(rulesOfPage page zdl showRules)}}
+!{var {{page.plan.instance}} = view.{{page.plan.instance}}();}
+@template.layout(layout = layout, title = "{{page.title}}", content = @`<div class="mb-4 flex items-center gap-3">
+    <h1 class="text-2xl font-bold">{{page.title}}</h1>
+{{~#if page.plan.statusField}}
+    @if(view.status() != null)
+      <span class="badge badge-outline badge-lg" data-testid="status">${view.status()}</span>
+    @endif
+{{~/if}}
+  </div>
+{{~> templates/partials/pending-rules rules=(rulesOfPage page zdl showRules)}}
+
+  <div id="{{page.name}}" class="card bg-base-100 p-6 shadow-sm">
+    <dl>
+{{~> templates/partials/values values=(jteValues page.form.items page.plan.instance) pad="      "}}
+    </dl>
+{{~#each (jteRows page.form) as |row|}}
+{{~> templates/partials/table row=row of=page.plan.instance}}
+{{~/each}}
+  </div>
+{{~#if page.plan.list}}
+
+  <a class="btn btn-ghost mt-4" href="{{{jteUrl "" page.plan}}}">Back</a>
+{{~/if}}
+{{~#if page.plan.actions}}
+
+  {{> templates/partials/actions plan=page.plan pad="  "}}
+{{~/if}}
+`)
+{{!-- Detail page of an aggregate that is not edited: its values, its status and its actions. forEach: uiPages "details". Written once. --}}

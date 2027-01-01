@@ -1,0 +1,144 @@
+{{~#with (javaController plan zdl showRules) as |c|~}}
+package {{layout.adaptersPackage}}.ui;
+
+{{~#each (javaPlanEnums plan) as |enum|}}
+import {{layout.entitiesPackage}}.{{enum}};
+{{~/each}}
+import {{layout.inboundPackage}}.{{plan.service.name}};
+{{~#if (serviceHasErrors plan.service)}}
+import {{layout.inboundErrorsPackage}}.*;
+{{~/if}}
+{{~#if plan.list.input}}
+import {{layout.inboundDtosPackage}}.{{plan.list.input}};
+{{~/if}}
+{{~#if (javaIsModule zdl)}}
+import {{javaSharedPackage layout zdl}}.FormErrors;
+import {{javaSharedPackage layout zdl}}.LayoutModel;
+{{~/if}}
+import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriUtils;
+
+/**
+ * Server-side UI for {@link {{plan.service.name~}} } ({@code @ui("{{plan.path}}")}). Views are jte templates with a typed
+ * {@code view} ({@link {{plan.name}}Views}). Written once: edit it freely.
+ */
+@Controller
+@RequestMapping("{{plan.path}}")
+@RequiredArgsConstructor
+public class {{plan.name}}Controller {
+
+    private final {{plan.service.name}} {{c.service}};
+{{~#if (or plan.creates plan.update c.views)}}
+
+    private final {{plan.name}}FormMapper {{c.mapper}} = {{plan.name}}FormMapper.INSTANCE;
+{{~/if}}
+{{~#if plan.list}}
+
+    /** {{plan.list.name}}: bookmarkable GET; only the results when htmx targets them. */
+    @GetMapping
+    public String {{plan.list.name}}(
+            {{~#if plan.list.input}}@ModelAttribute("criteria") {{plan.list.input}} criteria,{{/if}}
+            @PageableDefault(size = 20) Pageable pageable,
+            @RequestParam(required = false) String sort,
+            @RequestHeader(name = "HX-Target", required = false) String hxTarget,
+            Model model) {
+{{~#if plan.list.method.options.paginated}}
+        var page = {{c.service}}.{{plan.list.name}}({{#if plan.list.input}}criteria, {{/if}}pageable);
+{{~else}}
+        var page = new PageImpl<>({{c.service}}.{{plan.list.name}}({{#if plan.list.input}}criteria{{/if}}));
+{{~/if}}
+        model.addAttribute("view", new {{plan.name}}Views.ListView({{#if plan.list.input}}criteria, {{/if}}page, sort));
+        return "results".equals(hxTarget) ? fragment(model, "{{c.list.file}}", "results") : "{{c.list.file}}";
+    }
+{{~/if}}
+{{~#if plan.get}}
+
+    /** {{plan.get.name}}: {{#if plan.update}}the form with its values{{else}}its values, to read{{/if}}, and the actions that its state allows. */
+    @GetMapping("{{c.key.route}}")
+    public String {{plan.get.name}}({{{c.key.pathParams}}}, Model model) {
+        var {{plan.instance}} = {{c.service}}.{{plan.get.name}}({{c.key.args}}){{#if plan.get.isOptional}}.orElseThrow({{plan.name}}Controller::notFound){{/if}};
+{{~#if plan.update}}
+        return formView(model, {{c.mapper}}.toForm({{plan.instance}}), {{{c.key.path}}}, null{{#if c.status}}, String.valueOf({{plan.instance}}.{{c.status}}){{/if}});
+{{~else}}
+        model.addAttribute("view", new {{plan.name}}Views.DetailsView({{plan.instance}}));
+        return "{{c.details.file}}";
+{{~/if}}
+    }
+{{~/if}}
+{{~#each c.handlers as |handler|}}
+{{~> templates/partials/handler handler=handler}}
+{{~/each}}
+{{~#each c.rows as |rows|}}
+{{~> templates/partials/rows-handler rows=rows}}
+{{~/each}}
+{{~#each c.views as |view|}}
+
+    /** {{#if (eq view.page.kind "form")}}The form of the {{plan.label}}; the options of its selects are filled in here.{{else}}The page with the form of {{view.page.name}}.{{/if}} */
+    private String {{view.method}}({{{view.params}}}) {
+        model.addAttribute("view", new {{plan.name}}Views.{{view.record}}({{{view.args}}}));
+        return "{{view.page.file}}";
+    }
+{{~/each}}
+{{~#if c.hasFlash}}
+
+    /** Message or error of a page rendered in this request, without a redirect. */
+    private static void flash(Model model, String kind, String text) {
+        model.addAttribute("layout", ((LayoutModel) model.getAttribute("layout")).withFlash(kind, text));
+    }
+{{~/if}}
+{{~#if (or plan.list c.rows)}}
+
+    /** Renders only one part of a page. */
+    private static String fragment(Model model, String view, String fragment) {
+        model.addAttribute("fragment", fragment);
+        return view;
+    }
+{{~/if}}
+{{~#if c.status}}
+
+    private String statusOf({{{c.key.params}}}) {
+{{~#if plan.get.isOptional}}
+        return {{c.service}}.{{plan.get.name}}({{c.key.args}}).map(e -> String.valueOf(e.{{c.status}})).orElse(null);
+{{~else}}
+        return String.valueOf({{c.service}}.{{plan.get.name}}({{c.key.args}}).{{c.status}});
+{{~/if}}
+    }
+{{~/if}}
+{{~#if c.hasSegment}}
+
+    /** A value of a redirect path, URL-encoded as one path segment. */
+    private static String segment(Object value) {
+        return UriUtils.encodePathSegment(String.valueOf(value), StandardCharsets.UTF_8);
+    }
+{{~/if}}
+{{~#if c.hasNotFound}}
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+{{~/if}}
+}
+{{~/with}}
+{{!-- Controller of a @ui service. forEach: uiPlans. Written once. --}}

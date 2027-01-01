@@ -1,0 +1,72 @@
+/**
+ * What each method is for a UI (spec:flows/template-sets#ts-r9), the cases that the other models do not have:
+ * Ticket has a form to create it and a page to read it, and no update. Member has two creates and two updates.
+ */
+config {
+    title "UI Roles"
+    basePackage "com.example.roles"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+enum TicketStatus { OPEN, CLOSED }
+
+@aggregate
+@lifecycle(field: status, initial: OPEN)
+entity Ticket {
+    title String required maxlength(120)
+    priority Integer required min(1) max(5)
+    status TicketStatus required
+    /** Optional group. */
+    contact Contact {
+        name String required maxlength(120)
+        phone String maxlength(20)
+    }
+    @json attachments Attachment[] maxlength(3) {
+        fileName String required maxlength(120)
+        size Long
+    }
+    labels String[]
+}
+
+@aggregate
+entity Member {
+    name String required maxlength(120)
+    email String required maxlength(254)
+}
+
+input InviteInput {
+    email String required maxlength(254)
+}
+
+input ChangeEmailInput {
+    email String required maxlength(254)
+}
+
+@ui("/tickets")
+service TicketService for (Ticket) {
+    /** Its form is the one of the aggregate, and its error comes back to it. */
+    @transition(to: OPEN)
+    createTicket(Ticket) Ticket | TooManyTickets
+    @transition(from: OPEN, to: CLOSED)
+    closeTicket(id) Ticket
+    getTicket(id) Ticket?
+    @paginated
+    listTickets() Ticket[]
+    countTickets() Long
+}
+
+@ui("/members")
+service MemberService for (Member) {
+    createMember(Member) Member
+    /** It returns nothing: afterwards, the list. */
+    inviteMember(InviteInput)
+    getMember(id) Member?
+    updateMember(id, Member) Member?
+    /** The second update: a button with a page of its own. */
+    updateEmail(id, ChangeEmailInput) Member
+    /** A delete by its name. */
+    removeMember(id)
+    listMembers() Member[]
+}

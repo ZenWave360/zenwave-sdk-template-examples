@@ -1,0 +1,11 @@
+{{#each controls as |c|}}{{#if c.open}}
+{{pad}}{{c.indent}}<fieldset class="fieldset mb-4 rounded-box border border-base-300 p-4">
+{{pad}}{{c.indent}}  <legend class="fieldset-legend">{{c.legend}}</legend>
+{{~#if c.error}}
+{{pad}}{{c.indent}}  @template.components.fieldError(errors = errors, field = {{{c.error}}})
+{{~/if}}
+{{~else if c.close}}
+{{pad}}{{c.indent}}</fieldset>
+{{~else}}
+{{pad}}{{c.indent}}@template.components.{{c.component}}({{{c.args}}})
+{{~/if}}{{/each}}{{!-- Controls of a form or of a row. Params: controls (jteControls), pad. --}}

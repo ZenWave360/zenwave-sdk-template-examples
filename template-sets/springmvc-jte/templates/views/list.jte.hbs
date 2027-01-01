@@ -1,0 +1,80 @@
+{{> templates/partials/head page=page view="ListView" texts=true rows=null rules=(rulesOfPage page zdl showRules)}}
+{{~#if page.criteria}}
+!{var criteria = view.criteria();}
+{{~/if}}
+!{var page = view.page();}
+!{Content results = @`<div id="results" aria-live="polite">
+    <table class="table bg-base-100">
+      <caption class="caption-top p-2 text-left">${page.getTotalElements()} {{page.row.label}} found</caption>
+      <thead>
+        <tr>
+{{~#each page.row.columns as |c|}}
+          <th scope="col">{{humanize c.name}}</th>
+{{~/each}}
+{{~#if page.row.statusField}}
+          <th scope="col">{{humanize page.row.statusField}}</th>
+{{~/if}}
+        </tr>
+      </thead>
+      <tbody>
+        @for(var {{page.row.name}} : page.getContent())
+          <tr>
+{{~#each page.row.columns as |c|}}
+{{~#if (and @first page.row.key)}}
+            <td><a class="link" href="{{{jteRowUrl page}}}">${ {{~{jteCell c page.row.name}~}} }</a></td>
+{{~else}}
+            <td>${ {{~{jteCell c page.row.name}~}} }</td>
+{{~/if}}{{/each}}
+{{~#if page.row.statusField}}
+            <td><span class="badge badge-outline">${ {{~page.row.name}}.{{javaGetter page.row.statusField~}} }</span></td>
+{{~/if}}
+          </tr>
+        @endfor
+      </tbody>
+    </table>
+    @template.components.pager(page = page)
+  </div>
+`;}
+{{#> templates/partials/fragments names=(jteFragments page)}}@template.layout(layout = layout, title = "{{page.title}}", content = @`<div class="mb-4 flex items-center justify-between">
+    <h1 class="text-2xl font-bold">{{page.title}}</h1>
+{{~#if page.plan.creates}}
+    <div class="flex gap-2">
+{{~#each page.plan.creates as |create|}}
+      <a class="btn btn-primary" data-testid="{{create.name}}" href="{{{jteUrl create.newRoute page.plan}}}">{{create.label}}</a>
+{{~/each}}
+    </div>
+{{~/if}}
+  </div>
+{{~> templates/partials/pending-rules rules=(rulesOfPage page zdl showRules)}}
+  <form
+    role="search"
+    method="get"
+    action="{{{jteUrl "" page.plan}}}"
+    hx-get="{{{jteUrl "" page.plan}}}"
+    hx-target="#results"
+    hx-swap="outerHTML"
+    hx-push-url="true"
+    hx-trigger="submit{{#if page.criteria}}, input changed delay:300ms, search{{/if}}"
+    hx-indicator="#search-indicator"
+    hx-disinherit="*"
+  >
+{{~#if page.criteria}}
+    <div class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-{{add (size page.criteria) 1}}">
+{{~#each page.criteria as |c|}}
+      <div>
+        <label class="label mb-1" for="{{c.name}}">{{humanize c.name}}</label>
+        <input type="search" id="{{c.name}}" name="{{c.name}}" value="${FormErrors.text(criteria.{{javaGetter c.name}})}" class="input w-full" />
+      </div>
+{{~/each}}
+      <div class="flex items-center gap-2">
+        <button type="submit" class="btn">Search</button>
+        <span id="search-indicator" class="htmx-indicator loading loading-spinner" aria-hidden="true"></span>
+      </div>
+    </div>
+{{~/if}}
+    <input type="hidden" name="size" value="${page.getSize()}" />
+    <input type="hidden" name="sort" value="${view.sort()}" />
+    ${results}
+  </form>
+`){{/templates/partials/fragments}}
+{{!-- List page of a @ui service: its search form and its results. forEach: uiPages "list". Written once. --}}

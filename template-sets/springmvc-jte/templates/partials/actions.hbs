@@ -1,0 +1,23 @@
+<div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Actions">
+{{~#each plan.actions as |action|}}
+{{~#with (jteAction action plan) as |a|}}
+{{~#if a.guard}}
+{{pad}}  @if({{a.guard}})
+{{~/if}}
+{{~#if action.input}}
+{{pad}}  {{a.indent}}<a class="btn btn-outline" data-testid="{{action.name}}" href="{{{a.url}}}">{{action.label}}</a>
+{{~else}}
+{{pad}}  {{a.indent}}<form action="{{{a.url}}}" method="post"{{#if action.confirm}} hx-confirm="{{action.confirm}}"{{/if}}>
+{{pad}}  {{a.indent}}  @template.components.csrf(layout = layout)
+{{~#unless (eq action.verb "POST")}}
+{{pad}}  {{a.indent}}  <input type="hidden" name="_method" value="{{lower action.verb}}" />
+{{~/unless}}
+{{pad}}  {{a.indent}}  <button type="submit" class="btn {{#if action.isDanger}}btn-error {{/if}}btn-outline" data-testid="{{action.name}}">{{action.label}}</button>
+{{pad}}  {{a.indent}}</form>
+{{~/if}}
+{{~#if a.guard}}
+{{pad}}  @endif
+{{~/if}}
+{{~/with}}
+{{~/each}}
+{{pad}}</div>{{!-- Buttons of the actions of a service: a link to the page of its form, or a form with a confirmation. Params: plan, pad. --}}

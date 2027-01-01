@@ -1,0 +1,22 @@
+
+    @if({{of}}.{{javaGetter row.name}} != null && !{{of}}.{{javaGetter row.name}}.isEmpty())
+      <table id="{{row.name}}" class="table">
+        <caption class="caption-top p-2 text-left font-bold">{{humanize row.name}}</caption>
+        <thead>
+          <tr>
+{{~#each (jteColumns row.items row.variable) as |c|}}
+            <th scope="col">{{c.label}}</th>
+{{~/each}}
+          </tr>
+        </thead>
+        <tbody>
+          @for(var {{row.variable}} : {{of}}.{{javaGetter row.name}})
+            <tr>
+{{~#each (jteColumns row.items row.variable) as |c|}}
+              <td>${ {{~{c.value}~}} }</td>
+{{~/each}}
+            </tr>
+          @endfor
+        </tbody>
+      </table>
+    @endif{{!-- A collection of a page that is read. Params: row (jteRows), of (the variable that has it). --}}

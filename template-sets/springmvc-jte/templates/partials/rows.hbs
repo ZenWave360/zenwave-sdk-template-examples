@@ -1,0 +1,38 @@
+!{Content {{row.name}} = @`<fieldset id="{{row.name}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+    <legend class="fieldset-legend">{{humanize row.name}}</legend>
+    @template.components.fieldError(errors = errors, field = "{{row.name}}")
+    @for(var row : ForSupport.of(form.{{javaGetter row.name}}))
+      !{var {{row.variable}} = row.get();}
+      !{var path = "{{row.name}}[" + row.getIndex() + "]";}
+      <fieldset class="fieldset mb-2 border-b border-base-300 pb-2">
+        <legend class="fieldset-legend">{{row.label}} ${row.getIndex() + 1}</legend>
+{{~> templates/partials/controls controls=(jteControls row.items row.variable) pad="        "}}
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost"
+          hx-post="{{{url}}}?remove=${row.getIndex()}"
+          hx-include="closest form"
+          hx-params="not _method"
+          hx-target="#{{row.name}}"
+          hx-swap="outerHTML"
+        >Remove {{humanize row.label case="lower"}} ${row.getIndex() + 1}</button>
+      </fieldset>
+    @endfor
+{{~#if row.validations.maxlength}}
+    @if(form.{{javaGetter row.name}}.size() < {{row.validations.maxlength.value}})
+{{~/if}}
+      <button
+        type="button"
+        class="btn btn-sm btn-outline"
+        hx-post="{{{url}}}?add"
+        hx-include="closest form"
+        hx-params="not _method"
+        hx-target="#{{row.name}}"
+        hx-swap="outerHTML"
+      >Add {{humanize row.label case="lower"}}</button>
+{{~#if row.validations.maxlength}}
+    @endif
+{{~/if}}
+  </fieldset>
+`;}
+{{!-- A collection of a form, as a fragment of the page: its rows, and the buttons to add and remove. Params: row (jteRows), url. --}}

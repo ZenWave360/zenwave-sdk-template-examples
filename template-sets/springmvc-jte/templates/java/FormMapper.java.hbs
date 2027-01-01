@@ -1,0 +1,66 @@
+{{~#with (javaMapper plan zdl) as |mapper|~}}
+package {{layout.adaptersPackage}}.ui;
+
+import {{layout.entitiesPackage}}.{{plan.entity.className}};
+{{~#each mapper.refTypes as |type|}}
+import {{layout.entitiesPackage}}.{{type}};
+{{~/each}}
+{{~#each mapper.inputs as |input|}}
+import {{layout.inboundDtosPackage}}.{{input}};
+{{~/each}}
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.NullValueCheckStrategy;
+import org.mapstruct.ReportingPolicy;
+import org.mapstruct.factory.Mappers;
+
+/** Between the form objects and what {@link {{plan.service.name~}} } takes. Written once: edit it freely. */
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE{{#if mapper.hasObjects}}, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS{{/if}})
+public interface {{plan.name}}FormMapper {
+
+    {{plan.name}}FormMapper INSTANCE = Mappers.getMapper({{plan.name}}FormMapper.class);
+{{~#if mapper.toForm}}
+
+{{~#each mapper.refs as |ref|}}
+    @Mapping(target = "{{ref.name}}", source = "{{ref.relationship}}.id")
+{{~/each}}
+    {{plan.name}}Form toForm({{plan.entity.className}} {{plan.instance}});
+{{~/if}}
+{{~#each mapper.methods as |m|}}
+
+{{~#if m.isAggregate}}
+{{~#each mapper.refs as |ref|}}
+    @Mapping(target = "{{ref.relationship}}", source = "{{ref.name}}")
+{{~/each}}
+{{~/if}}
+    {{m.to}} {{m.name}}({{m.from}} form);
+{{~/each}}
+{{~#each mapper.refTypes as |type|}}
+
+    /** A related {{type}}, by its id. */
+    default {{type}} to{{type}}({{mapper.idType}} id) {
+        if (id == null) {
+            return null;
+        }
+        var {{uncapFirst type}} = new {{type}}();
+        {{uncapFirst type}}.setId(id);
+        return {{uncapFirst type}};
+    }
+{{~/each}}
+{{~#if mapper.hasInstant}}
+
+    /** `datetime-local` controls have no zone: form values are UTC. */
+    default LocalDateTime toLocalDateTime(Instant value) {
+        return value == null ? null : LocalDateTime.ofInstant(value, ZoneOffset.UTC);
+    }
+
+    default Instant toInstant(LocalDateTime value) {
+        return value == null ? null : value.toInstant(ZoneOffset.UTC);
+    }
+{{~/if}}
+}
+{{~/with}}
+{{!-- MapStruct mapper of a @ui service. forEach: uiPlans. Written once. --}}

@@ -1,0 +1,12 @@
+{{~#each fields as |field|}}
+
+    {{#each field.annotations as |annotation|}}{{{annotation}}}
+    {{/each}}private {{{field.type}}} {{field.name}}{{#if field.value}} = {{{field.value}}}{{/if}};
+{{~#if field.isOptionalObject}}
+
+    /** False when nothing is filled in: the mapper then leaves it {@code null}. */
+    public boolean has{{capitalize field.name}}() {
+        return !{{field.name}}.isBlank();
+    }
+{{~/if}}
+{{~/each}}{{!-- Fields of a form class. Params: fields (helpers/forms.js). --}}

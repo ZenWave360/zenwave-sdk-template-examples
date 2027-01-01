@@ -1,0 +1,10 @@
+{{#each values as |v|}}{{#if v.open}}
+{{pad}}{{v.indent}}@if({{{v.condition}}})
+{{pad}}{{v.indent}}  <div class="mb-3 rounded-box border border-base-300 p-4">
+{{pad}}{{v.indent}}    <p class="font-bold">{{v.legend}}</p>
+{{~else if v.close}}
+{{pad}}{{v.indent}}  </div>
+{{pad}}{{v.indent}}@endif
+{{~else}}
+{{pad}}{{v.indent}}@template.components.value(label = "{{v.label}}", value = {{{v.value}}})
+{{~/if}}{{/each}}{{!-- Values of a page that is read. Params: values (jteValues), pad. --}}

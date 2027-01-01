@@ -1,7 +1,7 @@
-{{~assignRoot "plan" (uiPlan service zdl)~}}
+
 package {{layout.adaptersPackage}}.ui;
-{{#if (uiIsModule zdl)}}
-import {{uiSharedPackage layout zdl}}.PendingRule;
+{{#if (javaIsModule zdl)}}
+import {{javaSharedPackage layout zdl}}.PendingRule;
 {{~/if}}
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +17,8 @@ public final class {{plan.name}}Rules {
 
     static {
         // name, text, the service methods whose pages show it
-{{~#each plan.rules as |r|}}
-        rule("{{r.name}}", {{{r.text}}}, {{{r.args}}});
+{{~#each (rulesOf plan zdl) as |r|}}
+        rule("{{r.name}}", {{{r.text}}}{{#each r.methods as |m|}}, "{{m}}"{{/each}});
 {{~/each}}
     }
 
@@ -40,4 +40,4 @@ public final class {{plan.name}}Rules {
         RULES.add(new PendingRule(name, text, List.of(methods)));
     }
 }
-{{!-- Pending rules of a @ui service (option showRules). Slot: service. Written once. --}}
+{{!-- Pending rules of a @ui service (option showRules). forEach: rulesPlans. Written once. --}}

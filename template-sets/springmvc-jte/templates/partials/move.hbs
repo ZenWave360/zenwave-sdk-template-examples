@@ -1,0 +1,6 @@
+{{~#if move.redirect}}
+            redirectAttributes.addFlashAttribute("{{move.kind}}", {{{move.text}}});
+{{~else}}
+            flash(model, "{{move.kind}}", {{{move.text}}});
+{{~/if}}
+            return {{{move.view}}};{{!-- The message and the next page. Params: move (helpers/java.js). --}}
