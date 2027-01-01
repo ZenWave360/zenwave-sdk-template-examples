@@ -1,0 +1,15 @@
+/// The answers for the errors that a command declares.
+namespace app.runtime.web
+
+/// Problem Details with the name of the error and its data.
+@derive(Eq, Show, std.Json)
+pub struct FailureProblem {
+    @std.Json(flatten: true) pub problem: http.ProblemDetails,
+    pub error: str,
+    @std.Json(raw: true) pub data: str,
+}
+
+/// `data` is JSON.
+pub fn failure(status: u16, error: str, data: str) -> http.Answered {
+    http.Answered { answer: http.Response.problem_json(status, FailureProblem { problem: http.ProblemDetails.from_status(status), error: error.clone(), data: data.clone() }) }
+}
