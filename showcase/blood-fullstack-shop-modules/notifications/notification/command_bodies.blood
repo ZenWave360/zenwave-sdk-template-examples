@@ -1,0 +1,7 @@
+/// Extension point: the bodies of the commands. Generated once; regeneration keeps your changes.
+/// The ones that write run inside the transaction that `commands.blood` opens.
+namespace app.notifications.notification
+
+pub fn notify_order_placed_body(input: NotifyOrderPlacedInput) -> Notification needs { NotificationRepository } fails { NotificationError, sql.Error } {
+    NotificationRepository.insert(Notification { customer_name: input.customer_name.clone() })?
+}

@@ -1,0 +1,17 @@
+/// Extension point: the migrations of this module. Generated once; regeneration keeps your changes.
+/// Its numbers are its own: the other modules have other lists. Do not change one that a database already applied: add the next one.
+/// The tables have no schema here, because the application runs the list with `search_path` in the one of the module.
+/// Before the first database that you keep, delete this file and generate again to follow a change of the model.
+namespace app.notifications
+
+pub fn migrations() -> Vec<sql.Migration> {
+    [
+        sql.Migration { version: 1, name: "init", up: """
+CREATE TABLE notification (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    version BIGINT NOT NULL,
+    customer_name VARCHAR(100) NOT NULL
+)
+""" },
+    ]
+}

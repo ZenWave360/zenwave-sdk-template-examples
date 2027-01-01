@@ -9,7 +9,7 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 | [springmvc](template-sets/springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | spring-boot | customer, ui-controls |
 | [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | spring-boot | customer, ui-controls |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
-| [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, ... |
+| [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, shop-modules (three ZDLs), ... |
 | [exact-spa](template-sets/exact-spa/) | **Experimental.** Contract (Exact, by Expo) and TypeScript: a single-page app with no server, its behaviour generated on every run and its screens once | exact | customer, orders-shipments, ui-rules |
 
 Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
@@ -42,7 +42,7 @@ Each set's `_generate.config` holds its archetype, its models and its generation
 
 ## Showcase
 
-`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`, blood-fullstack with `subscriptions` (pages), `customer-flat` (REST from OpenAPI and pages) and `orders-shipments` (events between two aggregates). The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
+`showcase/` keeps a few generated projects in git: springmvc-jte and node-ssr-htmx with `subscriptions`, quarkus with `order-fulfillment`, blood-fullstack with `subscriptions` (pages), `customer-flat` (REST from OpenAPI and pages), `orders-shipments` (events between two aggregates) and `shop-modules` (three ZDLs in one application). The scripts commit each step there separately, so the history shows what the archetype brings and what the template set generates:
 
 1. `clean.sh`: the old project removed
 2. `generate.sh`: the archetype copied

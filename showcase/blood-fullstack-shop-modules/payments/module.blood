@@ -1,0 +1,29 @@
+/// What the module payments gives to the application, which puts it in its `main`. The other modules only use its events and its commands.
+namespace app.payments
+
+/// The PostgreSQL schema with its tables and its own list of migrations.
+pub const SCHEMA: str = "payments"
+
+/// The adapters and the listeners. Provided once, outside the delivery of events.
+pub bundle Module = { app.payments.payment.PostgresPayments, app.payments.payment.Listeners }
+
+/// The repositories: what `Http` takes from `Module`, for the `needs` of the function that serves.
+pub bundle Services = { app.payments.payment.PaymentRepository }
+
+/// The API and the pages. Provided inside the delivery of events, because they call commands that publish.
+pub bundle Http = { app.payments.payment.api.PaymentApi.Live, app.payments.payment.web.PaymentWeb.Live, app.payments.Apis.Mounted }
+
+/// All that the module serves. Each one already has its whole path, so all are mounted at the root.
+@derive(http.Api)
+pub service Apis {
+    @http.mount(path: "/")
+    fn payment(mut r: http.At<app.payments.payment.api.PaymentApi.Http.Routes>) -> http.Response
+
+    @http.mount(path: "/")
+    fn payment_web(mut r: http.At<app.payments.payment.web.PaymentWeb.Http.Routes>) -> http.Response
+}
+
+pub layer Apis.Mounted: Apis needs { app.payments.payment.api.PaymentApi, app.payments.payment.web.PaymentWeb } {
+    fn payment(mut r: http.At<app.payments.payment.api.PaymentApi.Http.Routes>) -> http.Response { app.payments.payment.api.PaymentApi.Http.handle(mut r) }
+    fn payment_web(mut r: http.At<app.payments.payment.web.PaymentWeb.Http.Routes>) -> http.Response { app.payments.payment.web.PaymentWeb.Http.handle(mut r) }
+}

@@ -1,0 +1,8 @@
+/// What the module notifications gives to the application, which puts it in its `main`. The other modules only use its events and its commands.
+namespace app.notifications
+
+/// The PostgreSQL schema with its tables and its own list of migrations.
+pub const SCHEMA: str = "notifications"
+
+/// The adapters and the listeners. Provided once, outside the delivery of events.
+pub bundle Module = { app.notifications.notification.PostgresNotifications, app.notifications.notification.Listeners }

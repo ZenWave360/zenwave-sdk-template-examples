@@ -1,0 +1,34 @@
+{{#with (moduleModel zdl)}}/// What the module {{{name}}} gives to the application, which puts it in its `main`. The other modules only use its events and its commands.
+namespace {{{namespace}}}
+
+/// The PostgreSQL schema with its tables and its own list of migrations.
+pub const SCHEMA: str = "{{{name}}}"
+
+/// The adapters{{#if listens}} and the listeners{{/if}}. Provided once, outside the delivery of events.
+pub bundle Module = { {{{provides}}} }
+{{~#if serves}}
+
+/// The repositories: what `Http` takes from `Module`, for the `needs` of the function that serves.
+pub bundle Services = { {{{repositories}}} }
+
+/// The {{#if rest}}API{{#if pages}} and the pages{{/if}}{{else}}pages{{/if}}. Provided inside the delivery of events, because {{#if pages}}they call{{else}}it calls{{/if}} commands that publish.
+pub bundle Http = { {{{http}}}, {{{namespace}}}.Apis.Mounted }
+
+/// All that the module serves. Each one already has its whole path, so all are mounted at the root.
+@derive(http.Api)
+pub service Apis {
+{{~#each mounts}}
+    @http.mount(path: "/")
+    fn {{{this.fn}}}(mut r: http.At<{{{this.service}}}.Http.Routes>) -> http.Response
+{{~#unless @last}}
+{{/unless}}
+{{~/each}}
+}
+
+pub layer Apis.Mounted: Apis needs { {{#each mounts}}{{{this.service}}}{{#unless @last}}, {{/unless}}{{/each}} } {
+{{~#each mounts}}
+    fn {{{this.fn}}}(mut r: http.At<{{{this.service}}}.Http.Routes>) -> http.Response { {{{this.service}}}.Http.handle(mut r) }
+{{~/each}}
+}
+{{~/if}}
+{{~/with}}
