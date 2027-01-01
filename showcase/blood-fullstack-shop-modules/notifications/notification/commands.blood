@@ -1,0 +1,22 @@
+/// The commands of NotificationService. Each one that writes is one transaction: it commits when the body returns
+/// and rolls back when it fails. The input is checked first. The bodies are in `command_bodies.blood`.
+namespace app.notifications.notification
+
+/// What the commands need from whoever calls them.
+pub bundle CommandNeeds = { sql.Db, tx.Manager, NotificationRepository }
+
+/// Takes only `sql.Error`: a new `NotificationError` that a command does not handle does not compile.
+priv fn database_failure(_e: sql.Error) -> NotificationError { .Database }
+
+pub fn notify_order_placed(input: NotifyOrderPlacedInput) -> Notification needs { CommandNeeds } fails { NotificationError, app.runtime.InvalidField } {
+    input.validate()?
+    try { notify_order_placed_tx.in_tx(input)? } catch {
+        NotificationError.NotFound => fail .NotFound
+        NotificationError.VersionConflict => fail .VersionConflict
+        NotificationError.Database => fail .Database
+        e => fail database_failure(e)
+    }
+}
+
+@derive(tx.Transactional)
+priv fn notify_order_placed_tx(input: NotifyOrderPlacedInput) -> Notification needs { NotificationRepository, tx.Current } fails { NotificationError, sql.Error } { notify_order_placed_body(input)? }

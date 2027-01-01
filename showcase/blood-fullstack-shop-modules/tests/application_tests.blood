@@ -1,0 +1,11 @@
+/// The modules together.
+namespace app
+
+test "the paths of the modules do not clash" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(database_url())?), app.testing.Backend, Site } {
+            if path_clash() is .Some(message) { std.r#test.fail_msg(message) }
+            let _ = http.compile_app()?
+        }
+    }
+}

@@ -1,0 +1,41 @@
+/// The Payment aggregate.
+namespace app.payments.payment
+
+/// Payment. A new payment has `id` 0; the database gives it its `id` and `version`.
+@derive(sql.Row, Eq, Show)
+pub struct Payment {
+    pub id: i64 = 0,
+    pub version: i64 = 0,
+    pub status: Option<app.payments.payment.Status> = .None,
+    pub order_id: i64,
+    pub customer_name: str,
+}
+
+@derive(Copy, Eq, Show)
+pub enum PaymentSortField { Id, Status, OrderId, CustomerName }
+
+@derive(Copy, Eq, Show)
+pub struct PaymentSort {
+    pub field: PaymentSortField,
+    pub direction: app.runtime.Direction,
+}
+
+@derive(Eq, Show)
+pub enum PaymentError {
+    NotFound
+    VersionConflict
+    /// The state of the payment does not allow the command.
+    InvalidState
+    /// The code is not written yet.
+    NotImplemented
+    /// A listener of the same transaction refused the event, so nothing was saved.
+    ListenerFailed(events.ListenerFailed)
+    Database
+}
+
+/// The constraints of the ZDL. The commands check them, whoever calls them.
+pub fn Payment.validate(c: Payment) fails { app.runtime.InvalidField } {
+    app.runtime.storable("customerName", c.customer_name)?
+    app.runtime.min_length("customerName", c.customer_name, 1)?
+    app.runtime.max_length("customerName", c.customer_name, 100)?
+}

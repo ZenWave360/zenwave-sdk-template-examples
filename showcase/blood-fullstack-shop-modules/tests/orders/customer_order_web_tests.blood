@@ -1,0 +1,135 @@
+/// Behaviour of the pages of CustomerOrder over PostgreSQL, as a browser without scripts sees them. Generated once; regeneration keeps your changes.
+namespace app.orders.customer_order.web
+
+/// A page that a browser asks for.
+priv fn open(path: str) -> http.TestRes needs { http.App } {
+    http.call_req(http.TestReq.get(path).header("Accept", "text/html"))
+}
+
+/// A form that a browser sends from a page of this site.
+priv fn send(path: str, form: CustomerOrderForm) -> http.TestRes needs { http.App } {
+    http.call_req(post(path, form).header("Sec-Fetch-Site", "same-origin"))
+}
+
+priv fn post(path: str, form: CustomerOrderForm) -> http.TestReq {
+    http.TestReq.post(path).header("Accept", "text/html").header("Content-Type", "application/x-www-form-urlencoded").body_text(http.format_query(form))
+}
+
+/// A valid form.
+priv fn filled(name: str) -> CustomerOrderForm {
+    CustomerOrderForm { customer_name: name.clone(), quantity: "7" }
+}
+
+/// Where a redirect goes, without the notice.
+priv fn target(answer: http.TestRes) -> str {
+    let location: str = (answer.header("Location") ?? "").to_owned()
+    location.split("?").get_cloned(0) ?? ""
+}
+
+/// The values that the form of a page shows.
+@derive(whatwg.Extract, Eq, Show)
+priv struct Shown {
+    @whatwg.Extract(select: "h1")
+    heading: str
+    @whatwg.Extract(select: "[role=alert]")
+    alert: Option<str>
+    @whatwg.Extract(select: "input[name=customer_name]", attr: "value")
+    value: str
+}
+
+@derive(whatwg.Extract, Eq, Show)
+priv struct Listed {
+    @whatwg.Extract(select: "caption")
+    found: str
+    @whatwg.Extract(select: "tbody a")
+    names: Vec<str>
+    @whatwg.Extract(select: "a[rel=next]", attr: "href")
+    next: Option<html.Url>
+}
+
+/// The form of a page. It fails when the page has none.
+priv fn shown(answer: http.TestRes) -> Shown fails { std.Malformed } {
+    let .Some(form) = whatwg.extract<Shown>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
+    form
+}
+
+priv fn listed(answer: http.TestRes) -> Listed fails { std.Malformed } {
+    let .Some(list) = whatwg.extract<Listed>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
+    list
+}
+
+test "a customer order is created, changed and deleted with forms" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerOrderWeb.Live, CustomerOrderWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let made = send("/orders", filled("<b>Ada</b> & \"co\""))
+            assert made.status == 303
+            let url = target(made)
+            let page = open(url)
+            assert page.status == 200
+            assert shown(page)? == Shown { heading: "View customer order", alert: .None, value: "<b>Ada</b> & \"co\"" }
+        }
+    }
+}
+
+test "a form with a mistake is shown again with what the user wrote" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerOrderWeb.Live, CustomerOrderWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let refused = send("/orders", CustomerOrderForm { quantity: "!", ..filled("Ada") })
+            assert refused.status == 422
+            let answer = shown(refused)?
+            assert answer.heading == "New customer order" && answer.alert is .Some(_)
+            assert answer.value == "Ada"
+        }
+    }
+}
+
+test "every page is valid HTML and its links have an id" {
+    provide { std.sys.Host } {
+        // Its own database, so the list has one row: `whatwg.check` has a limit of steps, and a full list of a wide table exceeds it.
+        let url = app.testing.own_database("pages_customer_order")?
+        provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Backend, CustomerOrderWeb.Live, CustomerOrderWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let item = target(send("/orders", filled(app.testing.unique("valid")?)))
+            for path in ["/orders?notice=deleted", "/orders/new", "$item?notice=saved", "/orders/-1", "/orders/x"] {
+                let page = open(path).body_text()?
+                assert whatwg.check(page) is .None
+                assert whatwg.id_problems(page).is_empty()
+            }
+        }
+    }
+}
+
+test "an error is a page for a browser and Problem Details for other clients" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerOrderWeb.Live, CustomerOrderWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            for path in ["/orders/-1", "/nothing-here"] {
+                let page = open(path)
+                assert page.status == 404 && (page.content_type() ?? "").starts_with("text/html")
+                let other = http.call_req(http.TestReq.get(path))
+                assert other.status == 404 && !(other.content_type() ?? "").starts_with("text/html")
+            }
+        }
+    }
+}
+
+test "an action changes the state, and the page offers it only when the state allows it" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, CustomerOrderWeb.Live, CustomerOrderWeb.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+            app.migrate()?
+            let url = target(send("/orders", filled("Ada")))
+            let action = http.TestReq.post("$url/pay").header("Accept", "text/html").header("Sec-Fetch-Site", "same-origin")
+                .header("Content-Type", "application/x-www-form-urlencoded")
+            let before = open(url).body_text()?
+            assert before.contains("<strong>Placed</strong>") && before.contains("$url/pay\"")
+            assert http.call_req(action.clone()).status == 303
+            let after = open(url).body_text()?
+            assert after.contains("<strong>Paid</strong>")
+            assert !after.contains("$url/pay\"")
+            let again = http.call_req(action)
+            assert again.status == 409 && again.body_text()?.contains("role=\"alert\"")
+        }
+    }
+}

@@ -1,0 +1,75 @@
+/// The service against `openapi.yml`: same methods, paths and success statuses, and nothing else.
+namespace app.testing.payments
+
+const METHODS: [str; 8] = ["get", "put", "post", "delete", "options", "head", "patch", "trace"]
+
+/// The path of the first server: `http://localhost:8080/api` gives `/api`.
+fn server_path(doc: yaml.Doc, root: yaml.NodeId) -> str {
+    let .Some(servers) = doc.get(root, "servers") else { return "" }
+    let .Some(first) = doc.at(servers, 0) else { return "" }
+    let .Some(node) = doc.get(first, "url") else { return "" }
+    let url = doc.as_str(node) ?? ""
+    let parts = url.split("/")
+    if parts.len() <= 3 { return "" }
+    let path = std.text.join(parts.slice(3, parts.len()), "/")
+    if path.is_empty() { "" } else { "/$path" }
+}
+
+fn success_status(doc: yaml.Doc, operation: yaml.NodeId) -> str {
+    let .Some(responses) = doc.get(operation, "responses") else { return "none" }
+    let key = doc.first_child(responses)
+    while key is .Some(k) {
+        let status = doc.as_str(k) ?? ""
+        if status.starts_with("2") { return status }
+        let .Some(value) = doc.next_child(responses, k) else { return "none" }
+        key = doc.next_child(responses, value)
+    }
+    "none"
+}
+
+/// One line per operation: `post /api/customers 201`.
+fn declared_operations(text: str) -> Vec<str> fails { yaml.Error } {
+    let doc = yaml.Doc.parse(text)?
+    let lines: Vec<str> = []
+    let .Some(root) = doc.root_id() else { return lines }
+    let .Some(paths) = doc.get(root, "paths") else { return lines }
+    let prefix = server_path(doc, root)
+    let key = doc.first_child(paths)
+    while key is .Some(k) {
+        let path = doc.as_str(k) ?? ""
+        let .Some(item) = doc.next_child(paths, k) else { return lines }
+        for method in METHODS {
+            if doc.get(item, method) is .Some(operation) {
+                lines.push("$method $prefix$path ${success_status(doc, operation)}")
+            }
+        }
+        key = doc.next_child(paths, item)
+    }
+    lines.sort()
+    lines
+}
+
+fn method_word(method: http.Method) -> str {
+    match method {
+        .Get => "get"
+        .Put => "put"
+        .Post => "post"
+        .Delete => "delete"
+        .Options => "options"
+        .Head => "head"
+        .Patch => "patch"
+        .Trace => "trace"
+        _ => "other"
+    }
+}
+
+test "every operation of openapi.yml is served, and nothing else" {
+    provide { std.sys.Host } {
+        let declared = declared_operations(std.sys.Fs.read_text("payments/openapi.yml")?)?
+        let served: Vec<str> = []
+        for e in app.payments.payment.api.PaymentApi.Http.contract().endpoints { served.push("${method_word(e.method)} ${e.path} ${e.status}") }
+        served.sort()
+        assert declared.len() == 3
+        assert served == declared
+    }
+}

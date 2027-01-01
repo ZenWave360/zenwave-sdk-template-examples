@@ -1,0 +1,31 @@
+/// Extension point: from HTTP to the commands. Generated once; regeneration keeps your changes.
+/// The DTO checks the constraints of the contract; the command checks again the ones of the domain.
+namespace app.orders.customer_order.api
+
+pub layer CustomerOrderApi.Live: CustomerOrderApi needs { app.orders.customer_order.CommandNeeds } {
+    fn list_orders(query: ListOrdersQuery) -> CustomerOrderPaginatedDto fails { app.orders.customer_order.CustomerOrderError, http.Answered } {
+        try {
+            let page = app.runtime.web.page_request(query.page, query.limit)?
+            let sort = customer_order_sort(query.sort)?
+            CustomerOrderPaginatedDto.of(app.orders.customer_order.list_orders(page, sort)?)
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+    }
+
+    fn place_order(body: CustomerOrderDto) -> CustomerOrderDto fails { app.orders.customer_order.CustomerOrderError, http.Answered } {
+        try {
+            body.validate()?
+            CustomerOrderDto.of(app.orders.customer_order.place_order(body.to_customer_order())?)
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+    }
+
+    fn get_order(id: i64) -> CustomerOrderDto fails { app.orders.customer_order.CustomerOrderError, http.Answered } {
+        let .Some(found) = app.orders.customer_order.get_order(id)? else { fail app.orders.customer_order.CustomerOrderError.NotFound }
+        CustomerOrderDto.of(found)
+    }
+}

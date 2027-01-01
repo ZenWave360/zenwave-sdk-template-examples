@@ -1,0 +1,50 @@
+/// Persistence of the CustomerOrder aggregate: the port that the command bodies use, and its PostgreSQL adapter.
+namespace app.orders.customer_order
+
+pub service CustomerOrderRepository {
+    fn insert(c: CustomerOrder) -> CustomerOrder fails { sql.Error }
+
+    fn find(id: i64) -> Option<CustomerOrder> fails { sql.Error }
+
+    /// Saves the customer order if the stored version is still `c.version`, and increments it.
+    /// `None` if there is no customer order with that id.
+    fn update(c: CustomerOrder) -> Option<CustomerOrder> fails { CustomerOrderError, sql.Error }
+
+    /// `false` if there is no customer order with that id.
+    fn delete(id: i64) -> bool fails { sql.Error }
+
+    fn search(page: app.runtime.PageRequest, sort: Vec<CustomerOrderSort>) -> app.runtime.Page<CustomerOrder> fails { sql.Error }
+}
+
+/// Provided once, in `main`. Its queries join the transaction that a command has open.
+pub layer PostgresCustomerOrders: CustomerOrderRepository needs { sql.Db } {
+    fn insert(c: CustomerOrder) -> CustomerOrder fails { sql.Error } {
+        let status = c.status
+        let customer_name = c.customer_name.clone()
+        let quantity = c.quantity
+        sql"INSERT INTO orders.customer_order (version, status, customer_name, quantity) VALUES (0, $status, $customer_name, $quantity) RETURNING id, version, status, customer_name, quantity".returning_one<CustomerOrder>()?
+    }
+
+    fn find(id: i64) -> Option<CustomerOrder> fails { sql.Error } {
+        sql"SELECT id, version, status, customer_name, quantity FROM orders.customer_order WHERE id = $id".query_opt<CustomerOrder>()?
+    }
+
+    fn update(c: CustomerOrder) -> Option<CustomerOrder> fails { CustomerOrderError, sql.Error } {
+        let id = c.id
+        let version = c.version
+        let status = c.status
+        let customer_name = c.customer_name.clone()
+        let quantity = c.quantity
+        let saved = sql"UPDATE orders.customer_order SET version = version + 1, status = $status, customer_name = $customer_name, quantity = $quantity WHERE id = $id AND version = $version RETURNING id, version, status, customer_name, quantity".returning_opt<CustomerOrder>()?
+        if saved is .None && sql"SELECT count(*) FROM orders.customer_order WHERE id = $id".scalar<i64>()? > 0 { fail CustomerOrderError.VersionConflict }
+        saved
+    }
+
+    fn delete(id: i64) -> bool fails { sql.Error } {
+        sql"DELETE FROM orders.customer_order WHERE id = $id".exec()? > 0
+    }
+
+    fn search(page: app.runtime.PageRequest, sort: Vec<CustomerOrderSort>) -> app.runtime.Page<CustomerOrder> fails { sql.Error } {
+        list_orders_query(page, sort)?
+    }
+}
