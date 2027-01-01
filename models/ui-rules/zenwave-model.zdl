@@ -29,6 +29,10 @@ rules (Booking) {
     oneBookingPerDay "A person has one booking each day, whatever the \"court\"."
 }
 
+rules {
+    everyChangeIsAudited "Every change of a booking is audited: who did it, when, from which device and what the booking was like before, so that a \"complaint\" can be answered with facts months later."
+}
+
 input BookSlotInput {
     court String required maxlength(40)
     day LocalDate required
@@ -42,6 +46,10 @@ rules (BookSlotInput) {
 
 input CancelInput {
     reason String required maxlength(200)
+}
+
+input ChangeGuestsInput {
+    guests Integer required min(1)
 }
 
 output BookingSummary {
@@ -66,6 +74,10 @@ service BookingService for (Booking) {
     @transition(from: CONFIRMED, to: CONFIRMED)
     @rules(onlyWhileConfirmed)
     reconfirmBooking(id) Booking
+
+    @transition(from: CONFIRMED, to: CONFIRMED)
+    @rules(oneBookingPerDay, everyChangeIsAudited)
+    changeGuests(id, ChangeGuestsInput) Booking
 
     getBooking(id) Booking?
 
