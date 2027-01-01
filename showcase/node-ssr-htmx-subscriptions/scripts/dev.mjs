@@ -3,9 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import process from 'node:process';
 
-const children = [
-  spawn('npx', ['tsx', 'watch', 'src/main.ts'], { stdio: 'inherit', shell: true }),
-];
+const children = [spawn('npx', ['tsx', 'watch', 'src/main.ts'], { stdio: 'inherit', shell: true })];
 if (existsSync('src/styles/app.css')) {
   children.push(
     spawn(
