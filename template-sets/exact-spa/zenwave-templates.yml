@@ -1,0 +1,60 @@
+name: exact-spa
+description: >-
+  EXPERIMENTAL. A single-page app in Contract, the language of Exact, for the `@ui` services of a ZDL: the behaviour is
+  generated on every run and the screens once. It calls the REST API of the OpenAPI, and there is no server here.
+requires:
+  zenwave-sdk: '>=2.12'
+include:
+  - ../springmvc   # helpers/ui.js: names, HTTP annotations and rules of a @ui service
+helpers:
+  - zdl
+  - helpers/ui.js
+  - helpers/spa.js     # what each service becomes: types, requests, screens, forms
+  - helpers/samples.js # example data for the tests and the mock
+options:
+  showRules:
+    type: boolean
+    default: false
+    description: The screens list the rules of the model that nothing checks yet. For applications made to be tried.
+generators:
+  spa:
+    plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
+    templates:
+      # --- behaviour, on every run
+      - { slot: single, template: templates/app/app.contract.hbs, target: app.contract }
+      - { slot: single, template: templates/app/app.ts.hbs, target: app.ts }
+      - { slot: single, template: templates/app/app.json.hbs, target: app.json }
+      - { slot: single, template: templates/app/README.md.hbs, target: README.md }
+      - { slot: single, template: templates/behavior/rules.contract.hbs, target: behavior/rules.contract }
+      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/types.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-types.contract' }
+      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/types.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-types.ts' }
+      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/api.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-api.ts' }
+      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/validation.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-validation.ts' }
+      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/pages.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-pages.contract' }
+      - { slot: service, when: '{{spaHas "list" service zdl}}', template: templates/behavior/list.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-list.contract' }
+      - { slot: service, when: '{{spaHas "get" service zdl}}', template: templates/behavior/detail.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-detail.contract' }
+      - { slot: service, when: '{{spaHas "form" service zdl}}', template: templates/behavior/entity-form.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-form.contract' }
+      - { slot: input, when: '{{spaInputFile entity.name zdl}}', template: templates/behavior/input-form.contract.hbs, target: 'behavior/{{spaInputFile entity.name zdl}}-form.contract' }
+
+      # --- screens, written once
+      - { slot: single, template: templates/views/app.forma.hbs, target: app.forma, overwrite: false }
+      - { slot: single, template: templates/views/home.contract.hbs, target: views/home.contract, overwrite: false }
+      - { slot: single, template: templates/views/texts.contract.hbs, target: views/texts.contract, overwrite: false }
+      - { slot: single, template: templates/runtime/views/parts.contract, target: views/parts.contract, raw: true, overwrite: false }
+      - { slot: single, template: templates/runtime/views/pending-rules.contract, target: views/pending-rules.contract, raw: true, overwrite: false }
+      - { slot: service, when: '{{spaHas "list" service zdl}}', template: templates/views/list.contract.hbs, target: 'views/{{kebabCase service.aggregates.[0]}}-list.contract', overwrite: false }
+      - { slot: service, when: '{{spaHas "get" service zdl}}', template: templates/views/detail.contract.hbs, target: 'views/{{kebabCase service.aggregates.[0]}}-detail.contract', overwrite: false }
+      - { slot: service, when: '{{spaHas "form" service zdl}}', template: templates/views/entity-form.contract.hbs, target: 'views/{{kebabCase service.aggregates.[0]}}-form.contract', overwrite: false }
+      - { slot: input, when: '{{spaInputFile entity.name zdl}}', template: templates/views/input-form.contract.hbs, target: 'views/{{spaInputFile entity.name zdl}}-form.contract', overwrite: false }
+
+      # --- runtime: no names of the model, copied as they are
+      - { slot: single, template: templates/runtime/behavior/http.ts, target: behavior/http.ts, raw: true }
+      - { slot: single, template: templates/runtime/behavior/rules.ts, target: behavior/rules.ts, raw: true }
+      - { slot: single, template: templates/runtime/behavior/violation.contract, target: behavior/violation.contract, raw: true }
+
+      # --- tests, and the mock of the API that they use: on every run
+      - { slot: single, template: templates/tests/app.test.contract.hbs, target: app.test.contract }
+      - { slot: single, template: templates/tests/model.json.hbs, target: tests/model.json }
+      - { slot: single, template: templates/tests/overlay.json.hbs, target: mock/overlay.json }
+      - { slot: single, template: templates/runtime/tests/validation.test.mjs, target: tests/validation.test.mjs, raw: true }
+      - { slot: single, template: templates/runtime/tests/browser.test.mjs, target: tests/browser.test.mjs, raw: true }

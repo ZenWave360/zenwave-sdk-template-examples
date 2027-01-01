@@ -1,0 +1,15 @@
+// WRITTEN ONCE, owned by the project. The first page: a link for each service with @ui.
+use { Page } from "./parts.contract"
+
+component HomePage:
+  view:
+    Page(title="{{{spaTitle zdl}}}", titleId="home.title"):
+{{~#each (spaPlans zdl) as |p|}}
+{{~#if p.list}}
+      link "{{p.LabelMany}}" href=path("{{p.many}}") testId="home.{{p.kebabMany}}"
+{{~else}}
+{{~#each p.creates as |c|}}
+      link "{{c.title}}" href=path("{{c.method}}") testId="home.{{c.kebab}}"
+{{~/each}}
+{{~/if}}
+{{~/each}}

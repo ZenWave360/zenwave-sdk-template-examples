@@ -1,0 +1,163 @@
+// WRITTEN ONCE, owned by the project. Looks shared by the screens. Nothing here knows about the model.
+use { Violation } from "../behavior/violation.contract"
+use { enumText } from "./texts.contract"
+
+style Control:
+  padding="8px 12px"
+  border-radius="radius.control"
+  border="1px solid line.soft"
+  background-color="surface.card"
+  color="-exact-label"
+  font-size="max(15px, 0.9375rem)"
+
+style Primary = Control with:
+  background-color="fill.accent"
+  color="ink.on-accent"
+  border="1px solid fill.accent"
+
+style Danger = Control with:
+  color="text.danger"
+
+style Card:
+  background-color="surface.card"
+  border="1px solid line.soft"
+  border-radius="radius.card"
+  padding=16
+
+component Page(title: string, titleId: string):
+  slot
+  view:
+    column gap=16 padding="24px 16px" max-width=960 width="100%" margin="0 auto" box-sizing="border-box":
+      h1 title testId=titleId font-size="max(26px, 1.625rem)" margin=0 overflow-wrap="anywhere"
+      children
+
+// A label over its value. `id` is the id of UI-CONVENTIONS.md.
+component Fact(id: string, label: string, value: string):
+  view:
+    column gap=2:
+      text label color="text.muted" font-size="max(13px, 0.8125rem)"
+      text (value == "" ? "–" : value) testId=id overflow-wrap="anywhere"
+
+component Field(id: string, label: string, value: string, error: string, input: action(string), blur: action(), submit: action(), required: bool = false, kind: string = "text", keyboard: string = "text"):
+  view:
+    column gap=4 flex=1 min-width=180:
+      label display="flex" flex-direction="column" gap=4 font-size="max(13px, 0.8125rem)" color="text.muted":
+        text (required ? `${label} *` : label)
+        input
+          id=id
+          testId=id
+          type=kind
+          inputmode=keyboard
+          value=value
+          input=input
+          blur=blur
+          submit=submit
+          aria-required=required
+          aria-invalid=(error != "")
+          aria-describedby=`${id}.error` style=[Control]
+          width="100%"
+          box-sizing="border-box"
+      FieldError(id=`${id}.error`, error=error)
+
+component SelectField(id: string, label: string, value: string, options: string[], change: action(string), required: bool = false):
+  view:
+    column gap=4 flex=1 min-width=180:
+      label display="flex" flex-direction="column" gap=4 font-size="max(13px, 0.8125rem)" color="text.muted":
+        text (required ? `${label} *` : label)
+        select id=id testId=id value=value change=change style=[Control]:
+          if !required:
+            option "–" value=""
+          for name in options key=name:
+            option enumText(name) value=name
+      text "" min-height=18
+
+component CheckboxField(id: string, label: string, value: bool, change: action(bool)):
+  view:
+    label display="flex" align-items="center" gap=8 min-width=180:
+      input type="checkbox" id=id testId=id checked=value change=change
+      text label
+
+component SearchField(id: string, label: string, value: string, input: action(string), submit: action()):
+  view:
+    label display="flex" flex-direction="column" gap=4 flex=1 min-width=160 font-size="max(13px, 0.8125rem)" color="text.muted":
+      text label
+      input
+        id=id
+        testId=id
+        type="search"
+        value=value
+        input=input
+        submit=submit style=[Control]
+        width="100%"
+        box-sizing="border-box"
+
+component FieldError(id: string, error: string):
+  view:
+    text error id=id testId=id color="text.danger" font-size="max(13px, 0.8125rem)" min-height=18
+
+component FormButtons(form: string, label: string, saving: bool, submit: action(), cancel: action()):
+  view:
+    row gap=8:
+      button (saving ? "Sending…" : label) press=submit disabled=saving testId=`${form}.submit` style=[Primary]
+      button "Cancel" press=cancel testId=`${form}.cancel` style=[Control]
+
+// What goes above a list: its links, as children, and how to show it.
+component ListHeader(id: string, viewName: string, showAs: action(string)):
+  slot
+  view:
+    row gap=8 align-items="center" flex-wrap="wrap":
+      children
+      view flex=1
+      row role="group" aria-label="Show as" gap=4:
+        button "Table" press=showAs("table") aria-pressed=(viewName != "cards") testId=`${id}.as-table` style=[Control] background-color=(viewName != "cards" ? "line.soft" : "surface.card")
+        button "Cards" press=showAs("cards") aria-pressed=(viewName == "cards") testId=`${id}.as-cards` style=[Control] background-color=(viewName == "cards" ? "line.soft" : "surface.card")
+
+component Pager(id: string, page: number, totalPages: number, goToPage: action(number)):
+  view:
+    row gap=8 align-items="center" justify-content="center" role="navigation" aria-label="Pages":
+      button "Previous" press=goToPage(page - 1) disabled=(page <= 0) testId=`${id}.previous` style=[Control]
+      text `Page ${page + 1} of ${max(totalPages, 1)}` testId=`${id}.page`
+      button "Next" press=goToPage(page + 1) disabled=(page + 1 >= totalPages) testId=`${id}.next` style=[Control]
+
+// A request that failed, by its code.
+component Problem(id: string, code: string, retry: action() = noop, canRetry: bool = false):
+  view:
+    row role="alert" testId=id gap=12 align-items="center" style=[Card] border="1px solid text.danger":
+      text problemText(code) color="text.danger" flex=1
+      if canRetry:
+        button "Try again" press=retry testId=`${id}.retry` style=[Control]
+
+// A command that the server refused for a reason that the model names.
+component Refusal(id: string, title: string, detail: string):
+  view:
+    column role="alert" testId=id gap=4 style=[Card] border="1px solid text.danger":
+      text title color="text.danger" font-weight=700
+      text detail testId=`${id}.detail`
+
+fn errorOf(violations: Violation[64], field: string, label: string) -> string = match violations.find(v => v.field == field) {
+  case some(v) => errorText(v, label),
+  case none => "",
+}
+
+fn errorText(v: Violation, label: string) -> string = match v.code {
+  case "required" => `${label} is required`,
+  case "minlength" => `${label} is too short: ${v.limit} characters or more`,
+  case "maxlength" => `${label} is too long: ${v.limit} characters or less`,
+  case "number" => `${label} has to be a number`,
+  case "integer" => `${label} has to be a whole number`,
+  case "min" => `${label} has to be ${v.limit} or more`,
+  case "max" => `${label} has to be ${v.limit} or less`,
+  case "minitems" => `${label}: ${v.limit} or more`,
+  case "maxitems" => `${label}: ${v.limit} or less`,
+  case _ => `${label} is not valid`,
+}
+
+fn problemText(code: string) -> string = match code {
+  case "offline" => "The server cannot be reached.",
+  case "http_400" => "The server found invalid data.",
+  case "http_404" => "It does not exist any more.",
+  case "http_409" => "Somebody else changed it. Load it again.",
+  case _ => `The server could not answer (${code}).`,
+}
+
+fn numberText(value: number?) -> string = match value { case some(n) => `${n}`, case none => "" }

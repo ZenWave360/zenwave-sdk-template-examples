@@ -1,0 +1,213 @@
+{{~assignRoot "p" x.p~}}
+{{~assignRoot "f" x.f~}}
+// REGENERATED, do not edit. The form of {{f.methods}}: what the user typed, its errors and the requests.
+// No markup: what it shows is the content of the slot.
+use { {{f.types}} } from "./{{p.kebab}}-types.contract"
+use { Violation } from "./violation.contract"
+{{#each f.selects as |s|}}
+data {{s.name}}: string[{{s.max}}] = [{{{s.values}}}]
+{{/each}}
+{{~#each f.rowDrafts as |r|}}
+// `key` stays with a row while the ones above it come and go, and its errors go by it. `from` is the record that was read.
+type {{r.draft}} = {
+  key: number,
+  from: {{r.type}}?,
+{{~#each r.fields as |m|}}
+  {{m.name}}: {{m.draftType}},
+{{~/each}}
+}
+{{/each}}
+type {{f.draft}} = {
+{{~#if f.isEntity}}
+  from: {{p.entity}}?,
+{{~/if}}
+{{~#each f.fields as |m|}}
+  {{m.name}}: {{m.draftType}},
+{{~/each}}
+{{~#each f.rows as |r|}}
+  {{r.name}}: {{r.draft}}[{{r.max}}],
+{{~/each}}
+}
+{{#each f.rowDrafts as |r|}}
+fn new{{r.type}}(key: number) -> {{r.draft}} = {{r.draft}}(
+  key=key,
+  from=none,
+{{~#each r.fields as |m|}}
+  {{m.name}}={{{m.initial}}},
+{{~/each}}
+)
+{{#if f.prefills}}
+fn draftOf{{r.type}}(v: {{r.type}}, key: number) -> {{r.draft}} = {{r.draft}}(
+  key=key,
+  from=some(v),
+{{~#each r.fields as |m|}}
+  {{m.name}}={{{m.from}}},
+{{~/each}}
+)
+{{/if}}
+{{~/each}}
+fn new{{f.name}}() -> {{f.draft}} = {{f.draft}}(
+{{~#if f.isEntity}}
+  from=none,
+{{~/if}}
+{{~#each f.fields as |m|}}
+  {{m.name}}={{{m.initial}}},
+{{~/each}}
+{{~#each f.rows as |r|}}
+  {{r.name}}=[{{#each r.initialKeys as |k|}}new{{r.type}}({{k}}){{#unless @last}}, {{/unless}}{{/each}}],
+{{~/each}}
+)
+{{~#if f.prefills}}
+
+fn draftOf{{f.name}}(v: {{p.entity}}) -> {{f.draft}} = {{f.draft}}(
+{{~#if f.isEntity}}
+  from=some(v),
+{{~/if}}
+{{~#each f.fields as |m|}}
+  {{m.name}}={{{m.fromEntity}}},
+{{~/each}}
+{{~#each f.rows as |r|}}
+  {{r.name}}={{#if r.inEntity}}v.{{r.name}}.map((row, i) => draftOf{{r.type}}(row, i)){{else}}[]{{/if}},
+{{~/each}}
+)
+{{~/if}}
+
+component {{f.name}}FormModel(command: string, id: {{p.idType}}, initial: {{f.draft}}):
+  inject:
+    changed: action()
+    replaceWith: action(string)
+    goBack: action()
+  state draft = initial
+{{~#if f.rows}}
+  state nextKey = 1000
+{{~/if}}
+  state touched: string[64] = []
+  state submitted = false
+  state checking = false
+{{~#if f.errors}}
+  state refused = ""
+  state refusedDetail = ""
+{{~#each f.errors as |e|}}
+{{~#if e.output}}
+  state {{e.one}}: {{e.name}}? = none
+{{~/if}}
+{{~/each}}
+{{~/if}}
+  mutation checked as shape Violation[64] then onChecked
+{{~#each f.commands as |c|}}
+  mutation {{c.method}}Sent as shape {{c.reply}} then on{{c.Method}}
+{{~/each}}
+  derive violations = (checked ?? []).slice(0, 64).filter(v => submitted || touched.slice(0, 64).includes(v.field))
+  derive saving = {{#each f.commands as |c|}}pending({{c.method}}Sent){{#unless @last}} || {{/unless}}{{/each}}
+  action change(next: {{f.draft}}):
+    draft = next
+    send checked = validate{{f.name}}(next)
+{{~#each f.fields as |m|}}
+  action set{{m.Name}}(value: {{m.draftType}}):
+    change(draft with { {{m.name}}: value })
+{{~/each}}
+{{~#each f.rows as |r|}}
+  action add{{r.One}}:
+    if draft.{{r.name}}.length < {{r.max}}:
+      change(draft with { {{r.name}}: draft.{{r.name}}.concat([new{{r.type}}(nextKey)]).slice(0, {{r.max}}) })
+      nextKey = nextKey + 1
+  action remove{{r.One}}(key: number):
+    if draft.{{r.name}}.length > {{r.min}}:
+      change(draft with { {{r.name}}: draft.{{r.name}}.filter(row => row.key != key) })
+{{~#each r.setters as |s|}}
+  action {{s.name}}(key: number, value: {{s.type}}):
+    change(draft with { {{r.name}}: draft.{{r.name}}.map(row => row.key == key ? row with { {{s.field}}: value } : row) })
+{{~/each}}
+{{~/each}}
+  action touch(field: string):
+    touched = touched.includes(field) ? touched : touched.concat([field]).slice(-64)
+    send checked = validate{{f.name}}(draft)
+  action submit:
+    if !saving:
+      submitted = true
+      checking = true
+{{~#if f.errors}}
+      refused = ""
+{{~/if}}
+      send checked = validate{{f.name}}(draft)
+  action onChecked(found: Violation[64]):
+    if checking:
+      checking = false
+      if found.length == 0:
+{{~#each f.commands as |c|}}
+        {{#unless @first}}el{{/unless}}if command == "{{c.method}}":
+          send {{c.method}}Sent = {{c.method}}({{#if c.hasId}}id, {{/if}}draft)
+{{~/each}}
+{{~#each f.commands as |c|}}
+{{~#if c.hasErrors}}
+  action on{{c.Method}}(reply: {{c.reply}}):
+    if reply.error == "":
+      changed()
+{{~#if c.opensDetail}}
+      match reply.value:
+        some(created):
+          replaceWith(path("{{p.one}}", created.id ?? {{{p.idNone}}}))
+        none:
+          goBack()
+{{~else}}
+      goBack()
+{{~/if}}
+    else:
+{{~#if c.commitTest}}
+      if {{{c.commitTest}}}:
+        changed()
+{{~/if}}
+      refused = reply.error
+      refusedDetail = reply.detail
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+      {{e.one}} = reply.{{e.one}}
+{{~/if}}
+{{~/each}}
+{{~else}}
+{{~#if c.opensDetail}}
+  action on{{c.Method}}(created: {{c.returns}}):
+    changed()
+    replaceWith(path("{{p.one}}", created.id ?? {{{p.idNone}}}))
+{{~else}}
+  action on{{c.Method}}:
+    changed()
+    goBack()
+{{~/if}}
+{{~/if}}
+{{~/each}}
+  action cancel:
+    goBack()
+  slot:
+    command
+    draft
+    violations
+{{~#each f.fields as |m|}}
+    set{{m.Name}}
+{{~/each}}
+{{~#each f.rows as |r|}}
+    add{{r.One}}
+    canAdd{{r.One}} = draft.{{r.name}}.length < {{r.max}}
+    remove{{r.One}}
+    canRemove{{r.One}} = draft.{{r.name}}.length > {{r.min}}
+{{~#each r.setters as |s|}}
+    {{s.name}}
+{{~/each}}
+{{~/each}}
+    touch
+    submit
+    cancel
+    saving
+    saveError = {{#each f.commands as |c|}}(match failure({{c.method}}Sent) { case some(e) => e.code, case none => "" }){{#unless @last}} + {{/unless}}{{/each}}
+{{~#if f.errors}}
+    refused
+    refusedDetail
+{{~#each f.errors as |e|}}
+{{~#if e.output}}
+    {{e.one}}
+{{~/if}}
+{{~/each}}
+{{~/if}}
+  view:
+    column width="100%":
+      children

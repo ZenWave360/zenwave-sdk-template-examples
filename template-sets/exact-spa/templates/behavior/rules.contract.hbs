@@ -1,0 +1,21 @@
+// REGENERATED from the rules of the ZDL, do not edit. The rules of each screen, by the service method of the screen.
+// Empty without the option showRules. views/pending-rules.contract takes out the ones that are programmed.
+type Rule = {
+  name: string,
+  text: string,
+}
+
+fn rulesOf(method: string) -> Rule[32] = match method {
+{{~#if showRules}}
+{{~#each (spaPlans zdl) as |p|}}
+{{~#each p.rules as |s|}}
+  case "{{s.name}}" => [
+{{~#each s.rules as |r|}}
+    Rule(name="{{r.name}}", text={{{r.text}}}),
+{{~/each}}
+  ],
+{{~/each}}
+{{~/each}}
+{{~/if}}
+  case _ => [],
+}

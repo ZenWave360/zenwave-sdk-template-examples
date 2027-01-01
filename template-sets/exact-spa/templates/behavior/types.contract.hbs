@@ -1,0 +1,44 @@
+{{~assignRoot "p" (spaPlan service zdl)~}}
+// REGENERATED from the ZDL and the OpenAPI, do not edit. The records of {{p.labelMany}}.
+// A list has its maximum in its type: `maxlength` of the ZDL, or 100. A longer answer fails with the code "shape".
+{{~#each p.types as |t|}}
+
+type {{t.name}} = {
+{{~#each t.fields as |m|}}
+  {{m.name}}: {{{m.contract}}},
+{{~/each}}
+}
+{{~/each}}
+{{~#if p.list}}
+
+type {{p.list.pageType}} = {
+  content: {{p.list.row}}[{{p.list.max}}],
+  number: number,
+  size: number,
+  totalElements: number,
+  totalPages: number,
+}
+{{~#if p.list.hasCriteria}}
+
+// What the user typed to search, "" for a criterion that is not used.
+type {{p.list.criteriaType}} = {
+{{~#each p.list.criteria as |m|}}
+  {{m.name}}: string,
+{{~/each}}
+}
+{{~/if}}
+{{~/if}}
+{{~#each p.replies as |c|}}
+
+// {{c.method}} has several outcomes: `error` is the name of the one that refused it, or "".
+type {{c.reply}} = {
+  error: string,
+  detail: string,
+  value: {{c.shape}}?,
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+  {{e.one}}: {{e.name}}?,
+{{~/if}}
+{{~/each}}
+}
+{{~/each}}

@@ -1,0 +1,82 @@
+{{~assignRoot "p" (spaPlan service zdl)~}}
+{{~assignRoot "l" p.list~}}
+// REGENERATED from {{l.method}}{{#if l.remove}} and {{l.remove.method}}{{/if}}, do not edit. State and actions of the list of {{p.labelMany}}.
+// No markup: what it shows is the content of the slot.
+use { {{l.row}}, {{l.pageType}}{{#if l.hasCriteria}}, {{l.criteriaType}}{{/if}} } from "./{{p.kebab}}-types.contract"
+{{#each l.criteria as |m|}}
+{{~#if m.isSelect}}
+data {{m.name}}Options: string[] = [{{{m.values}}}]
+{{/if}}
+{{~/each}}
+component {{p.entity}}ListModel({{#each l.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
+  inject:
+    revision: number
+    changed: action()
+    replaceWith: action(string)
+{{~#if l.hasCriteria}}
+  state criteria = {{l.criteriaType}}({{#each l.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}})
+{{~/if}}
+{{~#if l.remove}}
+  state removing: {{l.row}}? = none
+{{~/if}}
+  resource result = {{l.method}}({{#if l.hasCriteria}}{{l.criteriaType}}({{#each l.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}}), {{/if}}page) with revision as shape {{l.pageType}}
+{{~#if l.remove}}
+  mutation removed as shape {{l.remove.reply}} then onRemoved
+{{~/if}}
+{{~#each l.criteria as |m|}}
+  action set{{m.Name}}(value: string):
+    criteria = criteria with { {{m.name}}: value }
+{{~/each}}
+{{~#if l.hasCriteria}}
+  action search:
+    replaceWith(path("{{p.many}}", {{#each l.criteria as |m|}}{{m.name}}=criteria.{{m.name}}, {{/each}}page=0, view=view))
+{{~/if}}
+  action goToPage(next: number):
+    replaceWith(path("{{p.many}}", {{#each l.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=next, view=view))
+  action showAs(next: string):
+    replaceWith(path("{{p.many}}", {{#each l.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=next))
+  action reload:
+    refresh result
+{{~#if l.remove}}
+  action askDelete(row: {{l.row}}):
+    removing = some(row)
+    removed = none
+  action confirmDelete:
+    match removing:
+      some({{l.one}}):
+        send removed = {{l.remove.method}}({{{l.id}}})
+      none:
+        removing = none
+  action onRemoved:
+    removing = none
+    changed()
+{{~/if}}
+  slot:
+    rows = result.content
+    totalElements = result.totalElements
+    totalPages = result.totalPages
+    page
+    viewName = view
+    loaded = result is Ok
+    loading = pending(result)
+    loadError = match failure(result) { case some(e) => e.code, case none => "" }
+{{~#if l.hasCriteria}}
+    criteria
+{{~#each l.criteria as |m|}}
+    set{{m.Name}}
+{{~/each}}
+    search
+{{~/if}}
+    goToPage
+    showAs
+    reload
+{{~#if l.remove}}
+    removing
+    askDelete
+    confirmDelete
+    deleting = pending(removed)
+    deleteError = match failure(removed) { case some(e) => e.code, case none => "" }
+{{~/if}}
+  view:
+    column width="100%":
+      children

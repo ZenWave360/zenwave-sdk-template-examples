@@ -1,0 +1,6 @@
+// RUNTIME, the same in every app. What rules.ts finds in a form. `limit` is the value of the rule that failed.
+type Violation = {
+  field: string,
+  code: string,
+  limit: string,
+}

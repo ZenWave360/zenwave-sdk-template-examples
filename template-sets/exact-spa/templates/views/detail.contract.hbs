@@ -1,0 +1,88 @@
+{{~assignRoot "p" (spaPlan service zdl)~}}
+// WRITTEN ONCE, owned by the project. How one {{p.label}} looks: it reads the state of {{p.entity}}DetailModel and calls its actions.
+use { Card, {{#if p.buttons}}Control, {{#if p.hasDelete}}Danger, {{/if}}{{/if}}{{#if p.detailFields}}Fact, {{/if}}Page, {{#if p.usesPrimary}}Primary, {{/if}}Problem{{#if p.canBeRefused}}, Refusal{{/if}}{{#if p.showsNumbers}}, numberText{{/if}} } from "./parts.contract"
+use { PendingRules } from "./pending-rules.contract"
+{{~#if p.showsEnums}}
+use { enumText } from "./texts.contract"
+{{~/if}}
+use { {{p.entity}}{{#if p.buttonErrors}}, {{p.buttonErrors}}{{/if}} } from "../behavior/{{p.kebab}}-types.contract"
+
+component {{p.entity}}DetailView:
+  inject:
+    {{p.one}}: {{p.entity}}
+    loaded: bool
+    loading: bool
+    loadError: string
+    reload: action()
+{{~#each p.links as |c|}}
+    can{{c.Method}}: bool
+{{~/each}}
+{{~#each p.buttons as |c|}}
+    can{{c.Method}}: bool
+    confirm{{c.Method}}: action()
+    {{c.method}}Error: string
+{{~#if c.hasErrors}}
+    {{c.method}}Refused: string
+    {{c.method}}RefusedDetail: string
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+    {{e.one}}: {{e.name}}?
+{{~/if}}
+{{~/each}}
+{{~/if}}
+{{~/each}}
+{{~#if p.buttons}}
+    busy: bool
+{{~/if}}
+  view:
+    Page(title=(loaded ? {{{p.title.expr}}} : "{{p.Label}}"), titleId="{{p.kebab}}.detail.title"):
+{{~#if p.list}}
+      link "All {{p.labelMany}}" href=path("{{p.many}}") testId="{{p.kebab}}.detail.back"
+{{~/if}}
+      if loadError != "":
+        Problem(id="{{p.kebab}}.detail.error", code=loadError, retry=reload, canRetry=true)
+      elif loaded:
+{{~#each p.buttons as |c|}}
+        if {{c.method}}Error != "":
+          Problem(id="{{c.id}}.error", code={{c.method}}Error)
+{{~#each c.errors as |e|}}
+        if {{c.method}}Refused == "{{e.name}}":
+          Refusal(id="{{c.id}}.refused", title="{{e.label}}", detail={{#if e.detailText}}(match {{e.one}} { case some(e) => {{{e.detailText}}}, case none => {{c.method}}RefusedDetail }){{else}}{{c.method}}RefusedDetail{{/if}})
+{{~/each}}
+{{~/each}}
+        PendingRules(method="{{p.get.method}}")
+        column gap=16 style=[Card] testId="{{p.kebab}}.detail":
+{{~#each p.detailFields as |m|}}
+          Fact(id="{{p.kebab}}.detail.{{m.kebab}}", label="{{m.label}}", value={{{m.text}}})
+{{~/each}}
+{{~#each p.detailRows as |r|}}
+          column gap=4:
+            h2 "{{r.label}}" font-size="max(17px, 1.0625rem)" margin=0
+            for item, i in {{p.one}}.{{r.name}} key=i:
+              text {{{r.text}}} testId=`{{p.kebab}}.detail.{{r.kebab}}[${i}]`
+            empty:
+              text "None" color="text.muted"
+{{~/each}}
+{{~#if p.hasDetailBody}}
+{{~else}}
+          text "{{p.Label}}"
+{{~/if}}
+{{~#if p.hasDetailButtons}}
+        row gap=8 flex-wrap="wrap":
+{{~#each p.links as |c|}}
+          if can{{c.Method}}:
+            link "{{c.label}}" href=path("{{c.method}}", {{p.one}}.id ?? {{{p.idNone}}}) testId="{{c.id}}" style=[Primary] text-decoration="none"
+{{~/each}}
+{{~#each p.buttons as |c|}}
+          if can{{c.Method}}:
+            button "{{c.label}}" command="show-modal" commandfor="{{p.kebab}}-{{c.short}}" disabled=busy testId="{{p.kebab}}.detail.{{c.short}}" style=[{{#if c.isDelete}}Danger{{else}}Control{{/if}}]
+{{~/each}}
+{{~/if}}
+{{~#each p.buttons as |c|}}
+        dialog id="{{p.kebab}}-{{c.short}}" role="alertdialog" aria-label="{{c.title}}" testId="{{c.id}}.confirm":
+          text `{{c.label}} ${ {{~{p.title.expr}~}} }?{{#if c.isDelete}} This cannot be undone.{{/if}}`
+          button "Cancel" commandfor="{{p.kebab}}-{{c.short}}" command="close" testId="{{c.id}}.cancel" style=[Control]
+          button "{{c.label}}" press=confirm{{c.Method}}{{#if c.isDelete}} destructive=true{{/if}} commandfor="{{p.kebab}}-{{c.short}}" command="close" testId="{{c.id}}" style=[{{#if c.isDelete}}Danger{{else}}Primary{{/if}}]
+{{~/each}}
+      elif loading:
+        text "Loading…" role="status" testId="{{p.kebab}}.detail.loading" color="text.muted"

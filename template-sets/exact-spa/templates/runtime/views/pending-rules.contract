@@ -1,0 +1,16 @@
+// WRITTEN ONCE, owned by the project. The rules of the model that nothing checks yet, on the screen where they matter.
+// It shows nothing without the option showRules. When you program a rule, write its name here.
+use { Card } from "./parts.contract"
+use { rulesOf } from "../behavior/rules.contract"
+
+data programmed: string[] = []
+
+component PendingRules(method: string):
+  derive rules = rulesOf(method).filter(r => !programmed.includes(r.name))
+  view:
+    column width="100%":
+      if !rules.isEmpty():
+        column gap=4 role="note" aria-label="Rules not checked yet" testId=`${method}.rules` style=[Card] border="1px dashed text.muted":
+          text "Not checked yet" font-weight=700 font-size="max(14px, 0.875rem)"
+          for rule in rules key=rule.name:
+            text rule.text font-size="max(14px, 0.875rem)" color="text.muted" testId=`${method}.rules.${rule.name}`

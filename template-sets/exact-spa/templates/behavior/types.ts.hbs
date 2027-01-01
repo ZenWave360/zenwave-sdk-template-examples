@@ -1,0 +1,59 @@
+{{~assignRoot "p" (spaPlan service zdl)~}}
+// REGENERATED from the ZDL and the OpenAPI, do not edit. The records of {{p.labelMany}}, as Contract hands them over:
+// an absent value is null.
+{{~#each p.types as |t|}}
+
+export type {{t.name}} = {
+{{~#each t.fields as |m|}}
+  {{m.name}}: {{{m.ts}}};
+{{~/each}}
+};
+{{~/each}}
+{{~#each p.drafts as |d|}}
+
+export type {{d.name}} = {
+{{~#if d.isRow}}
+  key: number;
+{{~/if}}
+{{~#if d.from}}
+  from: {{d.from}} | null;
+{{~/if}}
+{{~#each d.fields as |m|}}
+  {{m.name}}: {{m.tsType}};
+{{~/each}}
+{{~#each d.rows as |r|}}
+  {{r.name}}: {{r.draft}}[];
+{{~/each}}
+};
+{{~/each}}
+{{~#if p.list}}
+
+export type {{p.list.pageType}} = {
+  content: {{p.list.row}}[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};
+{{~#if p.list.hasCriteria}}
+
+export type {{p.list.criteriaType}} = {
+{{~#each p.list.criteria as |m|}}
+  {{m.name}}: string;
+{{~/each}}
+};
+{{~/if}}
+{{~/if}}
+{{~#each p.replies as |c|}}
+
+export type {{c.reply}} = {
+  error: string;
+  detail: string;
+  value: {{#if c.returnsRecord}}{{c.shape}}{{else}}boolean{{/if}} | null;
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+  {{e.one}}: {{e.name}} | null;
+{{~/if}}
+{{~/each}}
+};
+{{~/each}}
