@@ -1,7 +1,7 @@
-/** Main navigation: one entry per `@ui` service. */
+/** Links of the menu: the list of each service with `@ui`, else its page to create. */
 export const navigation: ReadonlyArray<{ href: string; label: string }> = [
-{{~#each zdl.services as |service|}}{{#if service.options.ui}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
-  { href: '{{service.options.ui}}', label: '{{aggregate.classNamePlural}}' },
-{{~/with}}{{/if}}{{/each}}
+{{~#each (uiMenu zdl) as |link|}}
+  { href: '{{link.path}}', label: {{{tsString link.title}}} },
+{{~/each}}
 ];
-{{!-- Navigation entries, one per @ui service. Slot: single. --}}
+{{!-- Slot: single. --}}

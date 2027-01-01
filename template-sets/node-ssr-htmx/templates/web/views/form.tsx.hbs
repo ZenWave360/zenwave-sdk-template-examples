@@ -1,0 +1,50 @@
+{{~#if (tsxShowsAggregate page page.plan)}}
+import type { {{page.plan.entity.name}} } from '../../../domain/{{page.plan.entity.kebabCase}}.js';
+{{~#each (tsxEnumNames page zdl) as |e|}}
+import { {{e.functionName}} } from '{{enumDir e.name page.plan.entity zdl "../../../domain/" "../../../../"}}{{kebabCase e.name}}.js';
+{{~/each}}
+{{~/if}}
+{{> templates/partials/edit-imports page=page}}
+
+export type {{tsxName page}}Props = {
+{{~#if page.update}}
+{{~#if page.create}}
+  /** Absent in a new one. */
+{{~/if}}
+  id{{#if page.create}}?{{/if}}: number;
+{{~/if}}
+  form: {{page.form.type}}FormState;
+  errors: FieldErrors;
+  /** About the whole form: a version conflict. */
+  message?: string;
+};
+{{#with (tsxFormParts page) as |parts|}}
+{{#if (tsxShowsAggregate page page.plan)}}
+/** The page of a {{page.plan.label}}: {{#if page.create}}a new one, or {{/if}}its form, its state and what can be done with it. */
+export function {{tsxName page}}Page(props: {{tsxName page}}Props & { {{page.plan.instance}}?: {{page.plan.entity.name}} | null }) {
+  const { {{page.plan.instance}} } = props;
+{{~else}}
+/** The page {{#if page.create}}to create {{#if page.update}}and to edit {{/if}}{{else}}to edit {{/if}}a {{page.plan.label}}. */
+export function {{tsxName page}}Page(props: {{tsxName page}}Props) {
+{{~/if}}
+  const title = {{{parts.title}}};
+  return (
+    <Layout title={title}>
+      <div class="mb-4 flex items-center gap-3">
+        <h1 class="text-2xl font-bold">{title}</h1>
+{{~#if (and page.update page.plan.statusField)}}
+        { {{~page.plan.instance}} && <StatusBadge state={ {{~{tsxStatus page.plan.instance page.plan}~}} } />}
+{{~/if}}
+      </div>
+      <{{tsxName page}} {{#if page.update}}{{#if page.create}}id={props.id} {{else}}id={props.id} {{/if}}{{/if}}form={props.form} errors={props.errors} message={props.message} />
+{{~#if (and page.update page.plan.actions)}}
+      { {{~page.plan.instance}} && (
+{{> templates/partials/actions plan=page.plan source=page.plan.instance}}
+      )}
+{{~/if}}
+    </Layout>
+  );
+}
+{{> templates/partials/edit-form page=page action=parts.action submit=parts.submit back=(concat "'" (tsxListUrl page.plan) "'")}}
+{{~/with}}
+{{!-- The form of the aggregate, to create and to edit it. forEach: uiPages "form". Written once. --}}

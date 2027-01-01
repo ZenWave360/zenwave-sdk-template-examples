@@ -1,387 +1,116 @@
-{{~#with (uiModel service) as |m|}}{{#with (jsonPath zdl "$.entities." m.aggregate) as |aggregate|}}{{assign "lastCollection" ""}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assign "lastCollection" field.name}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assign "lastCollection" rel.fieldName}}{{/if}}{{/each}}
-{{~assign "entityLabel" (lower (regexReplace aggregate.className "([a-z0-9])([A-Z])" "$1 $2"))~}}
+{{~#with (tsxRoutesImports plan) as |uses|~}}
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { {{aggregate.className}}Operations } from '../../application/{{kebabCase service.name}}.js';
+import type { {{plan.entity.name}}Operations } from '../../application/{{kebabCase plan.service.name}}.js';
 import {
-{{~#if m.hasErrors}}
-  CommandError,
-{{~/if}}
-{{~#if m.flags.conflict}}
-  ConflictError,
-{{~/if}}
-  DomainError,
-  InvalidTransitionError,
+{{~#each uses.errors as |name|}}
+  {{name}},
+{{~/each}}
 } from '../../domain/errors.js';
-{{~#if m.errorClasses}}
-import { {{#each m.errorClasses as |className|}}{{className}}{{#unless @last}}, {{/unless}}{{/each}} } from '../../domain/{{aggregate.kebabCase}}-errors.js';
+{{~#if uses.failures}}
+import { {{#each uses.failures as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from '../../domain/{{plan.entity.kebabCase}}-errors.js';
 {{~/if}}
-{{~#if m.flags.commands}}
+{{~#if uses.hasCommands}}
 import { withActor } from '../../../infrastructure/web/actor.js';
 {{~/if}}
 import { EventPublishError } from '../../../infrastructure/messaging/event-publish-error.js';
 import { sendError } from '../../../infrastructure/web/error-page.js';
-{{~#if m.flags.noErrors}}
-import { {{#if m.flags.validates}}fieldErrors, {{/if}}noErrors } from '../../../infrastructure/web/fields.js';
+{{~#if uses.fields}}
+import { {{#each uses.fields as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from '../../../infrastructure/web/fields.js';
 {{~/if}}
-import { {{#if m.flags.html}}isHtmx, {{/if}}{{#if m.flags.commands}}redirect, {{/if}}sendHtml } from '../../../infrastructure/web/html.js';
+{{~#if uses.hasRows}}
+import { changeRows } from '../../../infrastructure/web/form-data.js';
+{{~/if}}
+{{~#if uses.html}}
+import { {{#each uses.html as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from '../../../infrastructure/web/html.js';
+{{~/if}}
+{{~#if uses.forms}}
 import {
-{{~#if lastCollection}}
-  change{{aggregate.className}}FormRows,
-{{~/if}}
-{{~#if m.flags.emptyAgg}}
-  empty{{aggregate.className}}Form,
-{{~/if}}
-{{~#each m.inputs as |inputName|}}
-  empty{{inputName}}Form,
+{{~#each uses.forms as |name|}}
+  {{name}},
 {{~/each}}
-{{~#if m.flags.actionGuard}}
-  isActionAvailable,
+} from './{{plan.file}}-form.js';
 {{~/if}}
-{{~#if m.flags.readAgg}}
-  read{{aggregate.className}}Form,
-{{~/if}}
-{{~#each m.inputs as |inputName|}}
-  read{{inputName}}Form,
+{{~#each uses.views as |view|}}
+import { {{#each view.names as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from './views/{{view.file}}.js';
 {{~/each}}
-{{~#if m.list}}
-  read{{aggregate.className}}Search,
-{{~/if}}
-{{~#if m.flags.toForm}}
-  to{{aggregate.className}}Form,
-{{~/if}}
-{{~#if m.list.criteria}}
-  to{{m.list.criteria}},
-{{~/if}}
-{{~#each m.inputs as |inputName|}}
-  to{{inputName}},
-{{~/each}}
-{{~#if m.flags.readAgg}}
-  to{{aggregate.className}}Write,
-{{~/if}}
-{{~#if m.list}}
-  toPageRequest,
-{{~/if}}
-} from './{{aggregate.kebabCase}}-form.js';
-import {
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
-  {{capitalize field.name}}Fieldset,
-{{~/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-  {{capitalize rel.fieldName}}Fieldset,
-{{~/if}}{{/each}}
-{{~#if m.flags.aggSend}}
-  {{aggregate.className}}Form,
-{{~/if}}
-{{~#if m.flags.aggPage}}
-  {{aggregate.className}}FormPage,
-{{~/if}}
-{{~#if m.flags.aggSend}}
-  type {{aggregate.className}}FormProps,
-{{~/if}}
-{{~#each m.forms as |form|}}
-  {{form.className}}Form,
-  {{form.className}}FormPage,
-  type {{form.className}}FormProps,
-{{~/each}}
-} from './views/{{aggregate.kebabCase}}-form.js';
-{{~#if m.list}}
-import { {{aggregate.className}}ListPage, {{aggregate.className}}Results } from './views/{{aggregate.kebabCase}}-list.js';
-{{~/if}}
-
-export type {{aggregate.className}}RoutesOptions = { service: {{aggregate.className}}Operations };
 
 /**
- * Server-rendered UI of {{service.name}} (`@ui("{{m.ui}}")`). Register with `app.register`.
- * Queries answer GET; commands answer POST and redirect (Post/Redirect/Get) with a flash message.
+ * Pages of {{plan.service.name}}, under `{{plan.path}}`. Register it with `app.register`.
+ * A page answers GET; a command answers POST and redirects with a message (Post/Redirect/Get).
  */
-export async function {{aggregate.instanceName}}Routes(
+export async function {{uncapFirst plan.name}}Routes(
   app: FastifyInstance,
-  { service }: {{aggregate.className}}RoutesOptions,
+  { service }: { service: {{plan.entity.name}}Operations },
 ): Promise<void> {
-{{~#if m.list}}
-  // {{m.list.method}}: GET at the base path, so searches are bookmarkable
-  app.get('{{m.ui}}', async (request, reply) => {
-    const search = read{{aggregate.className}}Search(request.query);
-    const page = await service.{{m.list.method}}(
-{{~#if m.list.criteria}}
-      to{{m.list.criteria}}(search),
-{{~/if}}
-      toPageRequest(search),
-    );
+{{~#if plan.list}}{{#with (uiPage "list" plan) as |page|}}
+  // {{plan.list.name}}
+  app.get('{{tsxRoute plan.list.route plan}}', async ({{#unless (or page.isPaginated page.criteria)}}_{{/unless}}request, reply) => {
+{{~#if (or page.isPaginated page.criteria)}}
+    const search = read{{plan.name}}Search(request.query);
+    const found = await service.{{plan.list.name}}({{#if page.criteria}}to{{plan.list.input}}(search){{#if page.isPaginated}}, {{/if}}{{/if}}{{#if page.isPaginated}}toPageRequest(search){{/if}});
     reply.header('vary', 'HX-Request');
     if (isHtmx(request)) {
-      return sendHtml(reply, <{{aggregate.className}}Results search={search} page={page} />);
+      return sendHtml(reply, <{{plan.name}}Results search={search} found={found} />);
     }
-    return sendHtml(reply, <{{aggregate.className}}ListPage search={search} page={page} />);
-  });
-{{~/if}}
-{{~#if m.create}}
-
-  // {{m.create.method}}
-  app.get('{{m.ui}}/new', async (_request, reply) =>
-{{~#if m.create.onAggregate}}
-    sendHtml(reply, <{{aggregate.className}}FormPage form={empty{{aggregate.className}}Form()} errors={noErrors} />),
+    return sendHtml(reply, <{{tsxName page}}Page search={search} found={found} />);
 {{~else}}
-    sendHtml(reply, <{{capitalize m.create.method}}FormPage form={empty{{m.create.input}}Form()} errors={noErrors} />),
+    const found = await service.{{plan.list.name}}();
+    return sendHtml(reply, <{{tsxName page}}Page found={found} />);
 {{~/if}}
-  );
-
-  app.post('{{m.ui}}', async (request, reply) => {
-    const form = read{{#if m.create.onAggregate}}{{aggregate.className}}{{else}}{{m.create.input}}{{/if}}Form(request.body);
-    try {
-      {{#if m.create.usesCreated}}const created = {{/if}}await withActor(request.actor, () =>
-        service.{{m.create.method}}(to{{#if m.create.onAggregate}}{{aggregate.className}}Write{{else}}{{m.create.input}}{{/if}}(form)),
-      );
-      return redirect(request, reply, {{{m.create.successUrl}}}, {
-        kind: 'success',
-        message: '{{humanize aggregate.className}} created.',
-      });
-    } catch (error) {
-{{~#each m.create.failures as |failure|}}
-      if (error instanceof {{failure.className}}) {
-        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
-      }
-{{~/each}}
-{{~#if m.create.hasErrors}}
-      if (error instanceof CommandError) {
-        return send{{#if m.create.onAggregate}}{{aggregate.className}}Form{{else}}{{capitalize m.create.method}}{{/if}}(request, reply, 422, { form, errors: noErrors, message: error.message });
-      }
-{{~/if}}
-      if (error instanceof DomainError) {
-        return send{{#if m.create.onAggregate}}{{aggregate.className}}Form{{else}}{{capitalize m.create.method}}{{/if}}(request, reply, 422, { form, errors: fieldErrors(error.issues) });
-      }
-      throw error;
-    }
   });
-{{~/if}}
-{{~#if m.get}}
+{{~/with}}{{/if}}
+{{~#if plan.get}}
 
-  // {{m.get.method}}: always the form; its fields are disabled without an update method
-  app.get('{{m.ui}}/:id', async (request, reply) => {
+  // {{plan.get.name}}
+  app.get('{{tsxRoute plan.get.route plan}}', async (request, reply) => {
     const id = parseId(request);
-    const {{aggregate.instanceName}} = id == null ? null : await service.{{m.get.method}}(id);
-    if (!{{aggregate.instanceName}}) {
+    const {{plan.instance}} = id == null ? null : await service.{{plan.get.name}}(id);
+    if (!{{plan.instance}}) {
       return notFound(request, reply);
     }
-    return sendHtml(
-      reply,
-      <{{aggregate.className}}FormPage id={ {{~aggregate.instanceName}}.id} form={to{{aggregate.className}}Form({{aggregate.instanceName}})} errors={noErrors} />,
-    );
+{{~#if plan.update}}
+    const form = to{{plan.entity.name}}Form({{plan.instance}});
+    return sendHtml(reply, <{{tsxName (uiPage "form" plan)}}Page id={ {{~plan.instance}}.id} {{#if (tsxShowsAggregate (uiPage "form" plan) plan)}}{{plan.instance}}={ {{~plan.instance~}} } {{/if}}form={form} errors={noErrors} />);
+{{~else}}
+    return sendHtml(reply, <{{tsxName (uiPage "details" plan)}}Page {{plan.instance}}={ {{~plan.instance~}} } />);
+{{~/if}}
   });
 {{~/if}}
-{{~#if m.update}}
-
-  // {{m.update.method}}: PUT (when annotated) and POST, so the form also saves without JavaScript
-  const save = async (request: FastifyRequest, reply: FastifyReply) => {
-    const id = parseId(request);
-    if (id == null) {
-      return notFound(request, reply);
-    }
-    const form = read{{#if m.update.onAggregate}}{{aggregate.className}}{{else}}{{m.update.input}}{{/if}}Form(request.body);
-    try {
-      const updated = await withActor(request.actor, () =>
-        service.{{m.update.method}}(id, to{{#if m.update.onAggregate}}{{aggregate.className}}Write{{else}}{{m.update.input}}{{/if}}(form)),
-      );
-      if (!updated) {
-        return notFound(request, reply);
-      }
-      return redirect(request, reply, {{{m.update.successUrl}}}, {
-        kind: 'success',
-        message: '{{humanize aggregate.className}} saved.',
-      });
-    } catch (error) {
-{{~#each m.update.failures as |failure|}}
-      if (error instanceof {{failure.className}}) {
-        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
-      }
+{{~#each (tsxHandlers plan) as |handler|}}
+{{> templates/partials/handler h=handler command=handler.command plan=plan}}
 {{~/each}}
-{{~#if m.update.hasErrors}}
-      if (error instanceof CommandError) {
-        return rejected(request, reply, id, error.message);
-      }
-{{~/if}}
-      if (error instanceof DomainError) {
-        return send{{aggregate.className}}Form(request, reply, 422, {
-          id,
-          form: {{#if m.update.onAggregate}}form{{else}}await withExisting(id, form){{/if}},
-          errors: fieldErrors(error.issues),
-        });
-      }
-      if (error instanceof ConflictError) {
-        return send{{aggregate.className}}Form(request, reply, 409, {
-          id,
-          form: {{#if m.update.onAggregate}}form{{else}}await withExisting(id, form){{/if}},
-          errors: noErrors,
-          message: 'This {{entityLabel}} was changed by someone else. Reload the page to see the changes.',
-        });
-      }
-      if (error instanceof InvalidTransitionError) {
-        return rejected(request, reply, id, error.message);
-      }
-      throw error;
-    }
-  };
-  app.post('{{m.ui}}/:id', save);
-{{~#if (eq m.update.verb "put")}}
-  app.put('{{m.ui}}/:id', save);
-{{~/if}}
-{{~#unless m.update.onAggregate}}
+{{~#each (tsxEditPages plan) as |page|}}{{#each (tsxRows page) as |row|}}
 
-  /** The aggregate form with the values the user posted over the stored ones. */
-  async function withExisting(id: number, posted: Record<string, string>) {
-{{~#if m.get}}
-    const existing = await service.{{m.get.method}}(id);
-    return { ...(existing ? to{{aggregate.className}}Form(existing) : empty{{aggregate.className}}Form()), ...posted } as {{aggregate.className}}FormProps['form'];
+  // Add or remove a row of `{{row.name}}`: the fieldset again, with what was sent
+  app.post('{{plan.path}}{{uiRowsRoute page row}}', async (request, reply) => {
+    const form = read{{page.form.type}}Form(request.body);
+    const {{row.name}} = changeRows(form.{{row.name}}, request.body, empty{{row.type}}Form);
+    return sendHtml(reply, <{{tsxRowsName page row}} form={ { ...form, {{row.name~}} } } errors={noErrors} />);
+  });
+{{~/each}}{{/each}}
+{{~#each (tsxEditPages plan) as |page|}}
+
+  /** The form again, with its errors: alone for htmx, else the page. */
+  async function send{{tsxName page}}(request: FastifyRequest, reply: FastifyReply, status: number, props: {{tsxName page}}Props) {
+    if (isHtmx(request)) {
+      return sendHtml(reply, <{{tsxName page}} {...props} />, status);
+    }
+{{~#if (and page.create (tsxShowsAggregate page plan))}}
+    const {{plan.instance}} = props.id == null ? null : await service.{{plan.get.name}}(props.id);
+    return sendHtml(reply, <{{tsxName page}}Page {...props} {{plan.instance}}={ {{~plan.instance~}} } />, status);
+{{~else if (tsxShowsAggregate page plan)}}
+    const {{plan.instance}} = await service.{{plan.get.name}}(props.id);
+    return sendHtml(reply, <{{tsxName page}}Page {...props} {{plan.instance}}={ {{~plan.instance~}} } />, status);
 {{~else}}
-    return posted as unknown as {{aggregate.className}}FormProps['form'];
+    return sendHtml(reply, <{{tsxName page}}Page {...props} />, status);
 {{~/if}}
   }
-{{~/unless}}
-{{~/if}}
-{{~#if m.delete}}
-
-  // {{m.delete.method}}: DELETE (when annotated) and POST <path>/:id/delete, so it also works without JavaScript
-  const remove = async (request: FastifyRequest, reply: FastifyReply) => {
-    const id = parseId(request);
-    if (id == null) {
-      return notFound(request, reply);
-    }
-{{~#if m.delete.hasErrors}}
-    try {
-      await withActor(request.actor, () => service.{{m.delete.method}}(id));
-    } catch (error) {
-{{~#each m.delete.failures as |failure|}}
-      if (error instanceof {{failure.className}}) {
-        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
-      }
-{{~/each}}
-      if (error instanceof CommandError) {
-        return rejected(request, reply, id, error.message);
-      }
-      throw error;
-    }
-{{~else}}
-    await withActor(request.actor, () => service.{{m.delete.method}}(id));
-{{~/if}}
-    return redirect(request, reply, {{{m.delete.successUrl}}}, {
-      kind: 'success',
-      message: '{{humanize aggregate.className}} deleted.',
-    });
-  };
-  app.post('{{m.ui}}/:id/delete', remove);
-{{~#if (eq m.delete.verb "delete")}}
-  app.delete('{{m.ui}}/:id', remove);
-{{~/if}}
-{{~/if}}
-{{~#each m.actions as |action|}}
-
-  // {{action.method}}{{#if action.from}}: only from {{#each action.from as |from|}}{{from}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}
-{{~#if action.input}}
-{{~#if m.get}}
-  app.get('{{m.ui}}/:id/{{action.action}}', async (request, reply) => {
-    const id = parseId(request);
-    const existing = id == null ? null : await service.{{m.get.method}}(id);
-    if (id == null || !existing) {
-      return notFound(request, reply);
-    }
-    if (!isActionAvailable('{{action.action}}', to{{aggregate.className}}Form(existing).{{m.lifecycle.field}})) {
-      return rejected(request, reply, id, '{{action.title}} is not available in this state.');
-    }
-    return sendHtml(reply, <{{action.className}}FormPage id={id} form={empty{{action.input}}Form()} errors={noErrors} />);
-  });
-{{~else}}
-  app.get('{{m.ui}}/:id/{{action.action}}', async (request, reply) => {
-    const id = parseId(request);
-    if (id == null) {
-      return notFound(request, reply);
-    }
-    return sendHtml(reply, <{{action.className}}FormPage id={id} form={empty{{action.input}}Form()} errors={noErrors} />);
-  });
-{{~/if}}
-{{~/if}}
-  const {{action.method}} = async (request: FastifyRequest, reply: FastifyReply) => {
-    const id = parseId(request);
-    if (id == null) {
-      return notFound(request, reply);
-    }
-{{~#if action.input}}
-    const form = read{{action.input}}Form(request.body);
-{{~/if}}
-    try {
-      {{#if action.returnsAggregate}}const result = {{/if}}await withActor(request.actor, () =>
-        service.{{action.method}}(id{{#if action.input}}, to{{action.input}}(form){{/if}}),
-      );
-{{~#if action.returnsAggregate}}
-      if (!result) {
-        return notFound(request, reply);
-      }
-      return redirect(request, reply, {{{action.successUrl}}}, {
-        kind: 'success',
-        message: '{{action.title}}: done.',
-      });
-{{~else}}
-      return redirect(request, reply, {{{action.successUrl}}}, {
-        kind: 'success',
-        message: '{{action.title}}: done.',
-      });
-{{~/if}}
-    } catch (error) {
-{{~#each action.failures as |failure|}}
-      if (error instanceof {{failure.className}}) {
-        return redirect(request, reply, {{{failure.url}}}, { kind: 'error', message: error.message });
-      }
-{{~/each}}
-{{~#if action.hasErrors}}
-      if (error instanceof CommandError) {
-        return rejected(request, reply, id, error.message);
-      }
-{{~/if}}
-{{~#if action.input}}
-      if (error instanceof DomainError) {
-        return send{{action.className}}(request, reply, 422, { id, form, errors: fieldErrors(error.issues) });
-      }
-{{~/if}}
-      if (error instanceof InvalidTransitionError) {
-        return rejected(request, reply, id, error.message);
-      }
-      if (error instanceof ConflictError) {
-        return rejected(request, reply, id, 'This {{entityLabel}} was changed by someone else. Try again.');
-      }
-      throw error;
-    }
-  };
-  app.post('{{m.ui}}/:id/{{action.action}}', {{action.method}});
-{{~#if action.extraVerb}}
-  app.{{action.extraVerb}}('{{m.ui}}/:id/{{action.action}}', {{action.method}});
-{{~/if}}
 {{~/each}}
 
-{{~#if lastCollection}}
-
-  // Add or remove rows of a collection; renders the fieldset from the posted form, no service call
-{{~/if}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
-  app.post('{{m.ui}}/form/{{kebabCase field.name}}', async (request, reply) => {
-    const form = changeRows(request, '{{field.name}}');
-    return sendHtml(reply, <{{capitalize field.name}}Fieldset form={form} errors={noErrors} />);
-  });
-{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-  app.post('{{m.ui}}/form/{{kebabCase rel.fieldName}}', async (request, reply) => {
-    const form = changeRows(request, '{{rel.fieldName}}');
-    return sendHtml(reply, <{{capitalize rel.fieldName}}Fieldset form={form} errors={noErrors} />);
-  });
-{{/if}}{{/each}}
   app.setErrorHandler((error, request, reply) => {
-{{~#if m.hasErrors}}
+{{~#if uses.hasErrors}}
     if (error instanceof CommandError) {
-      return sendError(request, reply, {
-        status: 422,
-        title: error.error,
-        message: error.message,
-      });
+      return sendError(request, reply, { status: 422, title: error.error, message: error.message });
     }
 {{~/if}}
     if (error instanceof EventPublishError) {
@@ -393,69 +122,15 @@ export async function {{aggregate.instanceName}}Routes(
       });
     }
     if (error instanceof InvalidTransitionError) {
-      return sendError(request, reply, {
-        status: 409,
-        title: 'Not allowed',
-        message: error.message,
-      });
+      return sendError(request, reply, { status: 409, title: 'Not allowed', message: error.message });
     }
     if (error instanceof DomainError) {
-      return sendError(request, reply, {
-        status: 400,
-        title: 'Bad request',
-        message: error.message,
-      });
+      return sendError(request, reply, { status: 400, title: 'Bad request', message: error.message });
     }
     throw error;
   });
 }
-{{~#if m.flags.aggSend}}
-
-function send{{aggregate.className}}Form(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  status: number,
-  props: {{aggregate.className}}FormProps,
-): FastifyReply {
-  if (isHtmx(request)) {
-    return sendHtml(reply, <{{aggregate.className}}Form {...props} />, status);
-  }
-  return sendHtml(reply, <{{aggregate.className}}FormPage {...props} />, status);
-}
-{{~/if}}
-{{~#each m.forms as |form|}}
-
-function send{{#if (eq form.kind "create")}}{{capitalize form.method}}{{else}}{{form.className}}{{/if}}(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  status: number,
-  props: {{form.className}}FormProps,
-): FastifyReply {
-  if (isHtmx(request)) {
-    return sendHtml(reply, <{{form.className}}Form {...props} />, status);
-  }
-  return sendHtml(reply, <{{form.className}}FormPage {...props} />, status);
-}
-{{~/each}}
-{{~#if lastCollection}}
-
-function changeRows(request: FastifyRequest, collection: Parameters<typeof change{{aggregate.className}}FormRows>[1]) {
-  const body = (request.body ?? {}) as Record<string, unknown>;
-  return change{{aggregate.className}}FormRows(
-    read{{aggregate.className}}Form(body),
-    collection,
-    String(body.op ?? ''),
-    Number(body.index ?? -1),
-  );
-}
-{{~/if}}
-{{~#if m.flags.conflict}}
-
-/** A command the current state does not allow, or a version conflict: back to the form with the reason. */
-function rejected(request: FastifyRequest, reply: FastifyReply, id: number, message: string): FastifyReply {
-  return redirect(request, reply, `{{m.ui}}/${id}`, { kind: 'error', message });
-}
-{{~/if}}
+{{~#if uses.hasId}}
 
 function parseId(request: FastifyRequest): number | null {
   const { id } = request.params as { id: string };
@@ -465,9 +140,10 @@ function parseId(request: FastifyRequest): number | null {
 function notFound(request: FastifyRequest, reply: FastifyReply): FastifyReply {
   return sendError(request, reply, {
     status: 404,
-    title: '{{humanize aggregate.className}} not found',
-    message: 'The {{entityLabel}} does not exist or was deleted.',
+    title: '{{humanize plan.entity.name}} not found',
+    message: 'The {{plan.label}} does not exist or was deleted.',
   });
 }
-{{~/with}}{{/with}}
-{{!-- Fastify routes of a @ui service: queries answer GET, commands POST and redirect. Slot: service. Written once. --}}
+{{~/if}}
+{{~/with}}
+{{!-- Fastify routes of a @ui service. forEach: uiPlans. Written once. --}}

@@ -80,9 +80,9 @@ export function parseEnum<T>(
   return parsed;
 }
 
-/** `null` for a blank value; an issue for something that is not a number. */
-export function parseNumber(issues: Issue[], path: string, value: string): number | null {
-  if (value.trim() === '') {
+/** `null` for a blank value, with an issue if it is required; an issue for something that is not a number. */
+export function parseNumber(issues: Issue[], path: string, value: string, required: boolean): number | null {
+  if (isMissing(issues, path, value, required)) {
     return null;
   }
   const number = Number(value);
@@ -94,8 +94,8 @@ export function parseNumber(issues: Issue[], path: string, value: string): numbe
 }
 
 /** `yyyy-mm-dd` as posted by a date input; `null` for a blank value; an issue for another format. */
-export function parseDate(issues: Issue[], path: string, value: string): string | null {
-  if (value.trim() === '') {
+export function parseDate(issues: Issue[], path: string, value: string, required: boolean): string | null {
+  if (isMissing(issues, path, value, required)) {
     return null;
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
@@ -106,9 +106,9 @@ export function parseDate(issues: Issue[], path: string, value: string): string 
 }
 
 /** A decimal number as a string (`-12.50`, the domain type of a ZDL BigDecimal); `null` for a blank value; an issue for something else. */
-export function parseDecimal(issues: Issue[], path: string, value: string): string | null {
+export function parseDecimal(issues: Issue[], path: string, value: string, required: boolean): string | null {
   const trimmed = value.trim();
-  if (trimmed === '') {
+  if (isMissing(issues, path, value, required)) {
     return null;
   }
   if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
@@ -116,4 +116,58 @@ export function parseDecimal(issues: Issue[], path: string, value: string): stri
     return null;
   }
   return trimmed;
+}
+
+function isMissing(issues: Issue[], path: string, value: string, required: boolean): boolean {
+  if (value.trim() !== '') {
+    return false;
+  }
+  if (required) {
+    issues.push({ path, message: 'is required' });
+  }
+  return true;
+}
+
+export function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** The controls of a group: `contact.name` and `contact.phone` are `{ name, phone }`. */
+export function group(value: FormValue | undefined): FormObject {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+export function rows(value: FormValue | undefined): FormObject[] {
+  return Array.isArray(value)
+    ? value.filter((row): row is FormObject => typeof row === 'object' && !Array.isArray(row))
+    : [];
+}
+
+/** `a, b` -> `['a', 'b']`. */
+export function splitValues(value: string): string[] {
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+}
+
+export function blankToNull(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** True when nothing of a group was filled in. */
+export function isBlank(form: object): boolean {
+  return Object.values(form).every((value) =>
+    typeof value === 'string' ? value.trim() === '' : isBlank(value as object),
+  );
+}
+
+/** The rows after the button of a collection: one more, or without the one of `index`. */
+export function changeRows<T>(rows: readonly T[], body: unknown, empty: () => T): T[] {
+  const { op, index } = (body ?? {}) as Record<string, unknown>;
+  if (op === 'add') {
+    return [...rows, empty()];
+  }
+  return op === 'remove' ? rows.filter((_row, position) => position !== Number(index)) : [...rows];
 }

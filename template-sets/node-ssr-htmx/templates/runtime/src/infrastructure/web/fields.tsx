@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact';
+
 /** Field messages keyed by issue path (`name`, `addresses.0.street`). */
 export type FieldErrors = Readonly<Record<string, string>>;
 
@@ -36,9 +38,17 @@ type FieldProps = {
   disabled?: boolean;
 };
 
-/** `type`: `text` (default), `date` or `number`. */
+/** Any `<input>` with a text: `type` is `text` by default. */
 export function TextField(
-  props: FieldProps & { maxLength?: number; pattern?: string; type?: 'text' | 'date' | 'number' },
+  props: FieldProps & {
+    type?: string;
+    minLength?: number;
+    maxLength?: number;
+    pattern?: string;
+    min?: number;
+    max?: number;
+    step?: string;
+  },
 ) {
   const id = fieldId(props.name);
   const error = props.errors[props.name];
@@ -55,8 +65,12 @@ export function TextField(
         value={props.value}
         required={props.required}
         disabled={props.disabled}
+        minLength={props.minLength}
         maxLength={props.maxLength}
         pattern={props.pattern}
+        min={props.min}
+        max={props.max}
+        step={props.step}
         class={error ? 'input input-error w-full' : 'input w-full'}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
@@ -105,7 +119,7 @@ export function SelectField(
   );
 }
 
-export function TextAreaField(props: FieldProps & { maxLength?: number }) {
+export function TextAreaField(props: FieldProps & { minLength?: number; maxLength?: number }) {
   const id = fieldId(props.name);
   const error = props.errors[props.name];
   return (
@@ -118,6 +132,7 @@ export function TextAreaField(props: FieldProps & { maxLength?: number }) {
         name={props.name}
         required={props.required}
         disabled={props.disabled}
+        minLength={props.minLength}
         maxLength={props.maxLength}
         rows={4}
         class={error ? 'textarea textarea-error w-full' : 'textarea w-full'}
@@ -133,6 +148,98 @@ export function TextAreaField(props: FieldProps & { maxLength?: number }) {
       )}
     </div>
   );
+}
+
+/** `value` is `true` or something else: the browser sends nothing when it is not checked. */
+export function CheckboxField(props: FieldProps) {
+  const id = fieldId(props.name);
+  const error = props.errors[props.name];
+  return (
+    <div class="mb-3">
+      <label class="label" for={id}>
+        <input
+          id={id}
+          name={props.name}
+          type="checkbox"
+          value="true"
+          checked={props.value === 'true'}
+          disabled={props.disabled}
+          class="checkbox"
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+        {props.label}
+      </label>
+      {error && (
+        <p id={`${id}-error`} class="mt-1 text-sm text-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The names of an enum as the options of a select. */
+export function enumOptions(values: object): { value: string; label: string }[] {
+  return Object.keys(values).map((name) => ({ value: name, label: name }));
+}
+
+/** The error of a whole collection: too few or too many rows. */
+export function FieldError(props: { name: string; errors: FieldErrors }) {
+  const error = props.errors[props.name];
+  return error ? <p class="text-sm text-error">{error}</p> : null;
+}
+
+/** Sends the form to add or to remove a row, and puts the collection again in its place. */
+export function RowButton(props: {
+  url: string;
+  op: 'add' | 'remove';
+  index?: number;
+  target: string;
+  children: ComponentChildren;
+}) {
+  return (
+    <button
+      type="button"
+      class={props.op === 'add' ? 'btn btn-sm btn-outline' : 'btn btn-sm btn-ghost'}
+      hx-post={props.url}
+      hx-include="closest form"
+      hx-vals={JSON.stringify({ op: props.op, index: props.index ?? -1 })}
+      hx-target={props.target}
+      hx-swap="outerHTML"
+      hx-disabled-elt="this"
+    >
+      {props.children}
+    </button>
+  );
+}
+
+/** A text box of a search form. */
+export function SearchInput(props: { name: string; label: string; value: string }) {
+  const id = `search-${props.name}`;
+  return (
+    <div>
+      <label class="label mb-1" for={id}>
+        {props.label}
+      </label>
+      <input id={id} name={props.name} type="search" value={props.value} class="input w-full" />
+    </div>
+  );
+}
+
+/** A value of a page that is read, in a `<dl>`. */
+export function Value(props: { label: string; children?: ComponentChildren }) {
+  const isEmpty = props.children == null || props.children === '';
+  return (
+    <div class="mb-3">
+      <dt class="text-sm opacity-70">{props.label}</dt>
+      <dd>{isEmpty ? '—' : props.children}</dd>
+    </div>
+  );
+}
+
+export function yesNo(value: boolean | null): string {
+  return value == null ? '' : value ? 'Yes' : 'No';
 }
 
 /** `PENDING_PAYMENT` -> `Pending payment`. */
