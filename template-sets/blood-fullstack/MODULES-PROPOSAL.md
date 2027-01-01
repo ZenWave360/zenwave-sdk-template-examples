@@ -3,7 +3,7 @@
 **Approved: option A, starting with C. The three steps are done** (see the [README](README.md#several-zdls-in-one-application)). What changed while doing it:
 
 - `migrations()` is in `<module>/migrations.blood`, not in `module.blood`, and it is generated once. `module.blood` is overwritten, so a migration added by hand there would be lost.
-- Each module writes the files of `runtime/` that it uses, with the same bytes as the others, so the application does not need to generate it complete. It writes only the log of the listeners, which a module without events does not have.
+- Each module writes the files of `runtime/` that it uses, with the same bytes as the others, so the application does not need to generate it complete.
 - A listener of another ZDL whose model is not processed by the SDK works, because this set reads only what the ZDL declares.
 
 - `application.zdl` does not name the contracts. A clash between two of them is found by a generated test and at the start.
@@ -84,7 +84,7 @@ Each module generates `<module>/module.blood`:
 | `Apis` | its routes, mounted by the `Apis` of the application | |
 | `migrations()` | its list | in `migrate` |
 
-There are two bundles to provide and not one, because Transfusion wants what publishes inside `with_delivery`.
+There are two bundles to provide and not one, because blood-tx-events wants what publishes inside `with_delivery`.
 
 ### Who owns `main`
 
@@ -92,7 +92,7 @@ The application ZDL. `main`, `migrations` and `apis` need only the names of the 
 
 ```blood
 provide {
-    std.sys.Host, std.tasks.PoolTasks, app.runtime.StderrLog, events.Live, tx.pg.Open(...),
+    std.sys.Host, std.tasks.PoolTasks, crypto.Unaudited, tls.Unaudited, events.log.Stderr, events.Live, tx.pg.Open(...),
     app.orders.Module,
     app.payments.Module,
 } { migrate()?; serve()? }

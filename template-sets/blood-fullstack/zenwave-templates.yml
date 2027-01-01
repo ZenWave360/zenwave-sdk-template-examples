@@ -16,7 +16,6 @@ generators:
       - { slot: single, raw: true, template: templates/runtime/constraints.blood, target: runtime/constraints.blood }
       - { slot: single, raw: true, template: templates/runtime/like.blood, target: runtime/like.blood }
       - { slot: single, raw: true, template: templates/runtime/page.blood, target: runtime/page.blood }
-      - { slot: single, raw: true, template: templates/runtime/log.blood, target: runtime/log.blood, when: '{{#if (hasEvents zdl)}}true{{/if}}' }
       - { slot: single, raw: true, template: templates/runtime/web/problem_app.blood, target: runtime/web/problem_app.blood }
       - { slot: single, raw: true, template: templates/runtime/web/problems.blood, target: runtime/web/problems.blood }
       - { slot: single, raw: true, template: templates/runtime/web/requests.blood, target: runtime/web/requests.blood }
@@ -34,7 +33,7 @@ generators:
       # --- project: it does not need a contract, the ZDL may have only pages
       - { slot: single, template: templates/project/migrations.blood.hbs, target: migrations.blood }
       - { slot: single, template: templates/project/main.blood.hbs, target: main.blood }
-      # the listeners that no program provides; from Transfusion, the same tag as the packages
+      # the listeners that no program provides; from blood-tx-events, the same tag as the packages
       - { slot: single, raw: true, template: templates/project/check_listeners.sh, target: check_listeners.sh, when: '{{#if (hasEvents zdl)}}true{{/if}}' }
       - slot: single
         template: templates/project/apis.blood.hbs
@@ -156,7 +155,6 @@ generators:
     templates:
       - { slot: single, template: templates/module/module.blood.hbs, target: '{{root zdl}}module.blood' }
       - { slot: single, template: templates/module/migrations.blood.hbs, target: '{{root zdl}}migrations.blood', overwrite: false }
-      - { slot: single, raw: true, template: templates/runtime/log.blood, target: runtime/log.blood, when: '{{#if (usesEvents zdl)}}true{{/if}}' }
       - { slot: single, raw: true, template: templates/project/check_listeners.sh, target: check_listeners.sh, when: '{{#if (usesEvents zdl)}}true{{/if}}' }
       - { slot: openApiByApi, template: templates/tests/samples.blood.hbs, target: 'tests/{{root zdl}}samples.blood', when: '{{#if (testModels zdl)}}true{{/if}}' }
 
@@ -282,8 +280,8 @@ generators:
         overwrite: false
       - { slot: single, template: templates/tests/events_tests.blood.hbs, target: 'tests/{{root zdl}}events_tests.blood', when: '{{#if (hasEventTests zdl)}}true{{/if}}', overwrite: false }
 
-  # The application of several modules, from a ZDL that only names them. It writes what names all the modules, and what `main` uses
-  # that a module may not have (the log of the listeners). The rest of runtime/ and web/ comes from the modules.
+  # The application of several modules, from a ZDL that only names them. It writes what names all the modules.
+  # runtime/ and web/ come from the modules.
   application-blood:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
     helpers:
@@ -293,7 +291,6 @@ generators:
       - { slot: single, template: templates/application/main.blood.hbs, target: main.blood }
       - { slot: single, template: templates/application/apis.blood.hbs, target: apis.blood }
       - { slot: single, template: templates/application/migrations.blood.hbs, target: migrations.blood }
-      - { slot: single, raw: true, template: templates/runtime/log.blood, target: runtime/log.blood }
       - { slot: single, raw: true, template: templates/project/check_listeners.sh, target: check_listeners.sh }
       - { slot: single, template: templates/web/layout.blood.hbs, target: web/layout.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}', overwrite: false }
       - { slot: single, template: templates/tests/application.blood.hbs, target: tests/application.blood }

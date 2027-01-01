@@ -50,7 +50,7 @@ pub fn pay_order(id: i64) -> CustomerOrder needs { CommandNeeds } fails { Custom
 }
 
 @derive(tx.Transactional)
-priv fn pay_order_tx(id: i64) -> CustomerOrder needs { CustomerOrderRepository } fails { CustomerOrderError, sql.Error } { pay_order_body(id)? }
+priv fn pay_order_tx(id: i64) -> CustomerOrder needs { CustomerOrderRepository, tx.Current } fails { CustomerOrderError, sql.Error } { pay_order_body(id)? }
 
 pub fn list_orders(page: app.runtime.PageRequest, sort: Vec<CustomerOrderSort>) -> app.runtime.Page<CustomerOrder> needs { CommandNeeds } fails { CustomerOrderError } {
     try { list_orders_tx.in_tx(page, sort)? } catch {

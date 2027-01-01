@@ -38,7 +38,7 @@ pub fn release_shipment(id: i64) -> Shipment needs { CommandNeeds } fails { Ship
 }
 
 @derive(tx.Transactional)
-priv fn release_shipment_tx(id: i64) -> Shipment needs { ShipmentRepository } fails { ShipmentError, sql.Error } { release_shipment_body(id)? }
+priv fn release_shipment_tx(id: i64) -> Shipment needs { ShipmentRepository, tx.Current } fails { ShipmentError, sql.Error } { release_shipment_body(id)? }
 
 pub fn get_shipment(id: i64) -> Option<Shipment> needs { CommandNeeds } fails { ShipmentError } {
     try { get_shipment_body(id)? } catch {

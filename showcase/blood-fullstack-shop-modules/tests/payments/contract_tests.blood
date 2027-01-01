@@ -29,7 +29,7 @@ fn success_status(doc: yaml.Doc, operation: yaml.NodeId) -> str {
 
 /// One line per operation: `post /api/customers 201`.
 fn declared_operations(text: str) -> Vec<str> fails { yaml.Error } {
-    let doc = yaml.parse(text)?
+    let doc = yaml.Doc.parse(text)?
     let lines: Vec<str> = []
     let .Some(root) = doc.root_id() else { return lines }
     let .Some(paths) = doc.get(root, "paths") else { return lines }

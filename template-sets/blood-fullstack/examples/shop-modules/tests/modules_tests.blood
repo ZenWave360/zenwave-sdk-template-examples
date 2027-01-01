@@ -50,7 +50,7 @@ test "each module has its tables and its applied migrations in its schema, and p
 
 /// The next version of the application, where only `orders`, the first one of the list, has a new migration.
 @derive(tx.Transactional)
-priv fn next_version(late: str) needs { sql.Db } fails { sql.Error } {
+priv fn next_version(late: str) needs { sql.Db, tx.Current } fails { sql.Error } {
     let of_orders = app.orders.migrations()
     of_orders.push(sql.Migration { version: of_orders.len().to_i64() + 1, name: "late", up: late.clone() })
     migrate_module(app.orders.SCHEMA, of_orders)?

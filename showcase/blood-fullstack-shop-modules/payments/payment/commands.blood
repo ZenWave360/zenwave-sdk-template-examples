@@ -22,7 +22,7 @@ pub fn request_payment(input: RequestPaymentInput) -> Payment needs { CommandNee
 }
 
 @derive(tx.Transactional)
-priv fn request_payment_tx(input: RequestPaymentInput) -> Payment needs { PaymentRepository } fails { PaymentError, sql.Error } { request_payment_body(input)? }
+priv fn request_payment_tx(input: RequestPaymentInput) -> Payment needs { PaymentRepository, tx.Current } fails { PaymentError, sql.Error } { request_payment_body(input)? }
 
 pub fn receive_payment(id: i64) -> Payment needs { CommandNeeds } fails { PaymentError } {
     try { receive_payment_tx.in_tx(id)? } catch {

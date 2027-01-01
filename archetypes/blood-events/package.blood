@@ -1,14 +1,17 @@
 Package {
     name: "app"
     version: "0.1.0"
-    toolchain: "0.0.25"
+    toolchain: "0.0.29"
     entry: "app.main"
     deps: [
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
-        Dep { name: "tx", source: .Git { url: "https://github.com/ZenWave360/blood-transfusion.git", rev: "v0.1.0", path: "lib/tx" }, caps: [.Clock] }
-        Dep { name: "tx.pg", source: .Git { url: "https://github.com/ZenWave360/blood-transfusion.git", rev: "v0.1.0", path: "lib/tx_pg" }, caps: [.Clock, .Fs, .Net, .Random] }
-        Dep { name: "events", source: .Git { url: "https://github.com/ZenWave360/blood-transfusion.git", rev: "v0.1.0", path: "lib/events" }, caps: [.Clock, .Scheduler] }
+        Dep { name: "tx", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/tx" }, caps: [.Clock] }
+        Dep { name: "tx.pg", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/tx_pg" }, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "events", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/events" }, caps: [.Clock, .Scheduler] }
+        Dep { name: "events.log", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/events_log" }, caps: [.Stdio] }
+        Dep { name: "crypto", source: .Blood, caps: [] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
         Dep { name: "regex", source: .Blood, caps: [] }
         Dep { name: "whatwg", source: .Git { url: "https://github.com/jamesward/blood-html.git", rev: "6e2ab5efcdd349eca28fed7ff7dc979c12dc5c33" }, caps: [] }
         Dep { name: "html", source: .Blood, caps: [] }
@@ -19,10 +22,9 @@ Package {
         Dep { name: "yaml", source: .Blood, caps: [] }
     ]
     grants: [
-        Grant { via: ["http", "schedule"], caps: [.Clock] }
-        Grant { via: ["http", "tls"], caps: [.Fs] }
-        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
-        Grant { via: ["tx.pg", "sql.pg"], caps: [.Clock, .Fs, .Net, .Random] }
-        Grant { via: ["tx.pg", "pg"], caps: [.Clock, .Fs, .Net, .Random] }
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+        Grant { via: ["tx.pg", "sql.pg"], source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Grant { via: ["tx.pg", "pg"], source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
     ]
 }

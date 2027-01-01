@@ -1,6 +1,6 @@
 /// Extension point: the bodies of the commands. Generated once; regeneration keeps your changes.
 /// The ones that write run inside the transaction that `commands.blood` opens.
-/// Never catch `events.ListenerFailed` here: the event, and what its listener wrote before it failed, would be saved.
+/// Do not catch `events.ListenerFailed` here: after it the transaction can only roll back. `events.try_publish` goes on without the event.
 namespace app.shipment
 
 pub fn prepare_shipment_body(input: PrepareShipmentInput) -> Shipment needs { ShipmentRepository, tx.Current, events.Publisher } fails { ShipmentError, events.ListenerFailed, sql.Error } {

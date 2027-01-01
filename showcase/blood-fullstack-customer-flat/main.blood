@@ -7,7 +7,9 @@ pub fn database_url() -> str needs { std.sys.Env } {
 pub fn main() needs { std.sys.Env } fails { std.sys.IoError, http.RouteConflict, sql.Error } {
     provide {
         std.sys.Host,
-        tx.CommitSignal.None,
+        tx.CommitSignal.Ignore,
+        crypto.Unaudited,
+        tls.Unaudited,
         tx.pg.Open(tx.pg.config(database_url())?),
         app.customer.PostgresCustomers,
         app.customer.api.CustomerApi.Live,

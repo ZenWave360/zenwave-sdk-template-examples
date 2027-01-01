@@ -17,14 +17,5 @@ CREATE TABLE subscription (
     ]
 }
 
-/// Applies the pending migrations. The lock makes a second process (or test) wait for the first one.
-pub fn migrate() needs { sql.Db, tx.Manager } fails { sql.Error } { migrate_locked.in_tx()? }
-
-@derive(tx.Transactional)
-priv fn migrate_locked() needs { sql.Db } fails { sql.Error } {
-    let _ = sql"SELECT 1 AS locked FROM pg_advisory_xact_lock(360)".query_as<LockRow>()?
-    let _ = sql.migrate(migrations())?
-}
-
-@derive(Copy, sql.Row)
-priv struct LockRow { priv locked: i64 }
+/// Applies the pending migrations. A second process (or test) waits for the first one.
+pub fn migrate() needs { sql.Db, tx.Manager } fails { sql.Error } { let _ = tx.pg.migrate(migrations())? }

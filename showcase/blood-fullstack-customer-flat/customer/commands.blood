@@ -19,7 +19,7 @@ pub fn create_customer(input: Customer) -> Customer needs { CommandNeeds } fails
 }
 
 @derive(tx.Transactional)
-priv fn create_customer_tx(input: Customer) -> Customer needs { CustomerRepository } fails { CustomerError, sql.Error } { create_customer_body(input)? }
+priv fn create_customer_tx(input: Customer) -> Customer needs { CustomerRepository, tx.Current } fails { CustomerError, sql.Error } { create_customer_body(input)? }
 
 pub fn get_customer(id: i64) -> Option<Customer> needs { CommandNeeds } fails { CustomerError } {
     try { get_customer_body(id)? } catch {
@@ -41,7 +41,7 @@ pub fn update_customer(id: i64, input: Customer) -> Option<Customer> needs { Com
 }
 
 @derive(tx.Transactional)
-priv fn update_customer_tx(id: i64, input: Customer) -> Option<Customer> needs { CustomerRepository } fails { CustomerError, sql.Error } { update_customer_body(id, input)? }
+priv fn update_customer_tx(id: i64, input: Customer) -> Option<Customer> needs { CustomerRepository, tx.Current } fails { CustomerError, sql.Error } { update_customer_body(id, input)? }
 
 pub fn delete_customer(id: i64) needs { CommandNeeds } fails { CustomerError } {
     try { delete_customer_tx.in_tx(id)? } catch {
@@ -53,7 +53,7 @@ pub fn delete_customer(id: i64) needs { CommandNeeds } fails { CustomerError } {
 }
 
 @derive(tx.Transactional)
-priv fn delete_customer_tx(id: i64) needs { CustomerRepository } fails { CustomerError, sql.Error } { delete_customer_body(id)? }
+priv fn delete_customer_tx(id: i64) needs { CustomerRepository, tx.Current } fails { CustomerError, sql.Error } { delete_customer_body(id)? }
 
 pub fn search_customers(criteria: CustomerSearchCriteria, page: app.runtime.PageRequest, sort: Vec<CustomerSort>) -> app.runtime.Page<Customer> needs { CommandNeeds } fails { CustomerError, app.runtime.InvalidField } {
     criteria.validate()?

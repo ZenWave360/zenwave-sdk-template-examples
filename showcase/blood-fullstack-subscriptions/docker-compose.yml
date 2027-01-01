@@ -14,13 +14,13 @@ services:
 
   blood:
     build: .
-    image: zenwave-blood-dev:0.0.25
+    image: zenwave-blood-dev:0.0.29
     depends_on:
       postgresql:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://postgres:admin123@postgresql:5432/app
-      BLOOD_DB: /blood-store
+      BLOOD_DB: /blood-store/0.0.29   # a version of Blood cannot open the store of another one
     ports: ['127.0.0.1:8080:8080']   # no authentication: only this machine
     volumes:
       - .:/app

@@ -44,7 +44,7 @@ pub fn long_text(length: u64) -> str {
 }
 
 /// What the commands need above the database. The adapters join the transaction that a command has open.
-pub bundle Backend = { tx.CommitSignal.None, app.subscription.PostgresSubscriptions }
+pub bundle Backend = { crypto.Unaudited, tls.Unaudited, tx.CommitSignal.Ignore, app.subscription.PostgresSubscriptions }
 
 /// Runs each statement and then fails if it was an INSERT: the write reached the database and the command fails.
 pub layer FailAfterInsert: sql.Db needs { sql.Db } {
@@ -97,7 +97,7 @@ pub layer FirstInsertWaits: sql.Db needs { sql.Db, Turn } {
 
 /// The URL of an empty database that only this test uses.
 pub fn own_database(name: str) -> str needs { std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error } {
-    provide { tx.CommitSignal.None, tx.pg.Open(tx.pg.config(app.database_url())?) } {
+    provide { crypto.Unaudited, tls.Unaudited, tx.CommitSignal.Ignore, tx.pg.Open(tx.pg.config(app.database_url())?) } {
         sql.exec_script("DROP DATABASE IF EXISTS test_$name WITH (FORCE)")?
         sql.exec_script("CREATE DATABASE test_$name")?
     }
@@ -106,7 +106,7 @@ pub fn own_database(name: str) -> str needs { std.sys.Env, std.sys.Net, std.sys.
 
 /// What one process does when it starts.
 priv fn migrates(url: str) -> Result<(), sql.Error> needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } {
-    try { provide { tx.CommitSignal.None, tx.pg.Open(tx.pg.config(url)?) } { app.migrate()? } }
+    try { provide { crypto.Unaudited, tls.Unaudited, tx.CommitSignal.Ignore, tx.pg.Open(tx.pg.config(url)?) } { app.migrate()? } }
 }
 
 test "several processes that start on an empty database wait for each other" {

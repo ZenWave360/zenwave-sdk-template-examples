@@ -328,6 +328,11 @@ function _method(service, method, model, zdl) {
   const reads = !result.publishes && !result.commits.length;
   result.plain = reads && role === 'get';
   result.transaction = reads && (role === 'search' || role === 'other' && !!result.options.get) ? 'ReadOnly' : 'Transactional';
+  result.writes = result.transaction === 'Transactional';
+  // the option goes on a parameter, so a command without one gets an empty one
+  result.commitOn = result.commits.map(function (x) { return model.error + '.' + x.name; }).join(', ');
+  result.txParams = result.commitOn ? '@tx.Transactional(commit_on: "' + result.commitOn + '") ' + (result.params || '_options: ()') : result.params;
+  result.txArgs = result.commitOn && !result.args ? '()' : result.args;
   _body(result, method, model);
   return result;
 }

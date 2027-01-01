@@ -49,7 +49,7 @@ pub fn customer_order(customer_name: str) -> app.customer_order.api.CustomerOrde
 }
 
 /// What the commands need above the database, but not who publishes. The adapters and the listeners join the transaction that a command has open.
-pub bundle Domain = { app.runtime.StderrLog, events.Live, app.customer_order.PostgresCustomerOrders, app.shipment.PostgresShipments, app.shipment.Listeners }
+pub bundle Domain = { crypto.Unaudited, tls.Unaudited, events.log.Stderr, events.Live, app.customer_order.PostgresCustomerOrders, app.shipment.PostgresShipments, app.shipment.Listeners }
 
 /// The same for a test that does not deliver events: they are stored, and no listener after the commit runs.
 pub bundle Backend = { Domain, events.Publisher.WithoutDelivery }
@@ -115,7 +115,7 @@ pub layer InsertFailsOnce(table: str): sql.Db needs { sql.Db, Turn } {
 
 /// The URL of an empty database that only this test uses.
 pub fn own_database(name: str) -> str needs { std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error } {
-    provide { tx.CommitSignal.None, tx.pg.Open(tx.pg.config(app.database_url())?) } {
+    provide { crypto.Unaudited, tls.Unaudited, tx.CommitSignal.Ignore, tx.pg.Open(tx.pg.config(app.database_url())?) } {
         sql.exec_script("DROP DATABASE IF EXISTS test_$name WITH (FORCE)")?
         sql.exec_script("CREATE DATABASE test_$name")?
     }
@@ -124,7 +124,7 @@ pub fn own_database(name: str) -> str needs { std.sys.Env, std.sys.Net, std.sys.
 
 /// What one process does when it starts.
 priv fn migrates(url: str) -> Result<(), sql.Error> needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } {
-    try { provide { tx.CommitSignal.None, tx.pg.Open(tx.pg.config(url)?) } { app.migrate()? } }
+    try { provide { crypto.Unaudited, tls.Unaudited, tx.CommitSignal.Ignore, tx.pg.Open(tx.pg.config(url)?) } { app.migrate()? } }
 }
 
 test "several processes that start on an empty database wait for each other" {

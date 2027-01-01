@@ -1,13 +1,13 @@
 /// The migrations of the application: the table of the event bus, and the list of each module in its own schema.
 namespace app
 
-/// Applies the pending migrations, all or none. The lock makes a second process (or test) wait for the first one.
-pub fn migrate() needs { sql.Db, tx.Manager } fails { sql.Error } { migrate_locked.in_tx()? }
+/// Applies the pending migrations, all or none. A second process (or test) waits for the first one.
+pub fn migrate() needs { sql.Db, tx.Manager } fails { sql.Error } { migrate_all.in_tx()? }
 
 @derive(tx.Transactional)
-priv fn migrate_locked() needs { sql.Db } fails { sql.Error } {
-    let _ = sql"SELECT 1 AS locked FROM pg_advisory_xact_lock(360)".query_as<LockRow>()?
-    let _ = sql.migrate([sql.Migration { version: 1, name: "events", up: events.SCHEMA_PG }])?
+priv fn migrate_all() needs { sql.Db, tx.Current, tx.Manager } fails { sql.Error } {
+    // It takes the lock, which lasts until the end of this transaction: the modules are also under it.
+    let _ = tx.pg.migrate([sql.Migration { version: 1, name: "events", up: events.SCHEMA_PG }])?
     migrate_module(app.orders.SCHEMA, app.orders.migrations())?
     migrate_module(app.payments.SCHEMA, app.payments.migrations())?
     migrate_module(app.notifications.SCHEMA, app.notifications.migrations())?
@@ -19,6 +19,3 @@ priv fn migrate_module(schema: str, migrations: Vec<sql.Migration>) needs { sql.
     let _ = sql"SELECT set_config('search_path', $schema, true)".scalar<str>()?
     let _ = sql.migrate(migrations)?
 }
-
-@derive(Copy, sql.Row)
-priv struct LockRow { priv locked: i64 }

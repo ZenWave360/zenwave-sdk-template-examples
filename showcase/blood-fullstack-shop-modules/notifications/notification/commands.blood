@@ -19,4 +19,4 @@ pub fn notify_order_placed(input: NotifyOrderPlacedInput) -> Notification needs 
 }
 
 @derive(tx.Transactional)
-priv fn notify_order_placed_tx(input: NotifyOrderPlacedInput) -> Notification needs { NotificationRepository } fails { NotificationError, sql.Error } { notify_order_placed_body(input)? }
+priv fn notify_order_placed_tx(input: NotifyOrderPlacedInput) -> Notification needs { NotificationRepository, tx.Current } fails { NotificationError, sql.Error } { notify_order_placed_body(input)? }

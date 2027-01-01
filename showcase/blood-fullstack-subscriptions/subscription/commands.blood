@@ -20,7 +20,7 @@ pub fn create_subscription(input: SubscribeInput) -> Subscription needs { Comman
 }
 
 @derive(tx.Transactional)
-priv fn create_subscription_tx(input: SubscribeInput) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } { create_subscription_body(input)? }
+priv fn create_subscription_tx(input: SubscribeInput) -> Subscription needs { SubscriptionRepository, tx.Current } fails { SubscriptionError, sql.Error } { create_subscription_body(input)? }
 
 pub fn pause_subscription(id: i64, input: PauseInput) -> Subscription needs { CommandNeeds } fails { SubscriptionError, app.runtime.InvalidField } {
     input.validate()?
@@ -34,7 +34,7 @@ pub fn pause_subscription(id: i64, input: PauseInput) -> Subscription needs { Co
 }
 
 @derive(tx.Transactional)
-priv fn pause_subscription_tx(id: i64, input: PauseInput) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } { pause_subscription_body(id, input)? }
+priv fn pause_subscription_tx(id: i64, input: PauseInput) -> Subscription needs { SubscriptionRepository, tx.Current } fails { SubscriptionError, sql.Error } { pause_subscription_body(id, input)? }
 
 pub fn resume_subscription(id: i64) -> Subscription needs { CommandNeeds } fails { SubscriptionError } {
     try { resume_subscription_tx.in_tx(id)? } catch {
@@ -47,7 +47,7 @@ pub fn resume_subscription(id: i64) -> Subscription needs { CommandNeeds } fails
 }
 
 @derive(tx.Transactional)
-priv fn resume_subscription_tx(id: i64) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } { resume_subscription_body(id)? }
+priv fn resume_subscription_tx(id: i64) -> Subscription needs { SubscriptionRepository, tx.Current } fails { SubscriptionError, sql.Error } { resume_subscription_body(id)? }
 
 pub fn cancel_subscription(id: i64, input: CancelInput) -> Subscription needs { CommandNeeds } fails { SubscriptionError, app.runtime.InvalidField } {
     input.validate()?
@@ -61,7 +61,7 @@ pub fn cancel_subscription(id: i64, input: CancelInput) -> Subscription needs { 
 }
 
 @derive(tx.Transactional)
-priv fn cancel_subscription_tx(id: i64, input: CancelInput) -> Subscription needs { SubscriptionRepository } fails { SubscriptionError, sql.Error } { cancel_subscription_body(id, input)? }
+priv fn cancel_subscription_tx(id: i64, input: CancelInput) -> Subscription needs { SubscriptionRepository, tx.Current } fails { SubscriptionError, sql.Error } { cancel_subscription_body(id, input)? }
 
 pub fn get_subscription(id: i64) -> Option<Subscription> needs { CommandNeeds } fails { SubscriptionError } {
     try { get_subscription_body(id)? } catch {

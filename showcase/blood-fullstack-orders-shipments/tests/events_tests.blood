@@ -62,7 +62,7 @@ test "after the commit the listener runs and its work is stored" {
         provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Domain } {
             app.migrate()?
             let done = delivered(sample("Ada"))?
-            assert done.completion_attempts == 1
+            assert done.attempts == 1
             assert (stored()?, made_by_listener()?) == (1, 1)
             assert sql"SELECT customer_name FROM shipment".scalar<str>()? == "Ada"
         }
@@ -76,7 +76,7 @@ test "a listener that fails does not undo the command, and is tried again" {
             app.migrate()?
             let (ours, theirs, done) = delivered_again(sample("Ada"))?
             assert (ours, theirs) == (1, 0)
-            assert done.completion_attempts == 2 && done.last_error == .Some("app.shipment.ShipmentError.Database")
+            assert done.attempts == 2 && done.last_error == .Some("app.shipment.ShipmentError.Database")
             assert (stored()?, made_by_listener()?) == (1, 1)
         }
     }

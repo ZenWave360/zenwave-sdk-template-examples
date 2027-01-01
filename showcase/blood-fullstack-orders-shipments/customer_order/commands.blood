@@ -39,7 +39,7 @@ pub fn get_order(id: i64) -> Option<CustomerOrder> needs { CommandNeeds } fails 
 
 pub fn pay_order(id: i64, input: PayOrderInput) -> CustomerOrder needs { CommandNeeds } fails { CustomerOrderError, app.runtime.InvalidField } {
     input.validate()?
-    let outcome = try { pay_order_tx.in_tx(id, input)? } catch {
+    try { pay_order_tx.in_tx(id, input)? } catch {
         CustomerOrderError.NotFound => fail .NotFound
         CustomerOrderError.VersionConflict => fail .VersionConflict
         CustomerOrderError.InvalidState => fail .InvalidState
@@ -49,21 +49,11 @@ pub fn pay_order(id: i64, input: PayOrderInput) -> CustomerOrder needs { Command
         events.ListenerFailed { listener, error } => fail .ListenerFailed(events.ListenerFailed { listener: listener.clone(), error: error.clone() })
         e => fail database_failure(e)
     }
-    match move outcome {
-        .Ok(value) => value
-        .Err(e) => fail e
-    }
 }
 
-/// @commitOn: any error that leaves a transactional function rolls it back. So this one returns those errors as a value,
-/// the transaction commits, and the command fails after it.
+/// @commitOn: with these errors the transaction commits, and the command still fails.
 @derive(tx.Transactional)
-priv fn pay_order_tx(id: i64, input: PayOrderInput) -> Result<CustomerOrder, CustomerOrderError> needs { CustomerOrderRepository, tx.Current, events.Publisher, sql.Db, tx.Manager } fails { CustomerOrderError, events.ListenerFailed, sql.Error } {
-    try { .Ok(pay_order_body(id, input)?) } catch {
-        CustomerOrderError.PaymentRefused(v) => .Err(CustomerOrderError.PaymentRefused(v.clone()))
-        e => fail e
-    }
-}
+priv fn pay_order_tx(@tx.Transactional(commit_on: "CustomerOrderError.PaymentRefused") id: i64, input: PayOrderInput) -> CustomerOrder needs { CustomerOrderRepository, tx.Current, events.Publisher, sql.Db, tx.Manager } fails { CustomerOrderError, events.ListenerFailed, sql.Error } { pay_order_body(id, input)? }
 
 pub fn list_orders(page: app.runtime.PageRequest, sort: Vec<CustomerOrderSort>) -> app.runtime.Page<CustomerOrder> needs { CommandNeeds } fails { CustomerOrderError } {
     try { list_orders_tx.in_tx(page, sort)? } catch {

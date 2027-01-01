@@ -1,6 +1,6 @@
 # blood-fullstack
 
-ZenWave SDK template set that generates a full-stack service in [Blood](https://github.com/anomalyco/blood) `0.0.25` from an OpenAPI document and a ZDL model: a REST API, PostgreSQL and HTML pages, written with [blood-html](https://github.com/jamesward/blood-html). [Transfusion](https://github.com/ZenWave360/blood-transfusion) `v0.1.0` gives the transactions and a durable event bus. Architecture, decisions and limits: [ARCHITECTURE.md](ARCHITECTURE.md).
+ZenWave SDK template set that generates a full-stack service in [Blood](https://github.com/anomalyco/blood) `0.0.29` from an OpenAPI document and a ZDL model: a REST API, PostgreSQL and HTML pages, written with [blood-html](https://github.com/jamesward/blood-html). [blood-tx-events](https://github.com/ZenWave360/blood-tx-events) `v0.2.1` gives the transactions and a durable event bus. Architecture, decisions and limits: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Blood is pre-alpha: this set is research, not something to deploy. The generated service has no authentication, so its port is published only on this machine.
 
@@ -84,7 +84,7 @@ Each command that writes is one transaction. `commands.blood` has the public fun
 
 - A command called by another one joins its transaction. A write outside of a transaction fails with `sql.Error.Transaction`.
 - With `@commitOn(SomeError)`, what was saved before that error stays saved, also the events, and the command still fails. This holds when the command opens the transaction. When a listener or another transactional function calls it, the error undoes everything if it leaves that caller.
-- A body needs only the repository, and to publish `tx.Current` and `events.Publisher`. `sql.Db` and `tx.Manager` stay in `commands.blood`: add them to a body only for a nested `in_tx`, as below.
+- A body needs only the repository, and to publish `tx.Current` and `events.Publisher`. `sql.Db` and `tx.Manager` stay in `commands.blood`: add them to a body only for `events.try_publish`, as below, or for a nested `in_tx`.
 
 ## Events
 
@@ -106,25 +106,20 @@ The fields with the same name and type are copied. **The derive is the mode, and
 
 `AfterCommit` runs at least once: after a crash the same event can arrive again, so the command must accept it. A listener that is still a `TODO` is also tried again and then abandoned. Once it is written, `events.retry_abandoned.in_tx(id)` sends that publication again.
 
-`listeners.blood` is generated once, and `listeners_bundle.blood`, which names its functions, always. So a new `@listener` in the ZDL does not compile until you add its function. A listener lists its services one by one: the derive of `v0.1.0` does not accept `CommandNeeds`.
+`listeners.blood` is generated once, and `listeners_bundle.blood`, which names its functions, always. So a new `@listener` in the ZDL does not compile until you add its function. A listener lists its services one by one: its derive does not accept a bundle, such as `CommandNeeds`.
 
 **`ListenerFailed` answers 500.** It says that an `InTransaction` listener refused the event. The publisher cannot tell a rule of the other aggregate from a broken query, so the error is not blamed on the request. To answer something else, match its data (`listener`, `error`) in `_api_live`.
 
-**Do not catch `events.ListenerFailed` alone in a body.** The event, and what the listener wrote before it failed, would be saved with the command. To go on without them, publish in a nested transaction, which is undone alone:
+**Do not catch `events.ListenerFailed` in a body.** The listener may have written half of its work, so the transaction can only roll back: what comes after the `catch` fails with `sql.Error.Transaction`, which is a 500. To go on without the event, use `events.try_publish`:
 
 ```blood
-pub fn place_order_body(input: CustomerOrder) -> CustomerOrder needs { CustomerOrderRepository, tx.Current, events.Publisher, sql.Db, tx.Manager } fails { CustomerOrderError, events.ListenerFailed, sql.Error } {
+pub fn place_order_body(input: CustomerOrder) -> CustomerOrder needs { CustomerOrderRepository, tx.Current, events.Publisher, sql.Db, tx.Manager } fails { CustomerOrderError, sql.Error } {
     let saved = CustomerOrderRepository.insert(input)?
-    try { publish_placed.in_tx(saved)? } catch {
-        events.ListenerFailed { .. } => {} // the order stays; the event and what its listeners wrote do not
-        e => fail e
+    let placed = OrderPlaced { id: saved.id, customer_name: saved.customer_name.clone(), address: saved.address.clone(), quantity: saved.quantity }
+    if events.try_publish(placed)?.result() is .Err(_refused) {
+        // the order stays; the event and what its listeners wrote do not
     }
     saved
-}
-
-@derive(tx.Transactional)
-priv fn publish_placed(saved: CustomerOrder) needs { tx.Current, events.Publisher } fails { events.ListenerFailed, sql.Error } {
-    events.publish(OrderPlaced { id: saved.id, customer_name: saved.customer_name.clone(), address: saved.address.clone(), quantity: saved.quantity })?
 }
 ```
 
@@ -172,7 +167,14 @@ The order does not matter. After a change in a module, generate that module; aft
 
 ### Projects of an earlier version of this set
 
-`_api_live` and `_web_live` are kept, so change `needs { sql.Db }` to `needs { <aggregate>.CommandNeeds }` in their layers, and copy `package.blood` and `package.lock` again. Compare your behaviour tests with new ones: they open the database with `tx.pg.Open`.
+**From Blood 0.0.25 and blood-transfusion v0.1.0.** The library is now called blood-tx-events. Your database does not change. Copy `Dockerfile`, `docker-compose.yml`, `package.blood` and `package.lock` again, from `archetypes/blood` and, with events, the last two from `archetypes/blood-events`. If you added packages, add them again and run `blood pkg lock`. Generate again, and delete `runtime/log.blood`, which nobody uses any more. Then, in the files that are yours:
+
+- **A `catch` of `events.ListenerFailed` around `events.publish`** in a body: the compiler does not find it, and now the command fails. Use [`events.try_publish`](#events).
+- **A function of yours with `@derive(tx.Transactional)`** needs `tx.Current`. The compiler says which one.
+- **`tests/events_tests.blood`**: `completion_attempts` is `attempts`.
+- **A `provide` of your own with `tx.pg.Open`** also needs `crypto.Unaudited` and `tls.Unaudited`, which Blood 0.0.25 used by itself. The tests that provide `app.testing.Backend` or `app.testing.Domain` already have them.
+
+**From before `CommandNeeds`.** `_api_live` and `_web_live` are kept, so change `needs { sql.Db }` to `needs { <aggregate>.CommandNeeds }` in their layers, and copy `package.blood` and `package.lock` again. Compare your behaviour tests with new ones: they open the database with `tx.pg.Open`.
 
 ## Work on the templates
 

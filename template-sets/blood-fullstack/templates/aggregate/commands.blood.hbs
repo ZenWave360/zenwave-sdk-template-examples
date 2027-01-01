@@ -13,7 +13,7 @@ pub fn {{{this.fn}}}({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}
 {{~#if this.checked}}
     {{{this.checked}}}.validate()?
 {{~/if}}
-    {{#if this.commits}}let outcome = {{/if}}try { {{#if this.plain}}{{{this.fn}}}_body({{{this.args}}})?{{else}}{{{this.fn}}}_tx.in_tx({{{this.args}}})?{{/if}} } catch {
+    try { {{#if this.plain}}{{{this.fn}}}_body({{{this.args}}})?{{else}}{{{this.fn}}}_tx.in_tx({{{this.txArgs}}})?{{/if}} } catch {
 {{~#each ../errors}}
         {{{../../error}}}.{{{this.pattern}}} => fail .{{{this.value}}}
 {{~/each}}
@@ -22,32 +22,12 @@ pub fn {{{this.fn}}}({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}
 {{~/if}}
         e => fail database_failure(e)
     }
-{{~#if this.commits}}
-    match move outcome {
-        .Ok(value) => value
-        .Err(e) => fail e
-    }
-{{~/if}}
 }
 {{~#unless this.plain}}
-{{~#if this.commits}}
 
-/// @commitOn: any error that leaves a transactional function rolls it back. So this one returns those errors as a value,
-/// the transaction commits, and the command fails after it.
-@derive(tx.{{{this.transaction}}})
-priv fn {{{this.fn}}}_tx({{{this.params}}}) -> Result<{{#if this.returns}}{{{this.returns}}}{{else}}(){{/if}}, {{{../error}}}> needs { {{{../repository}}}{{#if this.publishes}}, tx.Current, events.Publisher, sql.Db, tx.Manager{{/if}} } fails { {{{../error}}}, {{#if this.publishes}}events.ListenerFailed, {{/if}}sql.Error } {
-    try { .Ok({{{this.fn}}}_body({{{this.args}}})?) } catch {
-{{~#each this.commits}}
-        {{{../../error}}}.{{{this.pattern}}} => .Err({{{../../error}}}.{{{this.value}}})
-{{~/each}}
-        e => fail e
-    }
-}
-{{~else}}
-
-@derive(tx.{{{this.transaction}}})
-priv fn {{{this.fn}}}_tx({{{this.params}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { {{{../repository}}}{{#if this.publishes}}, tx.Current, events.Publisher, sql.Db, tx.Manager{{/if}} } fails { {{{../error}}}, {{#if this.publishes}}events.ListenerFailed, {{/if}}sql.Error } { {{{this.fn}}}_body({{{this.args}}})? }
-{{~/if}}
+{{#if this.commitOn}}/// @commitOn: with these errors the transaction commits, and the command still fails.
+{{/if}}@derive(tx.{{{this.transaction}}})
+priv fn {{{this.fn}}}_tx({{{this.txParams}}}){{#if this.returns}} -> {{{this.returns}}}{{/if}} needs { {{{../repository}}}{{#if this.writes}}, tx.Current{{/if}}{{#if this.publishes}}, events.Publisher, sql.Db, tx.Manager{{/if}} } fails { {{{../error}}}, {{#if this.publishes}}events.ListenerFailed, {{/if}}sql.Error } { {{{this.fn}}}_body({{{this.args}}})? }
 {{~/unless}}
 {{~/each}}
 {{~/with}}
