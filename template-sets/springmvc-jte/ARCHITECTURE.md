@@ -160,9 +160,9 @@ Not generated: applied once to a ZenWave Spring project (they are in `archetypes
 
 | Function | By default |
 |---|---|
-| `uiMethodRole(method, service, zdl)` | `zdl.methodRole` |
-| `uiRoute(method, service, zdl)` | the key and `zdl.actionName` |
-| `uiLabel`, `uiTitle`, `uiConfirm`, `uiDone` `(method, service, zdl)` | button, title of its page, question before it, message after it |
+| `uiMethodRole(method, service, zdl)` | `zdl.methodRole`; no screen for what only the system calls |
+| `uiRoute(method, service, zdl)` | the key and `zdl.actionName`; the variables of the key go together |
+| `uiLabel`, `uiSubmit`, `uiTitle`, `uiConfirm`, `uiDone` `(method, service, zdl)` | button, the one that sends its form, title of its page, question before it, message after it |
 | `uiNavigation(method, service, zdl)` | `ui.navigation` |
 | `uiControlKind(field)` | `ui.controlKind`: `@widget`, else by type |
 | `uiColumns(method, service, zdl)` | the texts of the aggregate; all the simple fields of an output |
@@ -174,7 +174,8 @@ Section `backend-springmvc-jte`, `ZdlProjectPlugin`. Java is formatted by the SD
 | Template (`templates/`) | `forEach` | Target |
 |---|---|---|
 | `views/list`, `form`, `details`, `command` | `uiPages "<kind>" zdl` | `jte/<page.file>.jte` (extension) |
-| `java/Controller`, `java/FormMapper` | `uiPlans zdl` | `adapters/ui/<S>Controller.java`, `<S>FormMapper.java` (extension) |
+| `java/Controller` | `uiPlans zdl` | `adapters/ui/<S>Controller.java` (extension) |
+| `java/FormMapper` | `javaMapperPlans zdl` | `adapters/ui/<S>FormMapper.java` (extension), only with forms |
 | `java/Views` | `uiPlans zdl` | `adapters/ui/<S>Views.java` |
 | `java/Form` | `javaForms zdl` | `adapters/ui/<S>Form.java`, `<Input>Form.java` |
 | `java/Rules` | `rulesPlans showRules zdl` | `adapters/ui/<S>Rules.java` (extension) |
@@ -197,7 +198,11 @@ Partials: `head` (imports and parameters of a page), `fragments` (the part that 
 - The backend generates the body of the CRUD methods, and throws or leaves a TODO in the others: the pages work when you write them.
 - `@inline` inputs and `@patch` methods, whose service takes other parameters, do not compile. Neither does a `Blob` field in a form.
 - A collection inside a nested type, and a type that contains itself, fail the generation.
-- The search form has the simple fields of the criteria. In the sample backends the search ignores the criteria until you write the query.
+- The buttons of the actions are in the detail page: without a get, an action has its route and its page, and no link to them.
+- After a delete, in a service with neither list nor create, the redirect goes to `<path>`, which has no page: write it, or change `uiNavigation`.
+- The edit form has the fields of the aggregate. If the update takes another input, those that only the input has are not asked for, and those that it does not have are not saved.
+- A `pattern` with a backslash needs two in the ZDL (`\\.`), as in the backend.
+- The search form has the simple fields of the criteria, all as text boxes: `uiControlKind` is not used there. In the sample backends the search ignores the criteria until you write the query.
 - A get must load what its page shows: with `open-in-view: false` a lazy collection fails (`@eager`, or a fetch in the query).
 - Owned rows are replaced on update: their identity is not kept (as the REST adapter does).
 - When the session expires during an htmx request, the login page takes the place of the target.

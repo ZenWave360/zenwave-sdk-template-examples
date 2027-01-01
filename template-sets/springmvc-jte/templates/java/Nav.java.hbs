@@ -13,8 +13,8 @@ public class {{javaNavClass zdl}} implements NavSection {
     public List<Link> links() {
         return List.of(
 {{~#each (uiMenu zdl) as |link|}}
-                new Link("{{link.title}}", "{{{link.path}}}"){{#unless @last}},{{/unless}}
+                new Link({{{javaString link.title}}}, "{{{link.path}}}"){{#unless @last}},{{/unless}}
 {{~/each}});
     }
 }
-{{!-- Menu links, one per @ui service with a list or a create page. Slot: allServices. Regenerated. --}}
+{{!-- Menu links, one per @ui service with a list or a create page. Regenerated. --}}

@@ -53,7 +53,7 @@ generators:
         template: templates/java/Controller.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{plan.name}}Controller.java'
         overwrite: false
-      - forEach: '{{uiPlans zdl}}'
+      - forEach: '{{javaMapperPlans zdl}}'
         as: plan
         template: templates/java/FormMapper.java.hbs
         target: 'src/main/java/{{asPackageFolder layout.adaptersPackage}}/ui/{{plan.name}}FormMapper.java'

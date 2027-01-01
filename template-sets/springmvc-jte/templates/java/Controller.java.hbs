@@ -50,14 +50,14 @@ import org.springframework.web.util.UriUtils;
 public class {{plan.name}}Controller {
 
     private final {{plan.service.name}} {{c.service}};
-{{~#if (or plan.creates plan.update c.views)}}
+{{~#if c.views}}
 
     private final {{plan.name}}FormMapper {{c.mapper}} = {{plan.name}}FormMapper.INSTANCE;
 {{~/if}}
 {{~#if plan.list}}
 
     /** {{plan.list.name}}: bookmarkable GET; only the results when htmx targets them. */
-    @GetMapping
+    @GetMapping{{#if plan.list.route}}("{{plan.list.route}}"){{/if}}
     public String {{plan.list.name}}(
             {{~#if plan.list.input}}@ModelAttribute("criteria") {{plan.list.input}} criteria,{{/if}}
             @PageableDefault(size = 20) Pageable pageable,
@@ -76,7 +76,7 @@ public class {{plan.name}}Controller {
 {{~#if plan.get}}
 
     /** {{plan.get.name}}: {{#if plan.update}}the form with its values{{else}}its values, to read{{/if}}, and the actions that its state allows. */
-    @GetMapping("{{c.key.route}}")
+    @GetMapping("{{plan.get.route}}")
     public String {{plan.get.name}}({{{c.key.pathParams}}}, Model model) {
         var {{plan.instance}} = {{c.service}}.{{plan.get.name}}({{c.key.args}}){{#if plan.get.isOptional}}.orElseThrow({{plan.name}}Controller::notFound){{/if}};
 {{~#if plan.update}}

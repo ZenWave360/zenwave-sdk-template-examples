@@ -1,4 +1,4 @@
-{{> templates/partials/head page=page view="FormView" rows=(jteRows page.form) rules=(rulesOfPage page zdl showRules)}}
+{{> templates/partials/head page=page rows=(jteRows page.form) rules=(rulesOfPage page zdl showRules)}}
 !{var form = view.form();}
 !{var errors = view.errors();}
 !{var title = {{{jteFormTitle page}}};}
@@ -34,9 +34,9 @@
 {{~/each}}
 
     <div class="mt-4 flex gap-2">
-      <button type="submit" class="btn btn-primary">{{#if page.update}}{{page.update.label}}{{else}}Save{{/if}}</button>
+      <button type="submit" class="btn btn-primary">{{#if (jteFormSubmit page)}}${ {{~{jteFormSubmit page}~}} }{{else if page.create}}{{page.create.submit}}{{else}}{{page.update.submit}}{{/if}}</button>
 {{~#if page.plan.list}}
-      <a class="btn btn-ghost" href="{{{jteUrl "" page.plan}}}">Cancel</a>
+      <a class="btn btn-ghost" href="{{{jteListUrl page.plan}}}">Cancel</a>
 {{~/if}}
     </div>
   </form>

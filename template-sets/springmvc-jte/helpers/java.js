@@ -8,13 +8,13 @@ function javaController(plan, zdl, showRules) {
   const form = uiPage('form', plan);
   return {
     service: helpers.naming.asInstanceName(plan.service.name), mapper: helpers.naming.asInstanceName(plan.name) + 'FormMapper',
-    key: key, handlers: handlers, views: plan.pages.filter(function (p) { return p.form && p.kind !== 'details'; }).map(function (p) { return _viewMethod(p, plan, zdl); }),
+    key: key, handlers: handlers, views: _formPages(plan).map(function (p) { return _viewMethod(p, plan, zdl); }),
     form: form, details: uiPage('details', plan), list: uiPage('list', plan),
     rows: _rowHandlers(plan, zdl),
     status: form && form.update && plan.statusField ? javaGetter(plan.statusField) : null,
     hasFlash: moves.some(function (m) { return !m.redirect; }),
     hasSegment: moves.some(function (m) { return m.view.indexOf('segment(') >= 0; }),
-    hasNotFound: !!plan.get || plan.commands.some(function (c) { return c.isOptional; }),
+    hasNotFound: !!(plan.get && plan.get.isOptional) || plan.commands.some(function (c) { return c.isOptional; }),
   };
 }
 
@@ -29,20 +29,35 @@ function javaView(page, zdl) {
   const id = { type: _keyCode(plan, zdl).type, name: 'id' };
   if (page.kind === 'list') {
     const criteria = plan.list.input ? [{ type: plan.list.input, name: 'criteria' }] : [];
-    return { name: 'ListView', params: criteria.concat({ type: 'Page<' + page.row.type + '>', name: 'page' }, { type: 'String', name: 'sort' }) };
+    return { name: javaViewName(page), params: criteria.concat({ type: 'Page<' + page.row.type + '>', name: 'page' }, { type: 'String', name: 'sort' }) };
   }
   if (page.kind === 'details') {
-    return { name: 'DetailsView', params: [{ type: String(plan.entity.className), name: plan.instance }], id: _keyCode(plan, zdl, 'entity'), hasActions: true };
+    return { name: javaViewName(page), params: [{ type: String(plan.entity.className), name: plan.instance }], id: _keyCode(plan, zdl, 'entity'), hasActions: true };
   }
   const isForm = page.kind === 'form';
   const hasKey = isForm ? !!page.update : page.command.key.length > 0;
   const hasStatus = isForm && hasKey && !!plan.statusField;
   return {
-    name: (isForm ? 'Form' : helpers.naming.capitalize(page.name)) + 'View', hasActions: isForm && hasKey, isNew: isForm && hasKey && !!page.create,
+    name: javaViewName(page), hasActions: isForm && hasKey, isNew: isForm && hasKey && !!page.create,
     params: [{ type: javaFormClass(page, plan), name: 'form' }].concat(hasKey ? id : [], { type: 'FormErrors', name: 'errors' },
         hasStatus ? { type: 'String', name: 'status' } : [],
         _selectEnums(page.form).map(function (e) { return { type: 'List<' + e + '>', name: helpers.naming.asInstanceName(e) + 'Options', value: 'List.of(' + e + '.values())' }; })),
   };
+}
+
+/** The name of that record: ListView, FormView, DetailsView, or PauseSubscriptionView for the page of a command. */
+function javaViewName(page) {
+  return helpers.naming.capitalize(page.kind === 'command' ? page.name : page.kind) + 'View';
+}
+
+/** A route with its key replaced, wherever it is: `/{id}/pause` -> `/${view.id()}/pause`. */
+function javaWithKey(route, key) {
+  return String(route).replace(/(\/\{[^}]+\})+/, function () { return key; });
+}
+
+/** The services whose pages have a form: those with a mapper. */
+function javaMapperPlans(zdl) {
+  return uiPlans(zdl).filter(function (plan) { return _formPages(plan).length > 0; });
 }
 
 /** The methods of a view that say if its buttons show, one for each action with @transition: { name, from, condition }. */
@@ -62,7 +77,7 @@ function javaGuard(action, plan) {
 
 /** The mapper between the forms of a service and what its methods take. */
 function javaMapper(plan, zdl) {
-  const forms = plan.pages.filter(function (p) { return p.kind === 'form' || p.kind === 'command'; });
+  const forms = _formPages(plan);
   const methods = {};
   plan.commands.filter(function (c) { return c.input; }).forEach(function (c) {
     const from = javaFormClass(_pageOf(c, plan), plan);
@@ -81,7 +96,7 @@ function javaMapper(plan, zdl) {
 
 /** The enums that the pages of a service use. */
 function javaPlanEnums(plan) {
-  return _distinct(plan.pages.filter(function (p) { return p.form && p.kind !== 'details'; }).flatMap(function (p) { return _selectEnums(p.form); }));
+  return _distinct(_formPages(plan).flatMap(function (p) { return _selectEnums(p.form); }));
 }
 
 /** A Java string, in one line. */
@@ -117,6 +132,10 @@ function javaNavClass(zdl) {
 
 // --- Private
 
+function _formPages(plan) {
+  return plan.pages.filter(function (p) { return p.kind === 'form' || p.kind === 'command'; });
+}
+
 function _distinct(values) {
   return values.filter(function (v, i) { return values.indexOf(v) === i; });
 }
@@ -144,7 +163,6 @@ function _keyCode(plan, zdl, from) {
   const isText = fields.length > 1 || fields[0].type === 'String' || !plan.natural;
   return {
     type: plan.natural ? 'String' : fields[0].type,
-    route: fields.map(function (f) { return '/{' + f.name + '}'; }).join(''),
     params: fields.map(function (f) { return f.type + ' ' + f.name; }).join(', '),
     pathParams: fields.map(function (f) { return '@PathVariable ' + f.type + ' ' + f.name; }).join(', '),
     args: values.join(', '),
@@ -228,18 +246,21 @@ function _failures(command, invalid, plan, zdl) {
 // variables of the current request
 function _move(target, kind, text, command, plan, zdl) {
   const key = _keyCode(plan, zdl, command.key.length > 0 ? null : 'entity');
+  // without a list to go to, a command on one aggregate stays in its page
+  const page = target.page === null && plan.get && command.key.length > 0 && command.role !== 'delete' ? 'details' : target.page;
+  const redirect = target.redirect || target.page === null;
   let view;
-  if (target.page === 'path') {
+  if (page === 'path') {
     view = _pathExpression(target.parts, command, plan);
-  } else if (!target.redirect) { // spec:roadmap/ui-navigation#un-r3
-    view = target.page === 'details' ? plan.get.name + '(' + key.args + ', model)'
+  } else if (!redirect) { // spec:roadmap/ui-navigation#un-r3
+    view = page === 'details' ? plan.get.name + '(' + key.args + ', model)'
         : plan.list.name + '(' + (plan.list.input ? 'new ' + plan.list.input + '(), ' : '') + 'Pageable.ofSize(20), null, null, model)';
-  } else if (target.page === 'details') {
-    view = '"redirect:' + plan.path + '/" + ' + key.path;
+  } else if (page === 'details') {
+    view = ('"redirect:' + plan.path + javaWithKey(plan.get.route, '/" + ' + key.path + ' + "') + '"').replace(/ \+ ""$/, '');
   } else { // the list; without one, the first create page
-    view = '"redirect:' + plan.path + (target.page === null && plan.creates.length > 0 ? plan.creates[0].newRoute : '') + '"';
+    view = '"redirect:' + plan.path + (page === 'list' ? plan.list.route : plan.creates.length > 0 ? plan.creates[0].newRoute : '') + '"';
   }
-  return { redirect: target.redirect || target.page === null, kind: kind, text: text, view: view };
+  return { redirect: redirect, kind: kind, text: text, view: view };
 }
 
 // spec:roadmap/ui-navigation#un-r6: "redirect:/customers/" + segment(purchase.getCustomerId())
@@ -267,7 +288,7 @@ function _open(command, page, plan, key) {
 
 // add and remove a row: one handler for each collection of a page with a form
 function _rowHandlers(plan, zdl) {
-  return plan.pages.filter(function (p) { return p.kind === 'form' || p.kind === 'command'; }).flatMap(function (page) {
+  return _formPages(plan).flatMap(function (page) {
     const className = javaFormClass(page, plan);
     return page.form.items.filter(function (i) { return i.kind === 'rows'; }).map(function (row) {
       return {

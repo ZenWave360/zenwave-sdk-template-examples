@@ -2,12 +2,12 @@
 
 /** A URL of the service as text of an attribute: `/subscriptions/${view.id()}/pause`. */
 function jteUrl(route, plan) {
-  return (plan.pathVars.length > 0 ? '${base}' : plan.path) + _withoutKey(route, '/${view.id()}');
+  return _base(plan) + javaWithKey(route, '/${view.id()}');
 }
 
 /** The same URL as a Java expression: `"/subscriptions/" + view.id() + "/pause"`. */
 function jteUrlValue(route, plan) {
-  const text = (plan.pathVars.length > 0 ? 'base + "' : '"' + plan.path) + _withoutKey(route, '/" + view.id() + "') + '"';
+  const text = (plan.pathVars.length > 0 ? 'base + "' : '"' + plan.path) + javaWithKey(route, '/" + view.id() + "') + '"';
   return text.replace(/ \+ ""$/, '');
 }
 
@@ -15,12 +15,24 @@ function jteUrlValue(route, plan) {
 function jteBackUrl(page) {
   const plan = page.plan;
   const toDetails = plan.get && page.command.key.length > 0;
-  return toDetails ? jteUrl(plan.get.route, plan) : plan.list ? jteUrl('', plan) : null;
+  return toDetails ? jteUrl(plan.get.route, plan) : jteListUrl(plan);
 }
 
-/** The title of the form of the aggregate: one text, or the one of a new and of an existing one. */
+/** The URL of the list, or null without one. */
+function jteListUrl(plan) {
+  return plan.list ? jteUrl(plan.list.route, plan) : null;
+}
+
+/** The title of the form of the aggregate, a Java expression: one text, or the one of a new and of an existing one. */
 function jteFormTitle(page) {
-  return _byNew(page, page.create && '"' + page.createTitle + '"', page.update && '"' + page.updateTitle + '"');
+  return _byNew(page, page.create && javaString(page.create.title), page.update && javaString(page.update.title));
+}
+
+/** The text of the button that sends it: a Java expression when it changes, else `null`, as the one of `create` or `update` is enough. */
+function jteFormSubmit(page) {
+  const create = page.create && javaString(page.create.submit);
+  const update = page.update && javaString(page.update.submit);
+  return create && update && create !== update ? _byNew(page, create, update) : null;
 }
 
 /** The URL where the form of the aggregate is sent. */
@@ -109,7 +121,8 @@ function jteCell(field, row) {
 /** The URL of the detail page of a row, or null without one. */
 function jteRowUrl(page) {
   const row = page.row;
-  return row.key.length === 0 ? null : jteUrl('', page.plan) + row.key.map(function (k) { return '/${' + row.name + '.' + javaGetter(k) + '}'; }).join('');
+  const key = row.key.map(function (k) { return '/${' + row.name + '.' + javaGetter(k) + '}'; }).join('');
+  return row.key.length === 0 ? null : _base(page.plan) + javaWithKey(page.plan.get.route, key);
 }
 
 /** The items of a form that are a collection: a fieldset, or a table in a page that is read. `variable` is the one of a row. */
@@ -132,8 +145,8 @@ function _text(value) {
   return 'FormErrors.text(' + value + ')';
 }
 
-function _withoutKey(route, key) {
-  return String(route).replace(/^(\/\{[^}]+\})+/, key);
+function _base(plan) {
+  return plan.pathVars.length > 0 ? '${base}' : plan.path;
 }
 
 function _byNew(page, create, update) {

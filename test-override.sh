@@ -25,7 +25,8 @@ zw() { # only the contracts and this set
 cp -r "$ROOT/archetypes/$ARCHETYPE/." "$TMP/app/"
 prepare "$TMP/app"
 generate "$TMP/app"
-found=$(grep -rhoE "Mine [a-zA-Z]+" "$TMP/app" --exclude-dir=node_modules | sort -u | tr '\n' ';' || true)
+# the text of a link or a button; a set that writes them in another way has its own OVERRIDE_BUTTON in _generate.config
+found=$(grep -rhoE "${OVERRIDE_BUTTON:->[[:space:]]*Mine [a-zA-Z]+[[:space:]]*</(a|button)>}" "$TMP/app" --exclude-dir=node_modules | sort -u | tr '\n' ';' || true)
 [ -n "$found" ] || { echo "$SET-$MODEL: uiLabel is written again, and no button has the new label" >&2; exit 1; }
-echo "$SET-$MODEL: OK, labels: $found"
+echo "$SET-$MODEL: OK, buttons: $found"
 rm -rf "$TMP"

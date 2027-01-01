@@ -1,4 +1,4 @@
-{{> templates/partials/head page=page view="ListView" texts=true rows=null rules=(rulesOfPage page zdl showRules)}}
+{{> templates/partials/head page=page texts=true rows=null rules=(rulesOfPage page zdl showRules)}}
 {{~#if page.criteria}}
 !{var criteria = view.criteria();}
 {{~/if}}
@@ -35,7 +35,7 @@
     @template.components.pager(page = page)
   </div>
 `;}
-{{#> templates/partials/fragments names=(jteFragments page)}}@template.layout(layout = layout, title = "{{page.title}}", content = @`<div class="mb-4 flex items-center justify-between">
+{{#> templates/partials/fragments names=(jteFragments page)}}@template.layout(layout = layout, title = {{{javaString page.title}}}, content = @`<div class="mb-4 flex items-center justify-between">
     <h1 class="text-2xl font-bold">{{page.title}}</h1>
 {{~#if page.plan.creates}}
     <div class="flex gap-2">
@@ -49,8 +49,8 @@
   <form
     role="search"
     method="get"
-    action="{{{jteUrl "" page.plan}}}"
-    hx-get="{{{jteUrl "" page.plan}}}"
+    action="{{{jteListUrl page.plan}}}"
+    hx-get="{{{jteListUrl page.plan}}}"
     hx-target="#results"
     hx-swap="outerHTML"
     hx-push-url="true"

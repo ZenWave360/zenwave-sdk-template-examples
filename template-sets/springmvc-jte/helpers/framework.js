@@ -12,7 +12,10 @@ function uiMethodRole(method, service, zdl) {
   return onlySystem ? 'other' : helpers.zdl.methodRole(method, service, zdl);
 }
 
-/** The path of a method, without the one of @ui: the key and the action, `/{id}/pause`. The list and the first create have none. */
+/**
+ * The path of a method, without the one of @ui: the key and the action, `/{id}/pause`. The list and the first create have none.
+ * The variables of the key go together, and in the same order: `/view/{year}/{code}` is valid too.
+ */
 function uiRoute(method, service, zdl) {
   const role = uiMethodRole(method, service, zdl);
   const isMain = _isMain(method, role, service, zdl);
@@ -39,8 +42,23 @@ function uiLabel(method, service, zdl) {
   return role === 'update' && _isMain(method, role, service, zdl) ? 'Save' : helpers.naming.humanize(helpers.zdl.actionName({ name: method.name }, service, zdl));
 }
 
-/** The title of the page of a method: `Pause subscription`. */
+/** The text of the button that sends the form of a method: `Save` to create, else the one of its button. */
+function uiSubmit(method, service, zdl) {
+  return uiMethodRole(method, service, zdl) === 'create' ? 'Save' : uiLabel(method, service, zdl);
+}
+
+/** The title of the page of a method: `Subscriptions`, `Subscription`, `Edit subscription`, `Pause subscription`. */
 function uiTitle(method, service, zdl) {
+  const role = uiMethodRole(method, service, zdl);
+  if (role === 'list') {
+    return _serviceTitle(service, zdl);
+  }
+  if (role === 'get') {
+    return helpers.naming.capitalize(_entityLabel(service, zdl));
+  }
+  if (role === 'update' && _isMain(method, role, service, zdl)) {
+    return 'Edit ' + _entityLabel(service, zdl);
+  }
   const label = uiLabel(method, service, zdl);
   const isOfAggregate = String(method.name).toLowerCase().indexOf(String(_entity(service, zdl).name).toLowerCase()) >= 0;
   return isOfAggregate && !label.endsWith(' ' + _entityLabel(service, zdl)) ? label + ' ' + _entityLabel(service, zdl) : label;
@@ -107,7 +125,7 @@ function uiRowsRoute(page, row) {
 /** The links of the menu: the list of each service, else its first create page. A service with neither is not there. */
 function uiMenu(zdl) {
   return uiPlans(zdl).filter(function (plan) { return plan.list || plan.creates.length > 0; }).map(function (plan) {
-    return { title: plan.title, path: plan.path + (plan.list ? '' : plan.creates[0].newRoute) };
+    return { title: plan.list ? plan.list.title : plan.title, path: plan.path + (plan.list ? plan.list.route : plan.creates[0].newRoute) };
   });
 }
 
@@ -121,13 +139,13 @@ function uiMenu(zdl) {
  */
 function uiPlan(service, zdl) {
   const entity = _entity(service, zdl);
-  const name = String(service.name).replace(/Service$/, '') || String(service.name);
+  const name = _serviceName(service);
   const isNamedAfterEntity = name === String(entity.className);
   const methods = Object.values(service.methods).map(function (m) { return _method(m, service, zdl); });
   const ofRole = function (role) { return methods.filter(function (m) { return m.role === role; }); };
   const keyed = methods.filter(function (m) { return m.key.length > 0; });
   const plan = {
-    service: service, name: name, title: helpers.naming.humanize(isNamedAfterEntity ? entity.classNamePlural : name),
+    service: service, name: name, title: _serviceTitle(service, zdl),
     path: String(service.options.ui), pathVars: _variables(service.options.ui),
     folder: isNamedAfterEntity ? String(entity.instanceNamePlural) : helpers.naming.asInstanceName(name),
     entity: entity, instance: String(entity.instanceName), label: _entityLabel(service, zdl), statusField: _statusField(service, zdl),
@@ -158,9 +176,10 @@ function _method(method, service, zdl) {
   }
   item.verb = _verb(method, role);
   item.route = uiRoute(method, service, zdl);
+  item.title = uiTitle(method, service, zdl);
   if (isCommand) {
     item.label = uiLabel(method, service, zdl);
-    item.title = uiTitle(method, service, zdl);
+    item.submit = uiSubmit(method, service, zdl);
     item.confirm = uiConfirm(method, service, zdl);
     item.done = uiDone(method, service, zdl);
     item.navigation = uiNavigation(method, service, zdl);
@@ -180,16 +199,15 @@ function _pages(plan, zdl) {
   const create = plan.creates.filter(function (c) { return c.isAggregateInput; })[0] || null;
   if (plan.list) {
     const criteria = plan.list.input ? helpers.ui.formModel(plan.list.input, zdl).items.filter(function (i) { return i.kind === 'field'; }) : [];
-    add('list', plan.instance + 'List', plan.title, { criteria: criteria, row: _row(plan, zdl) });
+    add('list', plan.instance + 'List', plan.list.title, { criteria: criteria, row: _row(plan, zdl) });
   }
   if (create || plan.update) {
     add('form', plan.instance + 'Form', null, {
       form: helpers.ui.formModel(plan.entity.name, zdl), create: create, update: plan.update,
-      createTitle: create ? create.title : null, updateTitle: plan.update ? 'Edit ' + plan.label : null,
     });
   }
   if (plan.get && !plan.update) {
-    add('details', plan.instance + 'Details', helpers.naming.capitalize(plan.label), { form: helpers.ui.formModel(plan.entity.name, zdl) });
+    add('details', plan.instance + 'Details', plan.get.title, { form: helpers.ui.formModel(plan.entity.name, zdl) });
   }
   plan.commands.filter(function (c) { return c.input && c !== create && c !== plan.update; }).forEach(function (c) {
     add('command', c.name, c.title, { form: helpers.ui.formModel(c.input, zdl), command: c });
@@ -287,6 +305,16 @@ function _entity(service, zdl) {
   const name = service.aggregates[0];
   const aggregate = (zdl.aggregates || {})[name];
   return zdl.entities[aggregate ? aggregate.aggregateRoot : name];
+}
+
+// `Customer` of CustomerService, `StaffDesk` of StaffDeskService
+function _serviceName(service) {
+  return String(service.name).replace(/Service$/, '') || String(service.name);
+}
+
+function _serviceTitle(service, zdl) {
+  const entity = _entity(service, zdl);
+  return helpers.naming.humanize(_serviceName(service) === String(entity.className) ? entity.classNamePlural : _serviceName(service));
 }
 
 function _entityLabel(service, zdl) {

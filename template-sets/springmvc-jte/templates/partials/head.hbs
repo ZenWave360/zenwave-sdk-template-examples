@@ -16,10 +16,10 @@
 @import java.util.List
 {{~/if}}
 @param LayoutModel layout
-@param {{page.plan.name}}Views.{{view}} view
+@param {{page.plan.name}}Views.{{javaViewName page}} view
 {{~#if (jteFragments page)}}
 @param String fragment = null
 {{~/if}}
 {{~#if page.plan.pathVars}}
 !{var base = layout.url("{{page.plan.path}}");}
-{{~/if}}{{!-- Imports and parameters of a page. Params: page, view (its record), rows (of its form), texts (true when it prints values), rules (Java expression or null). --}}
+{{~/if}}{{!-- Imports and parameters of a page. Params: page, rows (of its form), texts (true when it prints values), rules (Java expression or null). `layout` and `zdl` are those of the model. --}}
