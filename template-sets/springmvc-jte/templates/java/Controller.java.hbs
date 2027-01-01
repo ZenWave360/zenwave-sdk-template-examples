@@ -80,7 +80,7 @@ public class {{plan.name}}Controller {
     public String {{plan.get.name}}({{{c.key.pathParams}}}, Model model) {
         var {{plan.instance}} = {{c.service}}.{{plan.get.name}}({{c.key.args}}){{#if plan.get.isOptional}}.orElseThrow({{plan.name}}Controller::notFound){{/if}};
 {{~#if plan.update}}
-        return formView(model, {{c.mapper}}.toForm({{plan.instance}}), {{{c.key.path}}}, null{{#if c.status}}, String.valueOf({{plan.instance}}.{{c.status}}){{/if}});
+        return {{c.editView}}(model, {{c.mapper}}.toForm({{plan.instance}}), {{{c.key.path}}}, null{{#if c.status}}, String.valueOf({{plan.instance}}.{{c.status}}){{/if}});
 {{~else}}
         model.addAttribute("view", new {{plan.name}}Views.DetailsView({{plan.instance}}));
         return "{{c.details.file}}";
@@ -95,7 +95,7 @@ public class {{plan.name}}Controller {
 {{~/each}}
 {{~#each c.views as |view|}}
 
-    /** {{#if (eq view.page.kind "form")}}The form of the {{plan.label}}; the options of its selects are filled in here.{{else}}The page with the form of {{view.page.name}}.{{/if}} */
+    /** {{#if (eq view.page.kind "form")}}The form {{#if view.page.isEdit}}to edit{{else}}of{{/if}} the {{plan.label}}; the options of its selects are filled in here.{{else}}The page with the form of {{view.page.name}}.{{/if}} */
     private String {{view.method}}({{{view.params}}}) {
         model.addAttribute("view", new {{plan.name}}Views.{{view.record}}({{{view.args}}}));
         return "{{view.page.file}}";

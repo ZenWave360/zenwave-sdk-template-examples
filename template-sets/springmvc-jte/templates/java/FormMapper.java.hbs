@@ -22,13 +22,13 @@ import org.mapstruct.factory.Mappers;
 public interface {{plan.name}}FormMapper {
 
     {{plan.name}}FormMapper INSTANCE = Mappers.getMapper({{plan.name}}FormMapper.class);
-{{~#if mapper.toForm}}
+{{~#with mapper.toForm as |to|}}
 
-{{~#each mapper.refs as |ref|}}
+{{~#each to.refs as |ref|}}
     @Mapping(target = "{{ref.name}}", source = "{{ref.relationship}}.id")
 {{~/each}}
-    {{plan.name}}Form toForm({{plan.entity.className}} {{plan.instance}});
-{{~/if}}
+    {{to.className}} toForm({{plan.entity.className}} {{plan.instance}});
+{{~/with}}
 {{~#each mapper.methods as |m|}}
 
 {{~#if m.isAggregate}}

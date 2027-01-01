@@ -112,14 +112,14 @@ function uiPages(kind, zdl) {
   });
 }
 
-/** The page of a kind of one service, or null: its list, its form or its details. */
+/** The page of a kind of one service, or null: its list, its form (the first one, see `_pages`) or its details. */
 function uiPage(kind, plan) {
   return plan.pages.filter(function (page) { return page.kind === kind; })[0] || null;
 }
 
-/** The path where a page adds and removes the rows of a collection: `/form/addresses`, or `/form/setOpeningHours/days` of a command. */
+/** The path where a page adds and removes the rows of a collection: `/form/addresses`, `/form/setOpeningHours/days` of a command. */
 function uiRowsRoute(page, row) {
-  return '/form/' + (page.command ? page.command.name + '/' : '') + row.name;
+  return '/form/' + (page.command ? page.command.name + '/' : page.isEdit ? page.update.name + '/' : '') + row.name;
 }
 
 /** The links of the menu: the list of each service, else its first create page. A service with neither is not there. */
@@ -135,7 +135,8 @@ function uiMenu(zdl) {
  * path      its @ui path, and `pathVars`, the names of its variables
  * key       the fields of the key of its pages, `natural` when it is the natural id
  * list, get, update, creates, actions, commands   its methods by role (`_method`); `actions` are buttons, deletes included
- * pages     the files of its screens: list, form (create and edit the aggregate), details (read only), command (one form each)
+ * pages     the files of its screens: list, form (create and edit the aggregate), details (read only), command (one form each).
+ *           An update that takes an input has a form of its own, `isEdit`, when a create has the one of the aggregate
  */
 function uiPlan(service, zdl) {
   const entity = helpers.ui.aggregate(service, zdl);
@@ -201,10 +202,14 @@ function _pages(plan, zdl) {
     const criteria = plan.list.input ? helpers.ui.formModel(plan.list.input, zdl).items.filter(function (i) { return i.kind === 'field'; }) : [];
     add('list', plan.instance + 'List', plan.list.title, { criteria: criteria, row: _row(plan, zdl) });
   }
+  const isShared = !create || !plan.update || plan.update.isAggregateInput; // one form to create and to edit
   if (create || plan.update) {
     add('form', plan.instance + 'Form', null, {
-      form: helpers.ui.formModel(plan.entity.name, zdl), create: create, update: plan.update,
+      form: helpers.ui.formModel(create ? plan.entity.name : plan.update.input, zdl), create: create, update: isShared ? plan.update : null,
     });
+  }
+  if (!isShared) {
+    add('form', plan.instance + 'Edit', null, { form: helpers.ui.formModel(plan.update.input, zdl), create: null, update: plan.update, isEdit: true });
   }
   if (plan.get && !plan.update) {
     add('details', plan.instance + 'Details', plan.get.title, { form: helpers.ui.formModel(plan.entity.name, zdl) });

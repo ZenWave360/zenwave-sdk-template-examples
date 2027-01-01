@@ -5,13 +5,13 @@ function javaController(plan, zdl, showRules) {
   const key = _keyCode(plan, zdl);
   const handlers = plan.commands.map(function (command) { return _handler(command, plan, key, zdl, showRules); });
   const moves = handlers.flatMap(function (h) { return h.failures.concat(h.success); });
-  const form = uiPage('form', plan);
+  const edit = plan.update ? _pageOf(plan.update, plan) : null;
   return {
     service: helpers.naming.asInstanceName(plan.service.name), mapper: helpers.naming.asInstanceName(plan.name) + 'FormMapper',
     key: key, handlers: handlers, views: _formPages(plan).map(function (p) { return _viewMethod(p, plan, zdl); }),
-    form: form, details: uiPage('details', plan), list: uiPage('list', plan),
+    editView: edit && _viewName(edit), details: uiPage('details', plan), list: uiPage('list', plan),
     rows: _rowHandlers(plan, zdl),
-    status: form && form.update && plan.statusField ? javaGetter(plan.statusField) : null,
+    status: edit && plan.statusField ? javaGetter(plan.statusField) : null,
     hasFlash: moves.some(function (m) { return !m.redirect; }),
     hasSegment: moves.some(function (m) { return m.view.indexOf('segment(') >= 0; }),
     hasNotFound: !!(plan.get && plan.get.isOptional) || plan.commands.some(function (c) { return c.isOptional; }),
@@ -45,9 +45,9 @@ function javaView(page, zdl) {
   };
 }
 
-/** The name of that record: ListView, FormView, DetailsView, or PauseSubscriptionView for the page of a command. */
+/** The name of that record: ListView, FormView, EditView, DetailsView, or PauseSubscriptionView for the page of a command. */
 function javaViewName(page) {
-  return helpers.naming.capitalize(page.kind === 'command' ? page.name : page.kind) + 'View';
+  return helpers.naming.capitalize(page.kind === 'command' ? page.name : page.isEdit ? 'edit' : page.kind) + 'View';
 }
 
 /** A route with its key replaced, wherever it is: `/{id}/pause` -> `/${view.id()}/pause`. */
@@ -86,7 +86,7 @@ function javaMapper(plan, zdl) {
   const aggregateForm = forms.filter(function (p) { return p.form.type === plan.entity.name; })[0];
   const refs = aggregateForm ? aggregateForm.form.items.filter(function (i) { return i.kind === 'ref'; }) : [];
   return {
-    methods: Object.values(methods), toForm: !!plan.update, refs: refs, idType: javaIdType(zdl),
+    methods: Object.values(methods), toForm: plan.update ? _toForm(_pageOf(plan.update, plan), plan, zdl) : null, refs: refs, idType: javaIdType(zdl),
     inputs: _distinct(plan.commands.filter(function (c) { return c.input && !c.isAggregateInput; }).map(function (c) { return c.input; })),
     refTypes: _distinct(refs.map(function (r) { return r.type; })),
     hasObjects: forms.some(function (p) { return p.form.types.length > 0; }),
@@ -174,6 +174,16 @@ function _mapperMethod(command) {
   return command.isAggregateInput ? 'toInput' : 'to' + command.input;
 }
 
+// The method that fills in the form to edit, from the aggregate: { className, refs }. In an input, `customerId` is the id of the
+// relationship `customer`
+function _toForm(page, plan, zdl) {
+  const names = page.form.items.map(function (i) { return i.name; });
+  return {
+    className: javaFormClass(page, plan),
+    refs: helpers.ui.formModel(plan.entity.name, zdl).items.filter(function (i) { return i.kind === 'ref' && names.indexOf(i.name) >= 0; }),
+  };
+}
+
 // the method that puts the view of a page with a form in the model and returns its template
 function _viewMethod(page, plan, zdl) {
   const view = javaView(Object.assign({ plan: plan }, page), zdl);
@@ -187,7 +197,7 @@ function _viewMethod(page, plan, zdl) {
 }
 
 function _viewName(page) {
-  return page.kind === 'form' ? 'formView' : page.name + 'View';
+  return page.isEdit ? 'editView' : page.kind === 'form' ? 'formView' : page.name + 'View';
 }
 
 // the call to that method, in the order of its parameters. `values` are those of a page that is not new: { id, status }
@@ -293,7 +303,7 @@ function _rowHandlers(plan, zdl) {
     return page.form.items.filter(function (i) { return i.kind === 'rows'; }).map(function (row) {
       return {
         row: row, path: uiRowsRoute(page, row), className: className, form: helpers.naming.asInstanceName(className),
-        method: page.kind === 'form' ? row.name : page.name + helpers.naming.capitalize(row.name),
+        method: page.kind === 'form' && !page.isEdit ? row.name : page.name + helpers.naming.capitalize(row.name),
         getter: javaGetter(row.name), view: _showView(page, plan, 'form', null, 'null'),
       };
     });

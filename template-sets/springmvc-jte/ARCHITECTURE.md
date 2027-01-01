@@ -25,7 +25,7 @@ src/main/java/<basePackage>/adapters/ui/
   <S>Form.java            form object of the aggregate, only when a page edits it
   <Input>Form.java        form object of each command input
   <S>FormMapper.java      MapStruct, form <-> service input
-  <S>Views.java           one record per page: ListView, FormView, DetailsView, <Command>View
+  <S>Views.java           one record per page: ListView, FormView, EditView, DetailsView, <Command>View
   <S>Rules.java           only with showRules: the rules that no code enforces yet, one line each
   <Module>Nav.java        menu links of this ZDL (UiNav without modules)
 <shared package>/         one for the application, see "Several modules"
@@ -54,8 +54,8 @@ What each method is comes from its shape, `zdl.methodRole` of the SDK ([the tabl
 |---|---|---|
 | list | `<a>List`: a search form when it has a criteria input, and the results alone for `HX-Target: results` | `GET <path>` |
 | create | the form of the aggregate, or the page of its input | `GET <path>/new`, `POST <path>`; a second one, `/new/<action>` for both |
-| get | `<a>Form` with an update, else `<a>Details` (empty `Optional`: 404) | `GET <path>/{id}` |
-| update | the Save button of `<a>Form` | `POST <path>/{id}`, or the annotated verb |
+| get | the form to edit with an update, else `<a>Details` (empty `Optional`: 404) | `GET <path>/{id}` |
+| update | the Save button of `<a>Form`; when it takes an input, and a create has the form of the aggregate, of `<a>Edit` | `POST <path>/{id}`, or the annotated verb |
 | action with input | a button that opens its page | `GET` and `POST <path>/{id}/<action>` |
 | action without input, delete | a button with `hx-confirm` | `POST <path>/{id}/<action>`, or `DELETE <path>/{id}` with `@delete("/{id}")` |
 
@@ -200,7 +200,7 @@ Partials: `head` (imports and parameters of a page), `fragments` (the part that 
 - A collection inside a nested type, and a type that contains itself, fail the generation.
 - The buttons of the actions are in the detail page: without a get, an action has its route and its page, and no link to them.
 - After a delete, in a service with neither list nor create, the redirect goes to `<path>`, which has no page: write it, or change `uiNavigation`.
-- The edit form has the fields of the aggregate. If the update takes another input, those that only the input has are not asked for, and those that it does not have are not saved.
+- An update that takes an input has a form with its fields, and starts with the values of those that the aggregate also has. The others start empty: the service has no value for them.
 - A `pattern` with a backslash needs two in the ZDL (`\\.`), as in the backend.
 - The search form has the simple fields of the criteria, all as text boxes: `uiControlKind` is not used there. In the sample backends the search ignores the criteria until you write the query.
 - A get must load what its page shows: with `open-in-view: false` a lazy collection fails (`@eager`, or a fetch in the query).

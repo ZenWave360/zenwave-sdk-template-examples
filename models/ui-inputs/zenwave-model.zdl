@@ -1,0 +1,72 @@
+/**
+ * What a form sends and the other models do not have: an update that takes an input and not the aggregate, nested objects
+ * (one required, one optional) and lists of simple values.
+ */
+config {
+    title "UI Inputs"
+    basePackage "com.example.inputs"
+    persistence jpa
+    databaseType postgresql
+    layout CleanHexagonalProjectLayout
+}
+
+enum Season { SPRING, SUMMER, AUTUMN, WINTER }
+
+@aggregate
+entity Product {
+    name String required maxlength(120)
+    /** The update does not change it, so its form does not have it. */
+    price Integer required min(1)
+    notes String maxlength(500)
+    /** Required group. */
+    origin Origin required {
+        country String required maxlength(60)
+        city String maxlength(60)
+    }
+    /** Optional group: all of it, or nothing. */
+    box Box {
+        width Integer required min(1)
+        height Integer required min(1)
+        fragile Boolean
+    }
+    tags String[] maxlength(5)
+    sizes Integer[]
+    seasons Season[]
+}
+
+input ChangeProductInput {
+    name String required maxlength(120)
+    notes String maxlength(500)
+    origin OriginInput required {
+        country String required maxlength(60)
+        city String maxlength(60)
+    }
+    box BoxInput {
+        width Integer required min(1)
+        height Integer required min(1)
+        fragile Boolean
+    }
+    tags String[] maxlength(5)
+    /** Only the input has it: it starts empty. */
+    reason String required maxlength(200)
+}
+
+/** A command with a list that needs a value, and an object. */
+input OrderStockInput {
+    warehouses String[] required minlength(1) maxlength(3)
+    supplier SupplierInput required {
+        name String required maxlength(60)
+        email String maxlength(120)
+    }
+}
+
+@ui("/products")
+service ProductService for (Product) {
+    createProduct(Product) Product
+    getProduct(id) Product?
+    updateProduct(id, ChangeProductInput) Product?
+    orderStock(id, OrderStockInput) Product
+    deleteProduct(id)
+    @paginated
+    listProducts() Product[]
+}
