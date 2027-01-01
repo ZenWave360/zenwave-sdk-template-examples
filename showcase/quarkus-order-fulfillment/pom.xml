@@ -28,7 +28,7 @@
         <openapi.inputSpec>${project.basedir}/src/main/resources/public/apis/openapi.yml</openapi.inputSpec>
 
         <!-- the packages of the generated code: generate.sh (prepare) writes them here -->
-        <openApiModelPackage>app.web.dtos</openApiModelPackage>
+        <openApiModelPackage>io.zenwave360.example.orderfulfillment.web.dtos</openApiModelPackage>
     </properties>
 
     <dependencyManagement>
