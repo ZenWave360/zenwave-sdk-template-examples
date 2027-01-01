@@ -5,8 +5,11 @@
 #   ./check_listeners.sh app.main    one of the programs named here must provide it
 # It does not prove that they run: the compiler says which function provides a listener, not which code runs inside that `provide`.
 # A listener in a test file (*_tests.blood) may be provided only by tests.
+# It goes with one version of the library, which it prints first. When you change the `rev` of the library, copy it again.
 # On Windows, run it in Git Bash. BLOOD is the command to use instead of `blood`.
+version=0.2.1
 blood=${BLOOD:-blood}
+echo "check_listeners.sh $version"
 stop() { printf 'check_listeners: %s\n' "$1" >&2; exit 2; }
 
 # Who uses the names of standard input, one use per line: name, user, kind and place of the user, separated by tabs.

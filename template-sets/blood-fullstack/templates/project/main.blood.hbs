@@ -9,11 +9,13 @@ pub fn main() needs { std.sys.Env } fails { std.sys.IoError, http.RouteConflict,
         std.sys.Host,
 {{~#if hasEvents}}
         std.tasks.PoolTasks,
-        app.runtime.StderrLog,
+        events.log.Stderr,
         events.Live,
 {{~else}}
-        tx.CommitSignal.None,
+        tx.CommitSignal.Ignore,
 {{~/if}}
+        crypto.Unaudited,
+        tls.Unaudited,
         tx.pg.Open(tx.pg.config(database_url())?),
 {{~#each backend}}
         {{{this}}},
