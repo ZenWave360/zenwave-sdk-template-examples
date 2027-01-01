@@ -50,7 +50,13 @@ Each set's `_generate.config` holds its archetype, its models and its generation
 
 ## Requirements
 
-Template sets need ZenWave SDK 2.11 or later (`blood-fullstack`: 2.12; `quarkus`, `nodejs-rest-api` and `node-ssr-htmx`: 2.14). `jbang-catalog.json` at the root defines the `zw` alias (CLI plus the plugins the sets and `generate.sh` use); it shadows a global `zw` alias inside this repo.
+Template sets need ZenWave SDK 2.11 or later (`blood-fullstack`: 2.12; `quarkus`, `nodejs-rest-api` and `node-ssr-htmx`: 2.14). 2.14 is not released yet: use the snapshots. `generate.sh` needs no setup. For the `jbang zw` commands of the docs, create the alias once:
+
+```bash
+jbang alias add --global --name zw snapshots@zenwave360/zenwave-sdk
+```
+
+It has the CLI and its plugins. A local build of the SDK (`mvn install`) is used when it is there.
 
 ## Create a new example
 

@@ -8,7 +8,7 @@ template-sets/springmvc/   zenwave-templates.yml, templates/, README.md, ARCHITE
 
 ## Requirements
 
-ZenWave SDK 2.11 or later (alias `zw` in the repo root `jbang-catalog.json`), jbang, Java 25, Maven, Docker for the integration tests.
+ZenWave SDK 2.11 or later ([alias `zw`](../../README.md#requirements)), jbang, Java 25, Maven, Docker for the integration tests.
 
 ## Use it
 

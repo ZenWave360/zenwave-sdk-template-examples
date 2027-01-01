@@ -8,7 +8,7 @@ template-sets/node-ssr-htmx/   zenwave-templates.yml, templates/, README.md, ARC
 
 ## Requirements
 
-ZenWave SDK 2.14 or later (alias `zw` in the repo root `jbang-catalog.json`), Java 17+, jbang, Node.js 24, Docker for the tests.
+ZenWave SDK 2.14 or later ([alias `zw`](../../README.md#requirements)), Java 17+, jbang, Node.js 24, Docker for the tests.
 
 ## Use it
 

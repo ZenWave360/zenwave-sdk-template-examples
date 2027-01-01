@@ -4,7 +4,7 @@
 #   target  output folder, default: target (gitignored). showcase/ is committed.
 #   set     a folder of template-sets/ with a _generate.config, default: all of them
 #   model   a folder of models/, default: the MODELS of the set's _generate.config
-#   ZW=zwrel ./generate.sh ...   the released CLI (jbang alias), default zw (snapshots)
+#   ZW=release@zenwave360/zenwave-sdk ./generate.sh ...   the released CLI, default the snapshots
 #
 # For each set and model, in <target>/<set>-<model>/:
 #   1. copy archetypes/<ARCHETYPE>/: build files the generated code needs, nothing else
@@ -18,7 +18,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 TARGET="${1:-target}"; ONLY_SET="${2:-}"; ONLY_MODEL="${3:-}"
-ZW="${ZW:-zw}" # jbang alias of the CLI: zw (snapshots), ZW=zwrel ./generate.sh ... for the release
+ZW="${ZW:-snapshots@zenwave360/zenwave-sdk}" # jbang alias of the CLI, from the catalog of the SDK
 case "$TARGET" in /*|?:*) ;; *) TARGET="$ROOT/$TARGET" ;; esac
 
 build() { # $1 archetype, in the project folder
