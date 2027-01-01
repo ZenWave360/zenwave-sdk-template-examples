@@ -1,0 +1,49 @@
+/// Extension point: the pages with the form of the customer. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.customer.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>New customer</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="/customers">
+      {{fields}}
+      <button type="submit">Save</button>
+    </form>
+
+    <p><a href="/customers">Back to the list</a></p>
+    """)
+pub struct NewCustomerPage {
+    pub error: Option<str>,
+    pub fields: CustomerFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Edit customer</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}">
+      <input type="hidden" name="version" value="{{version}}">
+      {{fields}}
+      <button type="submit">Save</button>
+    </form>
+
+    <details>
+      <summary>Delete</summary>
+      <form method="post" action="{{delete_customer_url}}">
+        <p>Delete this customer?</p>
+        <button type="submit">Delete</button>
+      </form>
+    </details>
+
+    <p><a href="/customers">Back to the list</a></p>
+    """)
+pub struct EditCustomerPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub delete_customer_url: html.Url,
+    pub version: i64,
+    pub fields: CustomerFields,
+}

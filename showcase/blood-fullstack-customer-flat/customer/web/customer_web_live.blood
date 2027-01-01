@@ -1,0 +1,107 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no page explains is answered by `app.web.WebApp` with a page.
+namespace app.customer.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer CustomerWeb.Live: CustomerWeb needs { app.customer.CommandNeeds } {
+    fn list(search: CustomerSearch) -> http.Response fails { app.customer.CustomerError, http.Answered } {
+        let found = try {
+            app.customer.search_customers(search.to_criteria()?, app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+        let page = found.number + 1
+        app.web.page(200, "Customers", notice_text(search.notice), whatwg.render(CustomerListPage {
+            search: search.clone(),
+            total: found.total_elements,
+            customers: [CustomerRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn new_form() -> http.Response { new_page(200, .None, CustomerForm.empty()) }
+
+    fn create(form: CustomerForm) -> http.Response fails { app.customer.CustomerError } {
+        try {
+            let saved = app.customer.create_customer(form.to_customer()?)?
+            app.web.see_other("${customer_url(saved.id).as_str()}?notice=createCustomer")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+            e => match explained(e) {
+                .Some(message) => new_page(http.Status.status(e), .Some(message), form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn edit_form(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.customer.CustomerError } {
+        let .Some(found) = app.customer.get_customer(id)? else { fail app.customer.CustomerError.NotFound }
+        edit_page(200, notice_text(query.notice), .None, id, CustomerForm.of(found))
+    }
+
+    fn update(id: i64, form: CustomerForm) -> http.Response fails { app.customer.CustomerError } {
+        try {
+            let .Some(_) = app.customer.update_customer(id, form.to_customer()?)? else { fail app.customer.CustomerError.NotFound }
+            app.web.see_other("${customer_url(id).as_str()}?notice=updateCustomer")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => edit_page(422, .None, .Some(detail), id, form)
+            e => match explained(e) {
+                .Some(message) => edit_page(http.Status.status(e), .None, .Some(message), id, form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn delete_customer(id: i64) -> http.Response fails { app.customer.CustomerError } {
+        try {
+            app.customer.delete_customer(id)?
+            app.web.see_other("/customers?notice=deleteCustomer")
+        } catch {
+            e => match explained(e) {
+                .Some(message) => refused_page(http.Status.status(e), message, id)?
+                .None => fail e
+            }
+        }
+    }
+}
+
+priv fn current(id: i64) -> app.customer.Customer needs { app.customer.CommandNeeds } fails { app.customer.CustomerError } {
+    let .Some(found) = app.customer.get_customer(id)? else { fail app.customer.CustomerError.NotFound }
+    found
+}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: app.customer.CustomerError) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this customer while you were editing it. Open it again to see the current data.")
+        _ => .None
+    }
+}
+
+priv fn edit_page(status: u16, notice: Option<str>, error: Option<str>, id: i64, form: CustomerForm) -> http.Response {
+    app.web.page(status, "Edit customer", notice, whatwg.render(EditCustomerPage {
+        error: error.clone(),
+        url: customer_url(id),
+        delete_customer_url: delete_customer_url(id),
+        version: form.version,
+        fields: CustomerFields { form: form.clone() },
+    }))
+}
+
+/// The page of the customer again, after a command that was refused.
+priv fn refused_page(status: u16, message: str, id: i64) -> http.Response needs { app.customer.CommandNeeds } fails { app.customer.CustomerError } {
+    let found = current(id)?
+    edit_page(status, .None, .Some(message.clone()), id, CustomerForm.of(found))
+}
+
+priv fn new_page(status: u16, error: Option<str>, form: CustomerForm) -> http.Response {
+    app.web.page(status, "New customer", .None, whatwg.render(NewCustomerPage {
+        error: error.clone(),
+        fields: CustomerFields { form: form.clone() },
+    }))
+}

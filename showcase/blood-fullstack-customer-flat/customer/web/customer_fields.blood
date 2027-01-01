@@ -1,0 +1,15 @@
+/// Extension point: the controls of the form of the customer. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.customer.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="name">Name</label>
+    <input id="name" name="name" value="{{form.name}}" required maxlength="254">
+
+    <label for="email">Email</label>
+    <input id="email" name="email" value="{{form.email}}" required maxlength="254">
+    """)
+pub struct CustomerFields {
+    pub form: CustomerForm,
+}
