@@ -1,6 +1,6 @@
 # springmvc-compose (experimental, parked)
 
-Track B of the owner brief "Typed Server-Side Rendering and Interactive Components": the `springmvc` / `springmvc-jte` Customer UI with **Compose HTML** (Kotlin, server-side rendering, selective hydration) on the same Java backend. No HTMX. A golden sample first; no template set until it has been evaluated.
+Track B of the owner brief "Typed Server-Side Rendering and Interactive Components": the `springmvc-jte` Customer UI with **Compose HTML** (Kotlin, server-side rendering, selective hydration) on the same Java backend. No HTMX. A golden sample first; no template set until it has been evaluated.
 
 **Status (2026-12-10): parked** until `spring-compose-html` is published. Nothing is built yet; this page keeps what was found.
 

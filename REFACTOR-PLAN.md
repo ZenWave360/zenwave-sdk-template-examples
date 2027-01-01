@@ -40,7 +40,6 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 |---|---|
 | nodejs-rest-api | customer |
 | node-ssr-htmx | customer, subscriptions |
-| springmvc | customer, ui-controls, subscriptions |
 | springmvc-jte | customer, ui-controls, subscriptions |
 | quarkus | order-fulfillment, orders-cross-module-listeners |
 
@@ -55,12 +54,12 @@ A bash file `generate.sh` sources: `ARCHETYPE=...`, `MODELS="..."`, and a `gener
 ## UI for non-CRUD methods (agreed)
 
 - Each method of a `@ui` service is a query or a command. No HTTP annotation: no input and a return → `GET`; anything else, or a method with `@transition`, → `POST`. `@get`, `@post`, `@put`, `@delete` override the verb and the path; `PUT`/`DELETE` only with the annotation.
-- Routes: list `GET <path>`; form page `GET <path>/{id}` (always the form, no separate detail page) with the state and the action buttons allowed by the transitions; without an update method the form has no Save and its fields are disabled; create `GET <path>/new` + `POST <path>`; action with input `GET`+`POST <path>/{id}/<action>`; action without input: button with confirmation, `POST <path>/{id}/<action>`. `<action>` is the REST path suffix, else the method name without the entity name, kebab-case (`pauseSubscription` → `pause`).
+- Routes: list `GET <path>`; form page `GET <path>/{id}` (the form, or a page to read it when there is no update method) with the state and the action buttons allowed by the transitions; create `GET <path>/new` + `POST <path>`; action with input `GET`+`POST <path>/{id}/<action>`; action without input: button with confirmation, `POST <path>/{id}/<action>`. `<action>` is the REST path suffix, else the method name without the entity name, kebab-case (`pauseSubscription` → `pause`).
 - `@transition(from)`: a button shows only in its `from` states. The `@lifecycle` field shows as a status badge.
 - Post/Redirect/Get: a command that returns the aggregate redirects to `GET <path>/{id}`; one that returns nothing, to the list. Validation errors re-render the form; a rejected transition redirects to the form page with an error flash.
 
 ## Status
 
-Done: scripts, `_generate.config`, UI for non-CRUD methods in springmvc, springmvc-jte and node-ssr-htmx (contracts generated from the ZDL when a model has none), showcase. SDK gaps 34-39 recorded. Pages compile but were not rendered.
+Done: scripts, `_generate.config`, UI for non-CRUD methods in springmvc-jte and node-ssr-htmx (contracts generated from the ZDL when a model has none), showcase. SDK gaps 34-39 recorded. Pages compile but were not rendered.
 
 The website page "Full-Stack Self-Contained Systems" was updated (uncommitted, for review).

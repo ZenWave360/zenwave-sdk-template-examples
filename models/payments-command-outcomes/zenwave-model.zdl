@@ -1,6 +1,6 @@
 /**
  * Command outcomes: errors in the method union, @commitOn, @success/@failure, primitive and Blob returns.
- * Copy of zenwave-quarkus test-resources zdl/payments-command-outcomes.zdl, plus @ui for the springmvc sets.
+ * Copy of zenwave-quarkus test-resources zdl/payments-command-outcomes.zdl, plus @ui for the sets with a UI.
  * spec:dsl-kotlin/command-outcomes
  */
 config {
@@ -9,7 +9,7 @@ config {
     persistence jpa
     databaseType postgresql
 
-    // match the openapi-generator-maven-plugin of archetypes/spring-boot (springmvc sets)
+    // match the openapi-generator-maven-plugin of archetypes/spring-boot (springmvc-jte)
     openApiApiPackage "{{basePackage}}.adapters.web"
     openApiModelPackage "{{basePackage}}.adapters.web.model"
     openApiModelNameSuffix "DTO"

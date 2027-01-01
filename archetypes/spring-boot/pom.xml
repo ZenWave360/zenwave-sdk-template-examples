@@ -91,7 +91,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
-        <!-- UI (server-side, @ui): Bean Validation, htmx webjar; the view engine comes from a profile: -Pthymeleaf or -Pjte -->
+        <!-- UI (server-side, @ui): Bean Validation, htmx webjar; the view engine comes from the profile -Pjte -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
@@ -532,15 +532,6 @@
 	</build>
 
 	<profiles>
-		<profile>
-			<id>thymeleaf</id>
-			<dependencies>
-				<dependency>
-					<groupId>org.springframework.boot</groupId>
-					<artifactId>spring-boot-starter-thymeleaf</artifactId>
-				</dependency>
-			</dependencies>
-		</profile>
 		<profile>
 			<id>jte</id>
 			<dependencies>

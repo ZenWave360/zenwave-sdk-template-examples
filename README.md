@@ -6,8 +6,7 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 |---|---|---|---|
 | [nodejs-rest-api](template-sets/nodejs-rest-api/) | TypeScript, Fastify, Prisma, PostgreSQL, Kafka/Avro | node | customer |
 | [node-ssr-htmx](template-sets/node-ssr-htmx/) | TypeScript, Fastify, server-rendered TSX (Preact) + htmx, Tailwind/daisyUI, Prisma, Kafka/Avro | node | customer |
-| [springmvc](template-sets/springmvc/) | Java, Spring MVC + Thymeleaf + htmx on the ZenWave Spring backend | spring-boot | customer, ui-controls |
-| [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx; same UI as springmvc | spring-boot | customer, ui-controls |
+| [springmvc-jte](template-sets/springmvc-jte/) | Java, Spring MVC + jte (typed, compiled templates) + htmx on the ZenWave Spring backend | spring-boot | customer, subscriptions, ui-roles, ... |
 | [quarkus](template-sets/quarkus/) | Java, Quarkus: JAX-RS, CDI, Hibernate ORM, MapStruct, SmallRye Kafka | quarkus | order-fulfillment, customer-address-relational, ... |
 | [blood-fullstack](template-sets/blood-fullstack/) | Blood (pre-alpha, research), full stack: REST from OpenAPI, HTML pages with blood-html, PostgreSQL, declarative transactions and a local event bus | blood | customer-flat, customer, ui-controls, subscriptions, orders-shipments, shop-modules (three ZDLs), ... |
 | [exact-spa](template-sets/exact-spa/) | **Experimental.** Contract (Exact, by Expo) and TypeScript: a single-page app with no server, its behaviour generated on every run and its screens once | exact | customer, orders-shipments, ui-rules |
@@ -22,16 +21,22 @@ archetypes/<stack>/    build files and configuration a generated project needs (
 models/<model>/        zenwave-model.zdl and the contracts a stack reads (OpenAPI, AsyncAPI, Avro)
 showcase/<set>-<model>/  generated projects kept in git (see below)
 target/                generated projects (gitignored)
+test-override.sh       checks that a set with a UI can be customised: a function of its framework.js written again
+check-helpers.mjs      checks that no helper file uses the private functions of another
 generate.sh, clean.sh  archetype + model + set -> <target>/<set>-<model>/, generate, compile; remove
 ```
 
 A **template set** is a folder with a `zenwave-templates.yml` manifest, Handlebars templates and JS helpers, run by `ZdlProjectPlugin` (or another plugin) without compiling Java (`templates=<folder>#<section>`). See the SDK references `zenwave-sdk-cli/ZDL-PROJECT.md` and `plugins/backend-application-default/TEMPLATE-SETS.md` and [Customizing Generated Code](https://www.zenwave360.io/docs/zenwave-sdk/customizing-code/).
 
+## Change the screens
+
+Each set with a UI has one file that says which screens it makes of a service with `@ui`, and how they are called: `helpers/framework.js`. The functions have the same names in every set ([TS-R14](https://github.com/ZenWave360/zenwave-specs/blob/main/flows/template-sets.md#ts-r14)). To change one, write it again in a file loaded after it: [an example](template-sets/springmvc-jte/README.md#change-the-screens).
+
 ## Generate and test
 
 ```bash
 ./clean.sh && ./generate.sh                          # every set with every model of its _generate.config, in target/
-./generate.sh target springmvc ui-controls           # one set, one model
+./generate.sh target springmvc-jte ui-controls       # one set, one model
 ./clean.sh target quarkus                            # remove only that set's projects
 ./clean.sh showcase springmvc-jte subscriptions && ./generate.sh showcase springmvc-jte subscriptions   # refresh a showcase
 ```
@@ -50,7 +55,7 @@ Each set's `_generate.config` holds its archetype, its models and its generation
 
 ## Requirements
 
-Template sets need ZenWave SDK 2.11 or later (`blood-fullstack`: 2.12; `quarkus`, `nodejs-rest-api` and `node-ssr-htmx`: 2.14). 2.14 is not released yet: use the snapshots. `generate.sh` needs no setup. For the `jbang zw` commands of the docs, create the alias once:
+Template sets need ZenWave SDK 2.14 or later. It is not released yet: use the snapshots. `generate.sh` needs no setup. For the `jbang zw` commands of the docs, create the alias once:
 
 ```bash
 jbang alias add --global --name zw snapshots@zenwave360/zenwave-sdk

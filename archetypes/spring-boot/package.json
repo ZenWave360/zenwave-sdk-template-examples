@@ -1,7 +1,7 @@
 {
   "name": "zenwave-springmvc-ui-css",
   "private": true,
-  "description": "Tailwind CSS + daisyUI build for the server-side views (Thymeleaf or jte). Run by frontend-maven-plugin.",
+  "description": "Tailwind CSS + daisyUI build for the server-side views (jte). Run by frontend-maven-plugin.",
   "scripts": {
     "build:css": "tailwindcss -i src/main/frontend/app.css -o target/classes/static/css/app.css --minify",
     "watch:css": "tailwindcss -i src/main/frontend/app.css -o target/classes/static/css/app.css --watch"
