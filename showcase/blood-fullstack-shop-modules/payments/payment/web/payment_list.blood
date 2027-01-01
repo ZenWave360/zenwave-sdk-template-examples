@@ -1,0 +1,40 @@
+/// Extension point: the list of the service. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.payments.payment.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Payments</h1>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Customer name</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each payments as payment}}
+        <tr>
+          <td><a href="{{payment.page_url}}">{{payment.customer_name}}</a></td>
+          <td>{{payment.status}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct PaymentListPage {
+    pub total: i64,
+    pub payments: Vec<PaymentRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}

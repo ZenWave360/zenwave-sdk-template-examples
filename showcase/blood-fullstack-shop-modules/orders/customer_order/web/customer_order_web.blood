@@ -1,0 +1,102 @@
+/// The routes of the pages of CustomerOrder, and what their forms send. `CustomerOrderWeb.Live` implements them.
+namespace app.orders.customer_order.web
+
+@derive(http.Api)
+pub service CustomerOrderWeb {
+    @http.get(path: "/orders")
+    @http.query_struct(search)
+    fn list(search: CustomerOrderSearch) -> http.Response fails { app.orders.customer_order.CustomerOrderError, http.Answered }
+
+    @http.get(path: "/orders/new")
+    fn new_form() -> http.Response
+
+    @http.post(path: "/orders")
+    @http.form(form)
+    fn create(form: CustomerOrderForm) -> http.Response fails { app.orders.customer_order.CustomerOrderError }
+
+    @http.get(path: "/orders/{id}")
+    @http.query_struct(query)
+    fn details(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.orders.customer_order.CustomerOrderError }
+}
+
+/// What a page says after the command of its address, `?notice=...`.
+pub fn notice_text(notice: Option<str>) -> Option<str> {
+    let .Some(name) = notice else { return .None }
+    match name {
+        "placeOrder" => .Some("Place order: done")
+        "failed" => .Some("It could not be done.")
+        _ => .None
+    }
+}
+
+/// What the form sends, as text: a form with a mistake is shown again with what the user wrote.
+/// A field without a default must be in the request, so a page without its control answers 400 and does not erase the value.
+@derive(http.Query, Eq, Show)
+pub struct CustomerOrderForm {
+    pub version: i64 = 0,
+    pub customer_name: str,
+    pub quantity: str,
+}
+
+pub fn CustomerOrderForm.empty() -> CustomerOrderForm {
+    CustomerOrderForm { customer_name: "", quantity: "" }
+}
+
+pub fn CustomerOrderForm.to_customer_order(form: CustomerOrderForm) -> app.orders.customer_order.CustomerOrder fails { app.runtime.InvalidField } {
+    app.orders.customer_order.CustomerOrder {
+        version: form.version,
+        customer_name: form.customer_name.clone(),
+        quantity: app.runtime.web.filled("quantity", app.runtime.web.optional_i32("quantity", form.quantity)?)?,
+    }
+}
+
+/// What the list takes from its address. The number of the page starts at 1.
+@derive(http.Query, Eq, Show)
+pub struct CustomerOrderSearch {
+    pub page: i64 = 1,
+    pub notice: Option<str> = .None,
+}
+
+/// The address of another page of the same list.
+pub fn CustomerOrderSearch.page_url(search: CustomerOrderSearch, page: i64) -> html.Url {
+    let query = http.format_query(CustomerOrderSearch { page, notice: .None, ..search.clone() })
+    html.Url.parse("/orders?$query") ?? html.Url.invalid()
+}
+
+/// A row of the list. Its values are text, ready to show.
+pub struct CustomerOrderRow {
+    pub page_url: html.Url,
+    pub customer_name: str,
+    pub status: str,
+}
+
+pub fn CustomerOrderRow.of(c: app.orders.customer_order.CustomerOrder) -> CustomerOrderRow {
+    CustomerOrderRow {
+        page_url: customer_order_url(c.id),
+        customer_name: c.customer_name.clone(),
+        status: status_label(c.status),
+    }
+}
+
+pub fn customer_order_url(id: i64) -> html.Url { html.Url.parse("/orders/${id}") ?? html.Url.invalid() }
+
+/// What the page of CustomerOrder shows. Its values are text.
+pub struct CustomerOrderDetails {
+    pub customer_name: str,
+    pub quantity: str,
+}
+
+pub fn CustomerOrderDetails.of(c: app.orders.customer_order.CustomerOrder) -> CustomerOrderDetails {
+    CustomerOrderDetails {
+        customer_name: c.customer_name.clone(),
+        quantity: "${c.quantity}",
+    }
+}
+
+pub fn status_label(value: Option<app.orders.customer_order.Status>) -> str {
+    match value {
+        .Some(.PLACED) => "Placed"
+        .Some(.PAID) => "Paid"
+        .None => ""
+    }
+}

@@ -1,0 +1,41 @@
+/// Extension point: the list of the service. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.orders.customer_order.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Customer orders</h1>
+    <p><a href="/orders/new">Place order</a></p>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Customer name</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each customer_orders as customer_order}}
+        <tr>
+          <td><a href="{{customer_order.page_url}}">{{customer_order.customer_name}}</a></td>
+          <td>{{customer_order.status}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct CustomerOrderListPage {
+    pub total: i64,
+    pub customer_orders: Vec<CustomerOrderRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}

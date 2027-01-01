@@ -1,0 +1,15 @@
+/// The HTTP status of each error, for the REST API and for the pages. The answer has the status and its title, never the cause.
+namespace app.payments.payment
+
+impl http.Status for PaymentError {
+    fn status(e: Self) -> u16 {
+        match e {
+            .NotFound => 404
+            .VersionConflict => 409
+            .InvalidState => 409
+            .NotImplemented => 501
+            .ListenerFailed(_) => 500
+            .Database => 500
+        }
+    }
+}

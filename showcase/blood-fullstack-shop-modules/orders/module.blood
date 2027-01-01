@@ -1,0 +1,29 @@
+/// What the module orders gives to the application, which puts it in its `main`. The other modules only use its events and its commands.
+namespace app.orders
+
+/// The PostgreSQL schema with its tables and its own list of migrations.
+pub const SCHEMA: str = "orders"
+
+/// The adapters and the listeners. Provided once, outside the delivery of events.
+pub bundle Module = { app.orders.customer_order.PostgresCustomerOrders, app.orders.customer_order.Listeners }
+
+/// The repositories: what `Http` takes from `Module`, for the `needs` of the function that serves.
+pub bundle Services = { app.orders.customer_order.CustomerOrderRepository }
+
+/// The API and the pages. Provided inside the delivery of events, because they call commands that publish.
+pub bundle Http = { app.orders.customer_order.api.CustomerOrderApi.Live, app.orders.customer_order.web.CustomerOrderWeb.Live, app.orders.Apis.Mounted }
+
+/// All that the module serves. Each one already has its whole path, so all are mounted at the root.
+@derive(http.Api)
+pub service Apis {
+    @http.mount(path: "/")
+    fn customer_order(mut r: http.At<app.orders.customer_order.api.CustomerOrderApi.Http.Routes>) -> http.Response
+
+    @http.mount(path: "/")
+    fn customer_order_web(mut r: http.At<app.orders.customer_order.web.CustomerOrderWeb.Http.Routes>) -> http.Response
+}
+
+pub layer Apis.Mounted: Apis needs { app.orders.customer_order.api.CustomerOrderApi, app.orders.customer_order.web.CustomerOrderWeb } {
+    fn customer_order(mut r: http.At<app.orders.customer_order.api.CustomerOrderApi.Http.Routes>) -> http.Response { app.orders.customer_order.api.CustomerOrderApi.Http.handle(mut r) }
+    fn customer_order_web(mut r: http.At<app.orders.customer_order.web.CustomerOrderWeb.Http.Routes>) -> http.Response { app.orders.customer_order.web.CustomerOrderWeb.Http.handle(mut r) }
+}

@@ -1,0 +1,78 @@
+/// The routes of the pages of Payment, and what their forms send. `PaymentWeb.Live` implements them.
+namespace app.payments.payment.web
+
+@derive(http.Api)
+pub service PaymentWeb {
+    @http.get(path: "/payments")
+    @http.query_struct(search)
+    fn list(search: PaymentSearch) -> http.Response fails { app.payments.payment.PaymentError, http.Answered }
+
+    @http.get(path: "/payments/{id}")
+    @http.query_struct(query)
+    fn details(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.payments.payment.PaymentError }
+
+    @http.post(path: "/payments/{id}/receive")
+    fn receive_payment(id: i64) -> http.Response fails { app.payments.payment.PaymentError }
+}
+
+/// What a page says after the command of its address, `?notice=...`.
+pub fn notice_text(notice: Option<str>) -> Option<str> {
+    let .Some(name) = notice else { return .None }
+    match name {
+        "receivePayment" => .Some("Receive payment: done")
+        "failed" => .Some("It could not be done.")
+        _ => .None
+    }
+}
+
+/// What the list takes from its address. The number of the page starts at 1.
+@derive(http.Query, Eq, Show)
+pub struct PaymentSearch {
+    pub page: i64 = 1,
+    pub notice: Option<str> = .None,
+}
+
+/// The address of another page of the same list.
+pub fn PaymentSearch.page_url(search: PaymentSearch, page: i64) -> html.Url {
+    let query = http.format_query(PaymentSearch { page, notice: .None, ..search.clone() })
+    html.Url.parse("/payments?$query") ?? html.Url.invalid()
+}
+
+/// A row of the list. Its values are text, ready to show.
+pub struct PaymentRow {
+    pub page_url: html.Url,
+    pub customer_name: str,
+    pub status: str,
+}
+
+pub fn PaymentRow.of(c: app.payments.payment.Payment) -> PaymentRow {
+    PaymentRow {
+        page_url: payment_url(c.id),
+        customer_name: c.customer_name.clone(),
+        status: status_label(c.status),
+    }
+}
+
+pub fn payment_url(id: i64) -> html.Url { html.Url.parse("/payments/${id}") ?? html.Url.invalid() }
+pub fn receive_payment_url(id: i64) -> html.Url { html.Url.parse("/payments/${id}/receive") ?? html.Url.invalid() }
+
+/// What the page of Payment shows. Its values are text.
+pub struct PaymentDetails {
+    pub order_id: str,
+    pub customer_name: str,
+}
+
+pub fn PaymentDetails.of(c: app.payments.payment.Payment) -> PaymentDetails {
+    PaymentDetails {
+        order_id: "${c.order_id}",
+        customer_name: c.customer_name.clone(),
+    }
+}
+
+pub fn status_label(value: Option<app.payments.payment.Status>) -> str {
+    match value {
+        .Some(.PENDING) => "Pending"
+        .Some(.RECEIVED) => "Received"
+        .None => ""
+    }
+}

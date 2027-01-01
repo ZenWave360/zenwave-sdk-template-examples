@@ -1,0 +1,12 @@
+/// The events that Payment declares. Whoever publishes one does not know who listens.
+/// They are stored with their full name and as JSON until every listener has finished. After renaming an event, or
+/// changing its fields, the rows of before cannot be delivered.
+namespace app.payments.payment
+
+/// PaymentReceived.
+@derive(Eq, Show, std.Json, events.Event)
+@std.Json(rename_all: "camelCase")
+pub struct PaymentReceived {
+    pub id: i64,
+    pub order_id: i64,
+}

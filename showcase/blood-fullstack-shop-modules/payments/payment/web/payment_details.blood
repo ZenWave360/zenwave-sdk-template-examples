@@ -1,0 +1,36 @@
+/// Extension point: the page to read the payment. It has no form, because the service has no update. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.payments.payment.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Payment</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+    <p>Status: <strong>{{state}}</strong></p>
+
+    <dl>
+      <dt>Order id</dt>
+      <dd id="order_id">{{details.order_id}}</dd>
+      <dt>Customer name</dt>
+      <dd id="customer_name">{{details.customer_name}}</dd>
+    </dl>
+
+    {{#if can_receive_payment}}
+    <details>
+      <summary>Receive</summary>
+      <form method="post" action="{{receive_payment_url}}">
+        <p>Receive this payment?</p>
+        <button type="submit">Receive</button>
+      </form>
+    </details>
+    {{/if}}
+
+    <p><a href="/payments">Back to the list</a></p>
+    """)
+pub struct PaymentDetailsPage {
+    pub error: Option<str>,
+    pub receive_payment_url: html.Url,
+    pub state: str,
+    pub can_receive_payment: bool,
+    pub details: PaymentDetails,
+}

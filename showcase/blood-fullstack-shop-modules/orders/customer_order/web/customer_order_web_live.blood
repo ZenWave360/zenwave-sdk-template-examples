@@ -1,0 +1,68 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no page explains is answered by `app.web.WebApp` with a page.
+namespace app.orders.customer_order.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer CustomerOrderWeb.Live: CustomerOrderWeb needs { app.orders.customer_order.CommandNeeds } {
+    fn list(search: CustomerOrderSearch) -> http.Response fails { app.orders.customer_order.CustomerOrderError, http.Answered } {
+        let found = app.orders.customer_order.list_orders(app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        let page = found.number + 1
+        app.web.page(200, "Customer orders", notice_text(search.notice), whatwg.render(CustomerOrderListPage {
+            total: found.total_elements,
+            customer_orders: [CustomerOrderRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn new_form() -> http.Response { new_page(200, .None, CustomerOrderForm.empty()) }
+
+    fn create(form: CustomerOrderForm) -> http.Response fails { app.orders.customer_order.CustomerOrderError } {
+        try {
+            let saved = app.orders.customer_order.place_order(form.to_customer_order()?)?
+            app.web.see_other("${customer_order_url(saved.id).as_str()}?notice=placeOrder")
+        } catch {
+            app.runtime.InvalidField { detail, .. } => new_page(422, .Some(detail), form)
+            e => match explained(e) {
+                .Some(message) => new_page(http.Status.status(e), .Some(message), form)
+                .None => fail e
+            }
+        }
+    }
+
+    fn details(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.orders.customer_order.CustomerOrderError } {
+        let found = current(id)?
+        details_page(200, notice_text(query.notice), found)
+    }
+}
+
+priv fn current(id: i64) -> app.orders.customer_order.CustomerOrder needs { app.orders.customer_order.CommandNeeds } fails { app.orders.customer_order.CustomerOrderError } {
+    let .Some(found) = app.orders.customer_order.get_order(id)? else { fail app.orders.customer_order.CustomerOrderError.NotFound }
+    found
+}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: app.orders.customer_order.CustomerOrderError) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this customer order while you were editing it. Open it again to see the current data.")
+        .InvalidState => .Some("The customer order is in a state that does not allow it.")
+        _ => .None
+    }
+}
+
+priv fn details_page(status: u16, notice: Option<str>, c: app.orders.customer_order.CustomerOrder) -> http.Response {
+    app.web.page(status, "Customer order", notice, whatwg.render(CustomerOrderDetailsPage {
+        state: status_label(c.status),
+        details: CustomerOrderDetails.of(c),
+    }))
+}
+
+priv fn new_page(status: u16, error: Option<str>, form: CustomerOrderForm) -> http.Response {
+    app.web.page(status, "Place order", .None, whatwg.render(NewCustomerOrderPage {
+        error: error.clone(),
+        fields: CustomerOrderFields { form: form.clone() },
+    }))
+}

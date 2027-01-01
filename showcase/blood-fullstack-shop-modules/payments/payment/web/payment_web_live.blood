@@ -1,0 +1,67 @@
+/// Extension point: from the pages to the commands. Generated once; regeneration keeps your changes.
+/// An error of a command that no page explains is answered by `app.web.WebApp` with a page.
+namespace app.payments.payment.web
+
+const PAGE_SIZE: i64 = 20
+
+pub layer PaymentWeb.Live: PaymentWeb needs { app.payments.payment.CommandNeeds } {
+    fn list(search: PaymentSearch) -> http.Response fails { app.payments.payment.PaymentError, http.Answered } {
+        let found = app.payments.payment.list_payments(app.runtime.web.list_page(search.page, PAGE_SIZE), [])?
+        let page = found.number + 1
+        app.web.page(200, "Payments", notice_text(search.notice), whatwg.render(PaymentListPage {
+            total: found.total_elements,
+            payments: [PaymentRow.of(c) for c in found.content],
+            page,
+            pages: found.total_pages(),
+            previous: if page > 1 { .Some(search.page_url(page - 1)) } else { .None },
+            next: if page < found.total_pages() { .Some(search.page_url(page + 1)) } else { .None },
+        }))
+    }
+
+    fn details(id: i64, query: app.web.NoticeQuery) -> http.Response fails { app.payments.payment.PaymentError } {
+        let found = current(id)?
+        details_page(200, notice_text(query.notice), .None, id, found)
+    }
+
+    fn receive_payment(id: i64) -> http.Response fails { app.payments.payment.PaymentError } {
+        try {
+            let _ = app.payments.payment.receive_payment(id)?
+            app.web.see_other("${payment_url(id).as_str()}?notice=receivePayment")
+        } catch {
+            e => match explained(e) {
+                .Some(message) => refused_page(http.Status.status(e), message, id)?
+                .None => fail e
+            }
+        }
+    }
+}
+
+priv fn current(id: i64) -> app.payments.payment.Payment needs { app.payments.payment.CommandNeeds } fails { app.payments.payment.PaymentError } {
+    let .Some(found) = app.payments.payment.get_payment(id)? else { fail app.payments.payment.PaymentError.NotFound }
+    found
+}
+
+/// What a page says about an error of a command. The others are answered with an error page.
+priv fn explained(e: app.payments.payment.PaymentError) -> Option<str> {
+    match e {
+        .VersionConflict => .Some("Somebody changed this payment while you were editing it. Open it again to see the current data.")
+        .InvalidState => .Some("The payment is in a state that does not allow it.")
+        _ => .None
+    }
+}
+
+priv fn details_page(status: u16, notice: Option<str>, error: Option<str>, id: i64, c: app.payments.payment.Payment) -> http.Response {
+    app.web.page(status, "Payment", notice, whatwg.render(PaymentDetailsPage {
+        error: error.clone(),
+        receive_payment_url: receive_payment_url(id),
+        state: status_label(c.status),
+        can_receive_payment: c.status is .Some(.PENDING),
+        details: PaymentDetails.of(c),
+    }))
+}
+
+/// The page of the payment again, after a command that was refused.
+priv fn refused_page(status: u16, message: str, id: i64) -> http.Response needs { app.payments.payment.CommandNeeds } fails { app.payments.payment.PaymentError } {
+    let found = current(id)?
+    details_page(status, .None, .Some(message.clone()), id, found)
+}
