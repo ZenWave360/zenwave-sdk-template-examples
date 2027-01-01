@@ -1,7 +1,0 @@
-/// Sample data of the tests of this module.
-namespace app.testing.orders
-
-/// A valid customer order.
-pub fn customer_order(customer_name: str) -> app.orders.customer_order.api.CustomerOrderDto {
-    app.orders.customer_order.api.CustomerOrderDto { status: .Some(app.orders.customer_order.Status.PLACED), customer_name: customer_name.clone(), quantity: 7 }
-}
