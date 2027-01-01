@@ -1,0 +1,206 @@
+openapi: 3.0.1
+info:
+  title: "ZenWave Orders Shipments Example"
+  version: 0.0.1
+servers:
+  - description: localhost
+    url: http://localhost:8080/api
+tags:
+  - name: "CustomerOrder"
+  - name: "Shipment"
+
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [CustomerOrder]
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/sort"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOrderPaginated"
+    post:
+      operationId: placeOrder
+      tags: [CustomerOrder]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerOrder"
+      responses:
+        "201":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOrder"
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [CustomerOrder]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOrder"
+  /orders/{id}/payment:
+    put:
+      operationId: payOrder
+      tags: [CustomerOrder]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayOrderInput"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOrder"
+  /shipments:
+    get:
+      operationId: listShipments
+      tags: [Shipment]
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/sort"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShipmentPaginated"
+  /shipments/{id}:
+    get:
+      operationId: getShipment
+      tags: [Shipment]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shipment"
+
+components:
+  schemas:
+    CustomerOrder:
+      type: object
+      x-business-entity: CustomerOrder
+      required: [customerName, address, quantity]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        version: { type: integer }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        customerName: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, minLength: 1, maxLength: 200 }
+        quantity: { type: integer, format: int32, minimum: 1, maximum: 1000 }
+        paymentReference: { type: string, maxLength: 100 }
+    OrderStatus:
+      type: string
+      enum: [PLACED, PAID, PAYMENT_REFUSED]
+    CustomerOrderPaginated:
+      allOf:
+        - $ref: "#/components/schemas/Page"
+        - properties:
+            content:
+              type: array
+              items:
+                $ref: "#/components/schemas/CustomerOrder"
+    PayOrderInput:
+      type: object
+      x-business-entity: PayOrderInput
+      required: [paymentReference]
+      properties:
+        paymentReference: { type: string, minLength: 1, maxLength: 100 }
+    Shipment:
+      type: object
+      x-business-entity: Shipment
+      required: [customerName, address, quantity]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        version: { type: integer }
+        status: { $ref: "#/components/schemas/ShipmentStatus" }
+        customerName: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, minLength: 1, maxLength: 200 }
+        quantity: { type: integer, format: int32, minimum: 1 }
+    ShipmentStatus:
+      type: string
+      enum: [PREPARING, READY]
+    ShipmentPaginated:
+      allOf:
+        - $ref: "#/components/schemas/Page"
+        - properties:
+            content:
+              type: array
+              items:
+                $ref: "#/components/schemas/Shipment"
+    Page:
+      type: object
+      required:
+        - "content"
+        - "totalElements"
+        - "totalPages"
+        - "size"
+        - "number"
+      properties:
+        number:
+          type: integer
+          minimum: 0
+        numberOfElements:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 0
+          maximum: 200
+          multipleOf: 25
+        totalElements:
+          type: integer
+        totalPages:
+          type: integer
+  parameters:
+    page:
+      name: page
+      in: query
+      description: The number of results page
+      schema:
+        type: integer
+        format: int32
+        default: 0
+    limit:
+      name: limit
+      in: query
+      description: The number of results in a single page
+      schema:
+        type: integer
+        format: int32
+        default: 20
+    sort:
+      name: sort
+      in: query
+      description: Sort results by field name and direction (asc or desc)
+      schema:
+        type: array
+        items:
+          type: string

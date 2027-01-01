@@ -8,6 +8,8 @@ Package {
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
         Dep { name: "tx", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/tx" }, caps: [.Clock] }
         Dep { name: "tx.pg", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/tx_pg" }, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "events", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/events" }, caps: [.Clock, .Scheduler] }
+        Dep { name: "events.log", source: .Git { url: "https://github.com/ZenWave360/blood-tx-events.git", rev: "v0.2.1", path: "lib/events_log" }, caps: [.Stdio] }
         Dep { name: "crypto", source: .Blood, caps: [] }
         Dep { name: "tls", source: .Blood, caps: [.Fs] }
         Dep { name: "regex", source: .Blood, caps: [] }

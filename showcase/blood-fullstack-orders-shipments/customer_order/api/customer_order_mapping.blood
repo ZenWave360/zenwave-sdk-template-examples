@@ -1,0 +1,59 @@
+/// Mapping between the schemas of `openapi.yml` and the domain.
+namespace app.customer_order.api
+
+/// `id` is read-only in the contract, so the one in the body is ignored.
+pub fn CustomerOrderDto.to_customer_order(dto: CustomerOrderDto) -> app.customer_order.CustomerOrder {
+    app.customer_order.CustomerOrder {
+        version: dto.version ?? 0,
+        status: dto.status,
+        customer_name: dto.customer_name.clone(),
+        address: dto.address.clone(),
+        quantity: dto.quantity,
+        payment_reference: dto.payment_reference.clone(),
+    }
+}
+
+pub fn CustomerOrderDto.of(c: app.customer_order.CustomerOrder) -> CustomerOrderDto {
+    CustomerOrderDto {
+        id: .Some(c.id),
+        version: .Some(c.version),
+        status: c.status,
+        customer_name: c.customer_name.clone(),
+        address: c.address.clone(),
+        quantity: c.quantity,
+        payment_reference: c.payment_reference.clone(),
+    }
+}
+
+pub fn PayOrderInputDto.to_pay_order_input(dto: PayOrderInputDto) -> app.customer_order.PayOrderInput {
+    app.customer_order.PayOrderInput { payment_reference: dto.payment_reference.clone() }
+}
+
+pub fn CustomerOrderPaginatedDto.of(page: app.runtime.Page<app.customer_order.CustomerOrder>) -> CustomerOrderPaginatedDto {
+    CustomerOrderPaginatedDto {
+        number: page.number,
+        number_of_elements: .Some(page.content.len().to_i64()),
+        size: page.size,
+        total_elements: page.total_elements,
+        total_pages: page.total_pages(),
+        content: [CustomerOrderDto.of(c) for c in page.content],
+    }
+}
+
+pub fn customer_order_sort(items: Vec<str>) -> Vec<app.customer_order.CustomerOrderSort> fails { app.runtime.InvalidField } {
+    let sort: Vec<app.customer_order.CustomerOrderSort> = []
+    for item in items {
+        let (name, direction) = app.runtime.web.sort_item(item)?
+        let field: app.customer_order.CustomerOrderSortField = match name {
+            "id" => .Id
+            "status" => .Status
+            "customerName" => .CustomerName
+            "address" => .Address
+            "quantity" => .Quantity
+            "paymentReference" => .PaymentReference
+            _ => fail app.runtime.invalid_field("sort", "has an unknown field")
+        }
+        sort.push(app.customer_order.CustomerOrderSort { field, direction })
+    }
+    sort
+}

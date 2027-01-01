@@ -1,0 +1,123 @@
+/// Extension point: the pages of Shipment. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.shipment.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Shipments</h1>
+    <p><a href="/shipments/new">New shipment</a></p>
+
+    <table>
+      <caption>{{total}} found</caption>
+      <thead>
+        <tr>
+          <th scope="col">Status</th>
+          <th scope="col">Customer name</th>
+          <th scope="col">Address</th>
+          <th scope="col">Quantity</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each shipments as shipment}}
+        <tr>
+          <td><a href="{{shipment.edit_url}}">{{shipment.status}}</a></td>
+          <td>{{shipment.customer_name}}</td>
+          <td>{{shipment.address}}</td>
+          <td>{{shipment.quantity}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+
+    <nav aria-label="Pages">
+      {{#if previous as url}}<a href="{{url}}" rel="prev">Previous</a>{{/if}}
+      Page {{page}} of {{pages}}
+      {{#if next as url}}<a href="{{url}}" rel="next">Next</a>{{/if}}
+    </nav>
+    """)
+pub struct ShipmentListPage {
+    pub total: i64,
+    pub shipments: Vec<ShipmentRow>,
+    pub page: i64,
+    pub pages: i64,
+    pub previous: Option<html.Url>,
+    pub next: Option<html.Url>,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>New shipment</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="/shipments">
+      {{fields}}
+      <button type="submit">Create</button>
+    </form>
+
+    <p><a href="/shipments">Back to the list</a></p>
+    """)
+pub struct NewShipmentPage {
+    pub error: Option<str>,
+    pub fields: PrepareShipmentInputFields,
+}
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>View shipment</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+    <p>Status: <strong>{{state}}</strong></p>
+
+    <fieldset disabled>
+      {{fields}}
+    </fieldset>
+
+    {{#if can_release_shipment}}
+    <details>
+      <summary>Release</summary>
+      <form method="post" action="{{url}}/release">
+        <button type="submit">Release this shipment</button>
+      </form>
+    </details>
+    {{/if}}
+
+    <p><a href="/shipments">Back to the list</a></p>
+    """)
+pub struct EditShipmentPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub state: str,
+    pub can_release_shipment: bool,
+    pub fields: ShipmentFields,
+}
+
+/// The controls of a PrepareShipmentInput.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="customer_name">Customer name</label>
+    <input id="customer_name" name="customer_name" value="{{form.customer_name}}" required maxlength="100">
+
+    <label for="address">Address</label>
+    <input id="address" name="address" value="{{form.address}}" required maxlength="200">
+
+    <label for="quantity">Quantity</label>
+    <input id="quantity" name="quantity" value="{{form.quantity}}" inputmode="numeric" required>
+    """)
+pub struct PrepareShipmentInputFields {
+    pub form: PrepareShipmentInputForm,
+}
+
+/// The controls.
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <label for="customer_name">Customer name</label>
+    <input id="customer_name" name="customer_name" value="{{form.customer_name}}" required maxlength="100">
+
+    <label for="address">Address</label>
+    <input id="address" name="address" value="{{form.address}}" required maxlength="200">
+
+    <label for="quantity">Quantity</label>
+    <input id="quantity" name="quantity" value="{{form.quantity}}" inputmode="numeric" required>
+    """)
+pub struct ShipmentFields {
+    pub form: ShipmentForm,
+}

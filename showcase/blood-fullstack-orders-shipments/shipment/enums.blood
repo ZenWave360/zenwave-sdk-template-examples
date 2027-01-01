@@ -1,0 +1,36 @@
+/// The enums of the Shipment aggregate. The API, the forms and the database use the names of the ZDL.
+namespace app.shipment
+
+/// ShipmentStatus.
+@derive(Copy, Eq, std.Json)
+pub enum ShipmentStatus { PREPARING, READY }
+
+pub fn ShipmentStatus.all() -> Vec<ShipmentStatus> { [.PREPARING, .READY] }
+
+pub fn ShipmentStatus.text(x: ShipmentStatus) -> str {
+    match x {
+        .PREPARING => "PREPARING"
+        .READY => "READY"
+    }
+}
+
+pub fn ShipmentStatus.parse(text: str) -> Option<ShipmentStatus> { ShipmentStatus.all().find(|x| x.text() == text) }
+
+impl std.Show for ShipmentStatus {
+    fn show(x: Self, mut s: str) { s.push(x.text()) }
+}
+
+impl sql.ToVal for ShipmentStatus {
+    fn to_val(v: Self) -> sql.Val fails { sql.Error } { .Text(v.text()) }
+}
+
+impl sql.Param for ShipmentStatus {
+    fn write_sql(x: Self, mut b: sql.QueryBuilder) { sql.Param.write_sql(x.text(), mut b) }
+}
+
+impl sql.FromVal for ShipmentStatus {
+    fn from_val(v: sql.Val) -> Self fails { sql.Error } {
+        let text: str = sql.FromVal.from_val(v)?
+        ShipmentStatus.parse(text) ?? fail sql.Error.Decode
+    }
+}

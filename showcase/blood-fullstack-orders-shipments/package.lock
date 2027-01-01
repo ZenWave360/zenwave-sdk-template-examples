@@ -19,6 +19,27 @@ Lock {
       path: "pkg/decimal"
     }
     LockedDep {
+      name: "events"
+      url: "https://github.com/ZenWave360/blood-tx-events.git"
+      version: "0.2.1"
+      rev: "v0.2.1"
+      commit: "2d37464ba76d94a61255999746d832a763d9f69b"
+      hash: "blake3:eca104b6541a9194e8d2662b162f31325feb6173ea236d475bffa6b4b7d4cf5f"
+      path: "lib/events"
+      deps: ["sql", "tx"]
+      caps: [.Clock, .Scheduler]
+    }
+    LockedDep {
+      name: "events.log"
+      url: "https://github.com/ZenWave360/blood-tx-events.git"
+      version: "0.2.1"
+      rev: "v0.2.1"
+      commit: "2d37464ba76d94a61255999746d832a763d9f69b"
+      hash: "blake3:6b5c3305ad28ab45cfe7c8d1471d06fb9420f576e1797bd5415211d770f6d280"
+      path: "lib/events_log"
+      caps: [.Stdio]
+    }
+    LockedDep {
       name: "html"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
