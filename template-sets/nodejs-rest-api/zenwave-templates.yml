@@ -5,8 +5,10 @@ description: >-
 requires:
   zenwave-sdk: '>=2.14'
 helpers:
-  - zdl                # SDK library: httpOption, methodErrors, errorHttpStatus, isBlobReturnType
-  - helpers/model.js   # methodRole, lifecycle, input and error queries (also used by sets that include this one)
+  - zdl                # SDK library: methodRole, httpOption, methodErrors...
+  - naming
+  - helpers/values.js  # the TypeScript of a value: type, checks, row and JSON
+  - helpers/model.js   # bodies, states, inputs, errors and events (values.js and this one are also used by the sets that include this one)
   - helpers/rest.js    # REST routes from the HTTP annotations
 generators:
   backend-typescript:
@@ -25,6 +27,10 @@ generators:
       - slot: single
         template: templates/runtime/src/infrastructure/database/prisma.ts
         target: src/infrastructure/database/prisma.ts
+        raw: true
+      - slot: single
+        template: templates/runtime/src/infrastructure/database/json.ts
+        target: src/infrastructure/database/json.ts
         raw: true
       - slot: single
         template: templates/runtime/src/infrastructure/http/actor.ts
@@ -100,6 +106,11 @@ generators:
         raw: true
         when: '{{entity.options.aggregate}}'
       - slot: entity
+        template: templates/domain/checks.ts
+        target: 'src/{{entity.kebabCase}}/domain/checks.ts'
+        raw: true
+        when: '{{entity.options.aggregate}}'
+      - slot: entity
         template: templates/domain/command-errors.ts.hbs
         target: 'src/{{entity.kebabCase}}/domain/{{entity.kebabCase}}-errors.ts'
         when: '{{#if (hasAggregateErrors entity zdl)}}{{entity.options.aggregate}}{{/if}}'
@@ -123,7 +134,7 @@ generators:
       - slot: entity
         template: templates/persistence/search.ts.hbs
         target: 'src/{{entity.kebabCase}}/persistence/{{entity.kebabCase}}-search.ts'
-        when: '{{entity.options.aggregate}}'
+        when: '{{#if (isPaginated entity zdl)}}{{entity.options.aggregate}}{{/if}}'
         overwrite: false
       - slot: entity
         template: templates/adapters/dto.ts.hbs

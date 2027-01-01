@@ -1,0 +1,8 @@
+import {
+{{~#each (tsxFormComponents page) as |name|}}
+  {{name}},
+{{~/each}}
+} from '../../../../infrastructure/web/fields.js';
+import { Layout } from '../../../../infrastructure/web/layout.js';
+import { {{#each (tsxFormNames page) as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from '../{{page.plan.file}}-form.js';
+{{!-- Imports of a page with a form. Params: page. --}}

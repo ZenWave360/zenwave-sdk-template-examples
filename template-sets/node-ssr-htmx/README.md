@@ -29,25 +29,46 @@ npm install && npm run format && npm run build && npm test
 docker compose up -d && npm run db:migrate && npm run dev   # Tailwind and the app in watch mode
 ```
 
-Routes and views are written once: edit them freely, regeneration keeps them.
+Routes and views are written once: edit them freely, regeneration keeps them. `<service>-form.ts` (the forms and the states of the actions) is written each time.
 
 ## What a `@ui` service gives you
 
-Each method is a query (no input, returns something, no `@transition`: `GET`) or a command (`POST`). `@get`, `@post`, `@put` and `@delete` override the verb and the path of a command. A browser form can only `GET` and `POST`, so every command also answers `POST`.
+What each method is comes from its shape (`zdl.methodRole` of the SDK, [the table](https://github.com/ZenWave360/zenwave-specs/blob/main/flows/template-sets.md#ts-r9)). Routes are under `@ui(path)`. A page is a `GET` and every command is a `POST`, the only thing that a form can send without JavaScript: the verbs of `@put`, `@patch` and `@delete` are for REST.
 
-| Method | Route |
-|---|---|
-| `@paginated` list | `GET <path>` (search form if it has a criteria input, plain list if not) |
-| get by id | `GET <path>/{id}`: always the form, with the `@lifecycle` state as a badge and the action buttons the state allows; without an update method it has no Save and its fields are disabled |
-| create (no id, returns the aggregate) | `GET <path>/new`, `POST <path>` |
-| update (id + the aggregate, or an input of a method named `update...`) | `POST <path>/{id}` (and `PUT` if annotated) |
-| delete (id, no return) | `POST <path>/{id}/delete` (and `DELETE <path>/{id}` if annotated) |
-| action with id and input (`pause(id, PauseInput)`) | button to `GET <path>/{id}/pause` (its own form page), `POST <path>/{id}/pause` |
-| action with id and no input (`resume(id)`) | button with confirmation, `POST <path>/{id}/resume` |
+| Role | Page | Route |
+|---|---|---|
+| list | `<service>-list`: with a pager and order if it is `@paginated`, with a search form if it has a criteria input | `GET <path>` |
+| create | the form of the aggregate, or the page of its input | `GET <path>/new`, `POST <path>`; a second one, `/new/<action>` for both |
+| get | `<service>-form` when there is an update, else `<service>-details`, to read | `GET <path>/{id}` |
+| update | the Save button of `<service>-form` | `POST <path>/{id}` |
+| action with input (`pause(id, PauseInput)`), also a second update | a button that opens its page | `GET` and `POST <path>/{id}/<action>` |
+| action without input, delete | a button with a confirmation | `POST <path>/{id}/<action>` |
 
-`<action>` is the REST path suffix of the method annotation, else the method name without the entity name in kebab-case (`pauseSubscription` becomes `pause`). A button shows only if the current state is in the `from` of its `@transition` (no `@transition`: always).
+`<action>` is the end of the path of the HTTP annotation, else the method name without the entity name (`pauseSubscription` is `pause`). A button shows only in the states of the `from` of its `@transition`. The page of a second update starts with the current values.
 
-Commands follow Post/Redirect/Get: one that returns the aggregate redirects to `GET <path>/{id}`, one that returns nothing to the list, both with a success message (a one-shot cookie, shown by the layout). Validation errors re-render the form (422). A command the state does not allow (`InvalidTransitionError`) redirects to the form page with an error message. Everything works without JavaScript; htmx only makes the forms swap in place.
+Commands follow Post/Redirect/Get: to `GET <path>/{id}` if they return the aggregate, else to the list, with a message; `@ui(onSuccess, onFailure)` changes it. Validation errors show the form again (422). Everything works without JavaScript except adding and removing rows; htmx makes the forms swap in place.
+
+## Change the screens
+
+`helpers/framework.js` says which screens there are, with their routes and texts, and has no code of the stack. Do not edit it: write again the function that you want to change in a file of your own, after it in `helpers:` of `zenwave-templates.yml`.
+
+```yaml
+helpers:
+  - zdl
+  - naming
+  - ui
+  - helpers/framework.js
+  - helpers/mine.js
+```
+
+```js
+// helpers/mine.js
+function uiConfirm(method, service, zdl) {
+  return null; // no questions before an action
+}
+```
+
+The functions are in [ARCHITECTURE.md](ARCHITECTURE.md#the-helpers). `./test-override.sh node-ssr-htmx` checks that it works.
 
 ## Work on the templates
 

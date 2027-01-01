@@ -28,6 +28,8 @@ Then copy your OpenAPI and AsyncAPI/Avro contracts into `specs/` (generate them 
 npm install && npx prisma generate && npm run build && npm test
 ```
 
+Methods without a generated body, and the rules of `@rules`, are a `TODO` in `src/<aggregate>/application/`.
+
 An input or output with `@skip` is not generated. If a method uses it, write it in `src/<aggregate>/domain/<name>.ts`, with its `assert<Name>` when it is the input of a command; `<aggregate>.ts` exports it from there. As the base of a `@copy` it needs nothing.
 
 Each rule that a command names in `@rules(...)` is a TODO in its body, with a `@ref` to the rule in the ZDL, as seen from the root of the project:

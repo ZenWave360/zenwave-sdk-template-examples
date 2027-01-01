@@ -1,0 +1,63 @@
+
+/** The `#{{kebabCase page.name}}` form: alone in the answer to htmx, with its errors. */
+export function {{tsxName page}}(props: {{tsxName page}}Props) {
+  const { form, errors } = props;
+  const action = {{{action}}};
+  return (
+    <form
+      id="{{kebabCase page.name}}"
+      method="post"
+      action={action}
+      hx-post={action}
+      hx-target="this"
+      hx-swap="outerHTML"
+      class="card bg-base-100 p-6 shadow-sm"
+    >
+      <ErrorSummary errors={errors} message={props.message} />
+{{~#if (eq page.form.type page.plan.entity.name)}}
+      <input type="hidden" name="version" value={form.version} />
+{{~/if}}
+{{~> templates/partials/controls controls=(tsxControls page.form.items (concat (uncapFirst page.form.type) "Fields") null "form")}}
+{{~#each (tsxRows page) as |row|}}
+      <{{tsxRowsName page row}} form={form} errors={errors} />
+{{~/each}}
+      <div class="mt-4 flex gap-2">
+        <button type="submit" class="btn btn-primary">{{{submit}}}</button>
+        <a class="btn btn-ghost" href={{{tsxHref back}}}>Cancel</a>
+      </div>
+    </form>
+  );
+}
+{{~#each (tsxRows page) as |row|}}
+
+/** The `#{{row.name}}` fieldset: its buttons add and remove rows, and ask for it again. */
+export function {{tsxRowsName page row}}({ form, errors }: Pick<{{tsxName page}}Props, 'form' | 'errors'>) {
+  const { label, {{#if row.validations.maxlength}}maxItems, {{/if}}fields } = {{uncapFirst page.form.type}}Fields.{{row.name}};
+  const url = '{{page.plan.path}}{{uiRowsRoute page row}}';
+  return (
+    <fieldset id="{{row.name}}" class="fieldset mb-4 rounded-box border border-base-300 p-4">
+      <legend class="fieldset-legend">{label}</legend>
+      <FieldError name="{{row.name}}" errors={errors} />
+      {form.{{row.name}}.map((row, index) => (
+        <fieldset class="fieldset mb-2 border-b border-base-300 pb-2">
+          <legend class="fieldset-legend">{{row.label}} {index + 1}</legend>
+{{~#if row.isOwned}}
+          <input type="hidden" name={`{{row.name}}.${index}.id`} value={row.id} />
+          <input type="hidden" name={`{{row.name}}.${index}.version`} value={row.version} />
+{{~/if}}
+{{~> templates/partials/controls controls=(tsxControls row.items "fields" (concat row.name ".${index}") "row")}}
+          <RowButton url={url} op="remove" index={index} target="#{{row.name}}">Remove {{lower row.label}} {index + 1}</RowButton>
+        </fieldset>
+      ))}
+{{~#if row.validations.maxlength}}
+      {form.{{row.name}}.length < maxItems && (
+        <RowButton url={url} op="add" target="#{{row.name}}">Add {{lower row.label}}</RowButton>
+      )}
+{{~else}}
+      <RowButton url={url} op="add" target="#{{row.name}}">Add {{lower row.label}}</RowButton>
+{{~/if}}
+    </fieldset>
+  );
+}
+{{~/each}}
+{{!-- The form of a page and the fieldsets of its collections. Params: page, action and back (URLs, expressions), submit (JSX). --}}

@@ -1,0 +1,10 @@
+{{#each controls as |c|}}
+{{~#if c.open}}
+      <fieldset class="fieldset mb-4 rounded-box border border-base-300 p-4">
+        <legend class="fieldset-legend">{ {{~c.legend~}} }</legend>
+{{~else if c.close}}
+      </fieldset>
+{{~else}}
+      {{{c.code}}}
+{{~/if}}
+{{~/each}}{{!-- Controls of a form or of a row. Params: controls (tsxControls). --}}

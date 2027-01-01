@@ -1,15 +1,14 @@
-{{~#each zdl.services as |service|}}{{#if service.options.ui}}{{#unless homePath}}{{assign "homePath" service.options.ui}}{{/unless}}{{/if}}{{/each~}}
 import formbody from '@fastify/formbody';
 import { PrismaClient } from '@prisma/client';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './config.js';
 {{~#each zdl.services as |service|}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
 import { create{{service.name}} } from './{{aggregate.kebabCase}}/application/define-{{kebabCase service.name}}.js';
-{{~#if service.options.ui}}
-import { {{aggregate.instanceName}}Routes } from './{{aggregate.kebabCase}}/adapters/web/{{aggregate.kebabCase}}-routes.js';
-{{~/if}}
 import { create{{aggregate.className}}Repository } from './{{aggregate.kebabCase}}/persistence/{{aggregate.kebabCase}}-repository.js';
 {{~/with}}{{/each}}
+{{~#each (uiPlans zdl) as |plan|}}
+import { {{uncapFirst plan.name}}Routes } from './{{plan.folder}}/{{plan.file}}-routes.js';
+{{~/each}}
 {{~#if (hasEvents zdl)}}
 import type { IntegrationEvent } from './event-publisher.js';
 {{~/if}}
@@ -59,12 +58,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await registerAssets(app);
 
   app.get('/health', async () => ({ status: 'ok' }));
-{{~#if homePath}}
-  app.get('/', async (_request, reply) => reply.redirect('{{homePath}}', 303));
-{{~/if}}
-{{~#each zdl.services as |service|}}{{#if service.options.ui}}{{#with (jsonPath zdl "$.entities." service.aggregates.[0]) as |aggregate|}}
-  await app.register({{aggregate.instanceName}}Routes, { service: {{uncapFirst service.name}} });
-{{~/with}}{{/if}}{{/each}}
+{{~#with (tsxHome zdl) as |path|}}
+  app.get('/', async (_request, reply) => reply.redirect('{{path}}', 303));
+{{~/with}}
+{{~#each (uiPlans zdl) as |plan|}}
+  await app.register({{uncapFirst plan.name}}Routes, { service: {{uncapFirst plan.service.name}} });
+{{~/each}}
 
   app.setNotFoundHandler((request, reply) =>
     sendError(request, reply, {

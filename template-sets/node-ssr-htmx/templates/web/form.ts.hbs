@@ -1,315 +1,198 @@
-{{~#with (uiModel service) as |m|}}{{#with (jsonPath zdl "$.entities." m.aggregate) as |aggregate|}}{{assign "lastCollection" ""}}
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{assign "lastCollection" field.name}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{assign "lastCollection" rel.fieldName}}{{/if}}{{/each~}}
-import type {
-  {{aggregate.className}},
-{{~#if m.list.criteria}}
-  {{m.list.criteria}},
-{{~/if}}
-  {{aggregate.className}}Write,
-{{~#if m.list}}
-  PageRequest,
-  Sort,
-  SortDirection,
-  SortField,
-{{~/if}}
-{{~#each m.inputs as |inputName|}}
-  {{inputName}},
+{{~#with (formsOf plan zdl) as |f|~}}
+{{#if f.domain}}import type {
+{{~#each f.domain as |name|}}
+  {{name}},
 {{~/each}}
-} from '../../domain/{{aggregate.kebabCase}}.js';
+} from '../../domain/{{plan.entity.kebabCase}}.js';{{/if}}
+{{~#if f.tops}}
 import { DomainError, type FieldIssue } from '../../domain/errors.js';
-{{~#each (formEnums m) as |e|}}
-import {
-  {{e.name}},
-  {{e.lower}}FromName,
-{{~#if e.withName}}
-  {{e.lower}}Name,
 {{~/if}}
-} from '{{enumDir e.name aggregate zdl "../../domain/" "../../../"}}{{kebabCase e.name}}.js';
+{{~#each f.enums as |e|}}
+import { {{#each e.names as |name|}}{{name}}{{#unless @last}}, {{/unless}}{{/each}} } from '{{enumDir e.name plan.entity zdl "../../domain/" "../../../"}}{{kebabCase e.name}}.js';
 {{~/each}}
+{{~#if f.hasOptions}}
+import { enumOptions } from '../../../infrastructure/web/fields.js';
+{{~/if}}
+{{~#if f.parsers}}
 import {
-{{~#if lastCollection}}
+{{~#if f.hasNested}}
   type FormObject,
 {{~/if}}
-  type FormValue,
-{{~#each (formParsers m) as |parser|}}
-  {{parser}},
+{{~#each f.parsers as |name|}}
+  {{name}},
 {{~/each}}
-  unflatten,
 } from '../../../infrastructure/web/form-data.js';
+{{~/if}}
+{{~#each f.tops as |type|}}
 
-/** Form controls and their HTML constraints, from the ZDL validations. */
-export const {{aggregate.instanceName}}Fields = {
-{{~#each aggregate.fields as |field|}}
-{{~#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-  {{field.name}}: {
-    label: '{{humanize field.name}}',
-    minItems: {{#if field.validations.minlength}}{{field.validations.minlength.value}}{{else}}0{{/if}},
-{{~#if field.validations.maxlength}}
-    maxItems: {{field.validations.maxlength.value}},
-{{~/if}}
-{{~#each embedded.fields as |nested|}}
-    {{nested.name}}: {{> templates/partials/field-meta field=nested}},
-{{~/each}}
-  },
-{{~/with}}
-{{~else if field.validations.pattern}}
-  {{field.name}}: {
-    label: '{{humanize field.name}}',
-{{~#if field.validations.required}}
-    required: true,
-{{~/if}}
-{{~#if field.validations.maxlength}}
-    maxLength: {{field.validations.maxlength.value}},
-{{~/if}}
-    pattern: '{{{field.validations.pattern.value}}}',
-  },
-{{~else}}
-  {{field.name}}: {{> templates/partials/field-meta field=field}},
-{{~/if}}
-{{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
-  {{rel.fieldName}}: {
-    label: '{{humanize rel.fieldName}}',
-    minItems: {{#if rel.validations.minlength}}{{rel.validations.minlength.value}}{{else}}0{{/if}},
-{{~#if rel.validations.maxlength}}
-    maxItems: {{rel.validations.maxlength.value}},
-{{~/if}}
-{{~#each owned.fields as |nested|}}
-{{~#if nested.isEnum}}
-    {{nested.name}}: {
-      label: '{{humanize nested.name}}',
-{{~#if nested.validations.required}}
-      required: true,
-{{~/if}}
-      options: Object.keys({{nested.type}}).map((name) => ({ value: name, label: name })),
-    },
-{{~else}}
-    {{nested.name}}: {{> templates/partials/field-meta field=nested}},
-{{~/if}}
-{{~/each}}
-  },
-{{~/with}}{{/if}}{{/each}}
+/** The controls of a form of {{type.name}}: labels and HTML constraints, from the ZDL. */
+export const {{type.instance}}Fields = {
+{{{type.meta}}}
 } as const;
-
-/** Form state: every value is the string the browser sent or will show. */
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-export type {{embedded.className}}Form = {
-{{~#each embedded.fields as |nested|}} {{nested.name}}: string{{#unless @last}};{{/unless}}{{/each}} };
-{{~/with}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-export type {{rel.otherEntityName}}Form = { id: string; version: string;
-{{~#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |nested|}} {{nested.name}}: string{{#unless @last}};{{/unless}}{{/each}}{{/with}} };
-{{~/if}}{{/each}}
-export type {{aggregate.className}}Form = {
-  version: string;
-{{~#each aggregate.fields as |field|}}
-  {{field.name}}: {{#if field.options.json}}{{field.type}}Form[]{{else}}string{{/if}};
 {{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-  {{rel.fieldName}}: {{rel.otherEntityName}}Form[];
-{{~/if}}{{/each}}
+{{~#each f.types as |type|}}
+
+/** Form of {{type.name}}: every value is the text that the browser sent or will show. */
+export type {{type.state}} = {
+{{~#if type.isOwned}}
+  id: string;
+{{~/if}}
+{{~#if (or type.isOwned type.isAggregate)}}
+  version: string;
+{{~/if}}
+{{~#each type.fields as |field|}}
+  {{field.name}}: {{field.state}};
+{{~/each}}
 };
 
-export function empty{{aggregate.className}}Form(): {{aggregate.className}}Form {
+export function empty{{type.name}}Form(): {{type.state}} {
   return {
+{{~#if type.isOwned}}
+    id: '',
+{{~/if}}
+{{~#if (or type.isOwned type.isAggregate)}}
     version: '',
-{{~#each aggregate.fields as |field|}}
-    {{field.name}}: {{#if field.options.json}}{{#if field.validations.minlength}}[empty{{field.type}}Form()]{{else}}[]{{/if}}{{else}}''{{/if}},
+{{~/if}}
+{{~#each type.fields as |field|}}
+    {{field.name}}: {{{field.empty}}},
 {{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-    {{rel.fieldName}}: {{#if rel.validations.minlength}}[empty{{rel.otherEntityName}}Form()]{{else}}[]{{/if}},
-{{~/if}}{{/each}}
   };
 }
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-
-export function empty{{embedded.className}}Form(): {{embedded.className}}Form {
-  return {
-{{~#each embedded.fields as |nested|}} {{nested.name}}: ''{{#unless @last}},{{/unless}}{{/each}} };
-}
-{{~/with}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-
-export function empty{{rel.otherEntityName}}Form(): {{rel.otherEntityName}}Form {
-  return { id: '', version: '',
-{{~#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}{{#each owned.fields as |nested|}} {{nested.name}}: ''{{#unless @last}},{{/unless}}{{/each}}{{/with}} };
-}
-{{~/if}}{{/each}}
-
-/** Read an urlencoded body with dotted names (`rows.0.field=...`) into form state. */
-export function read{{aggregate.className}}Form(body: unknown): {{aggregate.className}}Form {
+{{#if type.isTop}}
+/** Read the body of a request: names with dots, `rows.0.field=...`. */
+export function read{{type.name}}Form(body: unknown): {{type.state}} {
   const form = unflatten(body);
+{{~#if type.isNested}}
+  return read{{type.name}}(form);
+}
+{{~/if}}
+{{~/if}}
+{{~#if type.isNested}}
+
+function read{{type.name}}(form: FormObject): {{type.state}} {
+{{~/if}}
   return {
+{{~#if type.isOwned}}
+    id: text(form.id),
+{{~/if}}
+{{~#if (or type.isOwned type.isAggregate)}}
     version: text(form.version),
-{{~#each aggregate.fields as |field|}}
-{{~#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-    {{field.name}}: rows(form.{{field.name}}).map((row) => ({
-{{~#each embedded.fields as |nested|}}
-      {{nested.name}}: text(row.{{nested.name}}),
-{{~/each}}
-    })),
-{{~/with}}{{else}}
-    {{field.name}}: text(form.{{field.name}}),
 {{~/if}}
+{{~#each type.fields as |field|}}
+    {{field.name}}: {{{field.read}}},
 {{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
-    {{rel.fieldName}}: rows(form.{{rel.fieldName}}).map((row) => ({
-      id: text(row.id),
-      version: text(row.version),
-{{~#each owned.fields as |nested|}}
-      {{nested.name}}: text(row.{{nested.name}}),
-{{~/each}}
-    })),
-{{~/with}}{{/if}}{{/each}}
   };
 }
+{{~#if type.isShown}}
 
-export function to{{aggregate.className}}Form({{aggregate.instanceName}}: {{aggregate.className}}): {{aggregate.className}}Form {
+export function to{{type.name}}Form({{type.instance}}: {{type.name}}): {{type.state}} {
   return {
-    version: String({{aggregate.instanceName}}.version),
-{{~#each aggregate.fields as |field|}}
-{{~#if field.options.json}}
-    {{field.name}}: ({{aggregate.instanceName}}.{{field.name}} ?? []).map(({{uncapFirst field.type}}) => ({ ...{{uncapFirst field.type}} })),
-{{~else}}
-    {{field.name}}: {{{formValueExpr field (concat aggregate.instanceName "." field.name)}}},
+{{~#if type.isOwned}}
+    id: String({{type.instance}}.id),
 {{~/if}}
-{{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
-    {{rel.fieldName}}: {{aggregate.instanceName}}.{{rel.fieldName}}.map(({{owned.instanceName}}) => ({
-      id: String({{owned.instanceName}}.id),
-      version: String({{owned.instanceName}}.version),
-{{~#each owned.fields as |nested|}}
-{{~#if nested.isEnum}}
-      {{nested.name}}: {{uncapFirst nested.type}}Name({{owned.instanceName}}.{{nested.name}}),
-{{~else if (eq nested.type "String")}}
-      {{nested.name}}: {{owned.instanceName}}.{{nested.name}},
-{{~else}}
-      {{nested.name}}: String({{owned.instanceName}}.{{nested.name}}),
+{{~#if (or type.isOwned type.isAggregate)}}
+    version: String({{type.instance}}.version),
 {{~/if}}
+{{~#each type.fields as |field|}}
+    {{field.name}}: {{{field.show}}},
 {{~/each}}
-    })),
-{{~/with}}{{/if}}{{/each}}
   };
 }
-
-/**
- * Map form state to the write model. Values that cannot be converted (a non-numeric id,
- * an unknown enum name) are reported as issues; everything else is validated by the domain.
- */
-export function to{{aggregate.className}}Write(form: {{aggregate.className}}Form): {{aggregate.className}}Write {
+{{~/if}}
+{{#if type.isTop}}
+/** What the service takes. A text that cannot be converted is an issue of its field; the domain validates the rest. */
+export function {{type.writer}}(form: {{type.state}}): {{type.domain}} {
   const issues: FieldIssue[] = [];
-  const write: {{aggregate.className}}Write = {
-    version: optionalInteger(issues, 'version', form.version),
-{{~#each aggregate.fields as |field|}}
-{{~#if field.options.json}}
-    {{field.name}}: form.{{field.name}}.map(({{uncapFirst field.type}}) => ({ ...{{uncapFirst field.type}} })),
-{{~else}}
-    {{field.name}}: {{{writeValueExpr field aggregate}}},
+  const input: {{type.domain}} = {
+{{~#if type.isAggregate}}
+    version: parseNumber(issues, 'version', form.version, false),
 {{~/if}}
+{{~#each type.fields as |field|}}
+    {{field.name}}: {{{field.write}}},
 {{~/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
-    {{rel.fieldName}}: form.{{rel.fieldName}}.map(({{owned.instanceName}}, index) => {
-      const path = `{{rel.fieldName}}.${index}`;
-{{~#each owned.fields as |nested|}}{{#if nested.isEnum}}{{#with (jsonPath zdl "$.enums." nested.type) as |enumType|}}
-      const {{nested.name}} = {{uncapFirst nested.type}}FromName({{owned.instanceName}}.{{nested.name}});
-      if ({{nested.name}} === undefined) {
-        issues.push({
-          path: `${path}.{{nested.name}}`,
-          message: {{#if nested.validations.required}}{{owned.instanceName}}.{{nested.name}} === '' ? 'is required' : {{/if}}'must be {{> templates/partials/enum-names values=enumType.values}}',
-        });
-      }
-{{~/with}}{{/if}}{{/each}}
-      return {
-        id: optionalInteger(issues, `${path}.id`, {{owned.instanceName}}.id) ?? undefined,
-        version: optionalInteger(issues, `${path}.version`, {{owned.instanceName}}.version),
-{{~#each owned.fields as |nested|}}
-{{~#if nested.isEnum}}{{#with (jsonPath zdl "$.enums." nested.type) as |enumType|}}
-        {{nested.name}}: {{nested.name}} ?? {{nested.type}}.{{#each enumType.values as |member|}}{{#if @first}}{{member.name}}{{/if}}{{/each}},
-{{~/with}}{{else}}
-        {{nested.name}}: {{owned.instanceName}}.{{nested.name}},
-{{~/if}}
-{{~/each}}
-      };
-    }),
-{{~/with}}{{/if}}{{/each}}
   };
   if (issues.length > 0) {
     throw new DomainError(issues);
   }
-  return write;
-}
-
-{{~#if lastCollection}}
-
-/** Add an empty row to, or remove row `index` from, a collection of the form. */
-export function change{{aggregate.className}}FormRows(
-  form: {{aggregate.className}}Form,
-  collection:{{#each aggregate.fields as |field|}}{{#if field.options.json}} '{{field.name}}' |{{/if}}{{/each}}{{#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}} '{{rel.fieldName}}'{{#unless (eq rel.fieldName lastCollection)}} |{{/unless}}{{/if}}{{/each}},
-  op: string,
-  index: number,
-): {{aggregate.className}}Form {
-{{~#each aggregate.fields as |field|}}{{#if field.options.json}}
-{{~#if (eq field.name lastCollection)}}
-  return { ...form, {{field.name}}: changeRows(form.{{field.name}}, op, index, empty{{field.type}}Form) };
-{{~else}}
-  if (collection === '{{field.name}}') {
-    return { ...form, {{field.name}}: changeRows(form.{{field.name}}, op, index, empty{{field.type}}Form) };
-  }
-{{~/if}}{{/if}}{{/each}}
-{{~#each aggregate.relationships as |rel|}}{{#if rel.ownerSide}}
-{{~#if (eq rel.fieldName lastCollection)}}
-  return {
-    ...form,
-    {{rel.fieldName}}: changeRows(form.{{rel.fieldName}}, op, index, empty{{rel.otherEntityName}}Form),
-  };
-{{~else}}
-  if (collection === '{{rel.fieldName}}') {
-    return { ...form, {{rel.fieldName}}: changeRows(form.{{rel.fieldName}}, op, index, empty{{rel.otherEntityName}}Form) };
-  }
-{{~/if}}{{/if}}{{/each}}
+  return input;
 }
 {{~/if}}
-{{~#if m.list}}
+{{~#if type.isNested}}
 
-/** Search form state, as read from the list page query string. */
-export type {{aggregate.className}}SearchForm = {
-{{~#if m.list.criteria}}{{#with (jsonPath zdl "$.inputs." m.list.criteria) as |criteria|}}{{#each criteria.fields as |field|}}
-  {{field.name}}: string;
-{{~/each}}{{/with}}{{/if}}
+function write{{type.name}}({{#unless (formHasIssues type)}}_{{/unless}}issues: FieldIssue[], {{#unless (formHasIssues type)}}_{{/unless}}path: string, form: {{type.state}}): {{type.domain}} {
+  return {
+{{~#if type.isOwned}}
+    id: parseNumber(issues, `${path}.id`, form.id, false) ?? undefined,
+    version: parseNumber(issues, `${path}.version`, form.version, false),
+{{~/if}}
+{{~#each type.fields as |field|}}
+    {{field.name}}: {{{field.nestedWrite}}},
+{{~/each}}
+  };
+}
+{{~/if}}
+{{~/each}}
+{{~#each f.prefills as |prefill|}}
+
+/** {{{prefill.label}}}: its form starts with the current values. */
+export function {{prefill.name}}({{#unless prefill.fields}}_{{/unless}}{{plan.instance}}: {{plan.entity.name}}): {{prefill.state}} {
+  return {
+    ...{{{prefill.empty}}},
+{{~#each prefill.fields as |field|}}
+    {{field.name}}: {{{field.show}}},
+{{~/each}}
+  };
+}
+{{~/each}}
+{{~#each f.guards as |guard|}}
+
+/** {{{guard.label}}}: only from some states (@transition). */
+export function {{guard.name}}({{plan.instance}}: {{plan.entity.name}}): boolean {
+  const from: readonly ({{guard.type}} | null)[] = [{{#each guard.from as |state|}}{{state}}{{#unless @last}}, {{/unless}}{{/each}}];
+  return from.includes({{plan.instance}}.{{plan.statusField}});
+}
+{{~/each}}
+{{~#if (formHasSearch f)}}
+
+/** The search of the list page, as it is in its URL. */
+export type {{plan.name}}Search = {
+{{~#each f.criteria as |c|}}
+  {{c.name}}: string;
+{{~/each}}
+{{~#if f.list.isPaginated}}
   page: string;
   limit: string;
   sort: string;
+{{~/if}}
 };
 
-const SEARCH_KEYS = [
-{{~#if m.list.criteria}}{{#with (jsonPath zdl "$.inputs." m.list.criteria) as |criteria|}}{{#each criteria.fields as |field|}}'{{field.name}}', {{/each}}{{/with}}{{/if~}}
-'page', 'limit', 'sort'] as const;
+const SEARCH_KEYS = [{{#each f.criteria as |c|}}'{{c.name}}', {{/each}}{{#if f.list.isPaginated}}'page', 'limit', 'sort'{{/if}}] as const;
 
-export function read{{aggregate.className}}Search(query: unknown): {{aggregate.className}}SearchForm {
+export function read{{plan.name}}Search(query: unknown): {{plan.name}}Search {
   const values = (query ?? {}) as Record<string, unknown>;
-  const form = {} as {{aggregate.className}}SearchForm;
+  const search = {} as {{plan.name}}Search;
   for (const key of SEARCH_KEYS) {
-    form[key] = text(Array.isArray(values[key]) ? values[key].at(-1) : values[key]);
+    search[key] = text(Array.isArray(values[key]) ? values[key].at(-1) : values[key]);
   }
-  return form;
+  return search;
 }
-{{~#if m.list.criteria}}
+{{~#if f.criteriaType}}
 
-export function to{{m.list.criteria}}(form: {{aggregate.className}}SearchForm): {{m.list.criteria}} {
+export function to{{f.criteriaType}}(search: {{plan.name}}Search): {{f.criteriaType}} {
   return {
-{{~#with (jsonPath zdl "$.inputs." m.list.criteria) as |criteria|}}{{#each criteria.fields as |field|}}
-    {{field.name}}: blankToNull(form.{{field.name}}),
-{{~/each}}{{/with}}
+{{~#each f.criteria as |c|}}
+    {{c.name}}: {{{c.write}}},
+{{~/each}}
   };
 }
 {{~/if}}
+{{~#if f.list.isPaginated}}
 
-export function toPageRequest(form: {{aggregate.className}}SearchForm): PageRequest {
+export function toPageRequest(search: {{plan.name}}Search): PageRequest {
   return {
-    page: form.page === '' ? 0 : Number(form.page),
-    limit: form.limit === '' ? 20 : Number(form.limit),
-    sort: form.sort === '' ? [] : [parseSort(form.sort)],
+    page: search.page === '' ? 0 : Number(search.page),
+    limit: search.limit === '' ? 20 : Number(search.limit),
+    sort: search.sort === '' ? [] : [parseSort(search.sort)],
   };
 }
 
@@ -319,126 +202,19 @@ export function parseSort(value: string): Sort {
   return { field: field as SortField, direction: direction as SortDirection };
 }
 
-/** List page URL for the search form state, with some values replaced. */
-export function {{aggregate.instanceName}}SearchHref(
-  form: {{aggregate.className}}SearchForm,
-  changes: Partial<{{aggregate.className}}SearchForm> = {},
-): string {
+/** The URL of the list with this search, and some values changed. */
+export function {{plan.entity.instanceName}}SearchHref(search: {{plan.name}}Search, changes: Partial<{{plan.name}}Search> = {}): string {
   const params = new URLSearchParams();
-  const merged = { ...form, ...changes };
+  const merged = { ...search, ...changes };
   for (const key of SEARCH_KEYS) {
     if (merged[key] !== '') {
       params.set(key, merged[key]);
     }
   }
   const query = params.toString();
-  return query === '' ? '{{m.ui}}' : `{{m.ui}}?${query}`;
+  return query === '' ? '{{tsxListUrl plan}}' : `{{tsxListUrl plan}}?${query}`;
 }
 {{~/if}}
-
-{{~#each m.inputs as |inputName|}}{{#with (jsonPath zdl "$.inputs." inputName) as |input|}}
-
-/** Form controls of {{input.className}}, with their HTML constraints. */
-export const {{input.instanceName}}Fields = {
-{{~#each input.fields as |field|}}
-  {{field.name}}: {{> templates/partials/field-meta field=field}},
-{{~/each}}
-} as const;
-
-export type {{input.className}}Form = {
-{{~#each input.fields as |field|}}
-  {{field.name}}: string;
-{{~/each}}
-};
-
-export function empty{{input.className}}Form(): {{input.className}}Form {
-  return {
-{{~#each input.fields as |field|}}
-    {{field.name}}: '',
-{{~/each}}
-  };
-}
-
-export function read{{input.className}}Form(body: unknown): {{input.className}}Form {
-  const form = unflatten(body);
-  return {
-{{~#each input.fields as |field|}}
-    {{field.name}}: text(form.{{field.name}}),
-{{~/each}}
-  };
-}
-
-/** Map form state to {{input.className}}. Values that cannot be converted are reported as issues; the domain validates the rest. */
-export function to{{input.className}}(form: {{input.className}}Form): {{input.className}} {
-  const issues: FieldIssue[] = [];
-  const input: {{input.className}} = {
-{{~#each input.fields as |field|}}
-    {{field.name}}: {{{writeValueExpr field null}}},
-{{~/each}}
-  };
-  if (issues.length > 0) {
-    throw new DomainError(issues);
-  }
-  return input;
-}
-{{~/with}}{{/each}}
-{{~#if m.actions}}
-
-/** Lifecycle states in which each action is offered (@transition `from`); no states: always. */
-export const actionStates = {
-{{~#each m.actions as |action|}}
-  '{{action.action}}': [{{#each action.from as |from|}}'{{from}}'{{#unless @last}}, {{/unless}}{{/each}}],
-{{~/each}}
-} as const;
-
-export function isActionAvailable(action: keyof typeof actionStates, state: string): boolean {
-  const from: readonly string[] = actionStates[action];
-  return from.length === 0 || from.includes(state);
-}
 {{~/if}}
-{{~#if lastCollection}}
-
-function changeRows<T>(rows: readonly T[], op: string, index: number, empty: () => T): T[] {
-  if (op === 'add') {
-    return [...rows, empty()];
-  }
-  if (op === 'remove') {
-    return rows.filter((_row, position) => position !== index);
-  }
-  return [...rows];
-}
-{{~/if}}
-
-function text(value: FormValue | unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-{{~#if lastCollection}}
-
-function rows(value: FormValue | undefined): FormObject[] {
-  return Array.isArray(value)
-    ? value.filter((row): row is FormObject => typeof row === 'object' && !Array.isArray(row))
-    : [];
-}
-{{~/if}}
-
-function optionalInteger(issues: FieldIssue[], path: string, value: string): number | null {
-  if (value === '') {
-    return null;
-  }
-  const number = Number(value);
-  if (!Number.isSafeInteger(number)) {
-    issues.push({ path, message: 'must be an integer' });
-    return null;
-  }
-  return number;
-}
-{{~#if m.list.criteria}}
-
-function blankToNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === '' ? null : trimmed;
-}
-{{~/if}}
-{{~/with}}{{/with}}
-{{!-- Form state <-> write model mapping and search query handling for a @ui service. Slot: service. --}}
+{{~/with}}
+{{!-- Form state <-> domain, states of the actions and search of a @ui service (helpers/forms.js). forEach: uiPlans. --}}

@@ -1,26 +1,27 @@
-{{~#each zdl.services as |svc|}}{{#if (eq svc.aggregates.[0] entity.name)}}{{#each svc.methods as |method|}}{{#if method.options.paginated}}{{assign "paginated" true}}{{assign "criteriaName" method.parameter}}{{/if}}{{/each}}{{/if}}{{/each~}}
 import type {
-{{~#each entity.fields as |field|}}{{#if field.options.json}}
-  {{field.type}},
-{{~/if}}{{/each}}
+{{~#each (aggregateNestedTypes entity zdl) as |nestedType|}}
+  {{nestedType.className}},
+{{~/each}}
   {{entity.className}},
-{{~#if criteriaName}}
-  {{criteriaName}},
+{{~#if (searchCriteria entity zdl)}}
+  {{searchCriteria entity zdl}},
 {{~/if}}
 {{~#each (serviceInputs entity zdl) as |inputName|}}
   {{inputName}},
 {{~/each}}
   {{entity.className}}Write,
-{{~#if paginated}}
+{{~#if (isPaginated entity zdl)}}
   Page,
   Sort,
   SortDirection,
   SortField,
 {{~/if}}
 } from '../../domain/{{entity.kebabCase}}.js';
+{{~#with (dtoUses entity zdl) as |uses|}}{{#if uses.error}}
 import { DomainError } from '../../domain/errors.js';
+{{~/if}}{{/with}}
 {{~#each (dtoEnumImports entity zdl) as |e|}}
-import { {{uncapFirst e.name}}FromName{{#if e.toName}}, {{uncapFirst e.name}}Name{{/if}} } from '{{enumDir e.name entity zdl "../../domain/" "../../../"}}{{kebabCase e.name}}.js';
+import { {{#if e.fromName}}{{uncapFirst e.name}}FromName{{/if}}{{#if e.toName}}{{#if e.fromName}}, {{/if}}{{uncapFirst e.name}}Name{{/if}} } from '{{enumDir e.name entity zdl "../../domain/" "../../../"}}{{kebabCase e.name}}.js';
 {{~/each}}
 
 /** Request and response document of the `{{entity.className}}` OpenAPI schema. */
@@ -28,10 +29,10 @@ export type {{entity.className}}Body = {
   id?: number;
   version?: number | null;
 {{~#each entity.fields as |field|}}
-{{~#if field.options.json}}
-  {{field.name}}?: {{> templates/partials/ts-type field=field}} | null;
+{{~#if (isNested field)}}
+  {{field.name}}?: {{tsType field}} | null;
 {{~else}}
-  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{#if (eq field.type "BigDecimal")}}number{{else if field.isEnum}}string{{else}}{{> templates/partials/ts-type field=field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
+  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{#if (eq field.type "BigDecimal")}}number{{else if field.isEnum}}string{{else}}{{tsType field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
 {{~/if}}
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}
@@ -44,15 +45,15 @@ export type {{owned.className}}Body = {
   id?: number;
   version?: number | null;
 {{~#each owned.fields as |field|}}
-  {{field.name}}: {{#if field.isEnum}}string{{else}}{{> templates/partials/ts-type field=field}}{{/if}};
+  {{field.name}}: {{#if field.isEnum}}string{{else}}{{tsType field}}{{/if}};
 {{~/each}}
 };
 {{~/with}}{{/if}}{{/each}}
-{{~#if criteriaName}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if (searchCriteria entity zdl)}}{{#with (jsonPath zdl "$.inputs." (searchCriteria entity zdl)) as |criteria|}}
 
 export type {{criteria.className}}Body = {
 {{~#each criteria.fields as |field|}}
-  {{field.name}}?: {{> templates/partials/ts-type field=field}} | null;
+  {{field.name}}?: {{tsType field}} | null;
 {{~/each}}
 };
 {{~/with}}{{/if}}
@@ -61,7 +62,7 @@ export type {{criteria.className}}Body = {
 /** Request document of the `{{input.className}}` OpenAPI schema. */
 export type {{input.className}}Body = {
 {{~#each input.fields as |field|}}
-  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{#if (eq field.type "BigDecimal")}}number{{else if field.isEnum}}string{{else}}{{> templates/partials/ts-type field=field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
+  {{field.name}}{{#unless field.validations.required}}?{{/unless}}: {{#if (eq field.type "BigDecimal")}}number{{else if field.isEnum}}string{{else}}{{tsType field}}{{/if}}{{#unless field.validations.required}} | null{{/unless}};
 {{~/each}}
 };
 
@@ -72,6 +73,8 @@ export function to{{input.className}}(body: {{input.className}}Body): {{input.cl
     {{field.name}}: body.{{field.name}} == null ? {{#if field.validations.required}}''{{else}}null{{/if}} : String(body.{{field.name}}),
 {{~else if field.isEnum}}
     {{field.name}}: {{#unless field.validations.required}}body.{{field.name}} == null ? null : {{/unless}}enumValue('{{field.name}}', body.{{field.name}}, {{uncapFirst field.type}}FromName),
+{{~else if field.isArray}}
+    {{field.name}}: body.{{field.name}} ?? [],
 {{~else if field.validations.required}}
     {{field.name}}: body.{{field.name}},
 {{~else if (eq field.type "String")}}
@@ -87,10 +90,11 @@ export function to{{input.className}}(body: {{input.className}}Body): {{input.cl
 export function to{{entity.className}}Write(body: {{entity.className}}Body): {{entity.className}}Write {
   return {
     version: body.version ?? null,
-{{~#each entity.fields as |field|}}
-{{~#if field.options.json}}{{#with (jsonPath zdl "$.entities." field.type) as |embedded|}}
-    {{field.name}}: body.{{field.name}} == null ? null : body.{{field.name}}.map(({{embedded.instanceName}}) => ({ ...{{embedded.instanceName}} })),
-{{~/with}}
+{{~#each (writtenFields entity) as |field|}}
+{{~#if (isNested field)}}
+    {{field.name}}: body.{{field.name}} ?? null,
+{{~else if field.isArray}}
+    {{field.name}}: body.{{field.name}} ?? [],
 {{~else if (eq field.type "BigDecimal")}}
     {{field.name}}: {{#if field.validations.required}}String(body.{{field.name}}){{else}}body.{{field.name}} == null ? null : String(body.{{field.name}}){{/if}},
 {{~else if field.isEnum}}
@@ -98,19 +102,19 @@ export function to{{entity.className}}Write(body: {{entity.className}}Body): {{e
 {{~else if (and (eq field.type "String") (isFalsy field.validations.required))}}
     {{field.name}}: body.{{field.name}} ?? '',
 {{~else}}
-    {{field.name}}: body.{{field.name}},
+    {{field.name}}: body.{{field.name}}{{#unless field.validations.required}} ?? null{{/unless}},
 {{~/if}}
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#if rel.ownerSide}}{{#with (jsonPath zdl "$.entities." rel.otherEntityName) as |owned|}}
     {{rel.fieldName}}: (body.{{rel.fieldName}} ?? []).map(({{owned.instanceName}}, index) => {
-{{~#each owned.fields as |field|}}{{#if field.isEnum}}{{#with (jsonPath zdl "$.enums." field.type) as |enumType|}}
+{{~#each owned.fields as |field|}}{{#if field.isEnum}}
       const {{field.name}} = {{uncapFirst field.type}}FromName({{owned.instanceName}}.{{field.name}});
       if (!{{field.name}}) {
         throw new DomainError([
-          { path: `{{rel.fieldName}}.${index}.{{field.name}}`, message: 'must be {{#each enumType.values as |member|}}{{#unless @first}}{{#if @last}} or {{else}}, {{/if}}{{/unless}}{{member.name}}{{/each}}' },
+          { path: `{{rel.fieldName}}.${index}.{{field.name}}`, message: 'must be {{enumNames field.type zdl}}' },
         ]);
       }
-{{~/with}}{{/if}}{{/each}}
+{{~/if}}{{/each}}
       return {
         id: {{owned.instanceName}}.id,
         version: {{owned.instanceName}}.version ?? null,
@@ -122,7 +126,7 @@ export function to{{entity.className}}Write(body: {{entity.className}}Body): {{e
 {{~/with}}{{/if}}{{/each}}
   };
 }
-{{~#if criteriaName}}{{#with (jsonPath zdl "$.inputs." criteriaName) as |criteria|}}
+{{~#if (searchCriteria entity zdl)}}{{#with (jsonPath zdl "$.inputs." (searchCriteria entity zdl)) as |criteria|}}
 
 export function to{{criteria.className}}(body: {{criteria.className}}Body): {{criteria.className}} {
   return {
@@ -151,7 +155,7 @@ export function to{{entity.className}}Dto({{entity.instanceName}}: {{entity.clas
 {{~/with}}{{/if}}{{/each}}
   };
 }
-{{~#if paginated}}
+{{~#if (isPaginated entity zdl)}}
 
 export function to{{entity.className}}PageDto(page: Page<{{entity.className}}>) {
   return {
@@ -181,7 +185,7 @@ export function parseSort(value: unknown): Sort[] {
   });
 }
 {{~/if}}
-{{~#if (dtoReadsEnums entity zdl)}}
+{{~#with (dtoUses entity zdl) as |uses|}}{{#if uses.enumValue}}
 
 /** The enum member of a name, or a 400 naming the field. */
 function enumValue<T>(path: string, name: string, fromName: (name: string) => T | undefined): T {
@@ -191,5 +195,5 @@ function enumValue<T>(path: string, name: string, fromName: (name: string) => T 
   }
   return value;
 }
-{{~/if}}
+{{~/if}}{{/with}}
 {{!-- HTTP body types and DTO mapping functions. Slot: entity (aggregate roots). --}}
