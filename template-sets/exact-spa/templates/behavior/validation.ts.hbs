@@ -1,8 +1,8 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
+{{~#with (contractPlan plan zdl) as |p|~}}
 // REGENERATED from the validations of the ZDL, do not edit. In TypeScript because Contract has no regular expressions.
 // A row is named by its key and not by its place, so an error stays with its row when others go.
 import * as check from "./rules.ts";
-import type * as t from "./{{p.kebab}}-types.ts";
+import type * as t from "./{{p.file}}-types.ts";
 {{#each p.forms as |f|}}
 export function validate{{f.name}}(draft: t.{{f.draft}}): check.Violation[] {
   return check.first([
@@ -24,3 +24,4 @@ export function validate{{f.name}}(draft: t.{{f.draft}}): check.Violation[] {
   ]);
 }
 {{/each}}
+{{~/with}}

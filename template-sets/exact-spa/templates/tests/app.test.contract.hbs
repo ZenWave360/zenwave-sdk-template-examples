@@ -1,4 +1,4 @@
-{{~assignRoot "tests" (spaTests zdl)~}}
+{{~#with (testsOf zdl) as |tests|~}}
 // REGENERATED from the ZDL, do not edit. Functional tests with no browser and no server, by the ids of UI-CONVENTIONS.md:
 // they hold for any view that keeps the ids. `answer source` answers the reads of app.ts and `answer call` its commands;
 // the validations run for real. A required field that a view does not have fails here.
@@ -6,64 +6,66 @@
 {{~#if t.p.list}}
 answer source "{{t.p.list.method}}" with {{{t.page}}}
 {{~/if}}
-{{~#if t.p.get}}
-answer source "{{t.p.get.method}}" with {{{t.one}}}
+{{~#if t.p.detail}}
+answer source "{{t.p.detail.method}}" with {{{t.one}}}
 {{~/if}}
 {{~/each}}
 {{~#each tests as |t|}}
 {{~#if t.p.list}}
 
 test "{{t.p.labelMany}}: the list, as a table and as cards":
-  at "{{t.p.ui}}"
-  expect text "{{t.p.kebab}}.list.total" == "{{t.total}} {{t.p.labelMany}}"
-  expect text "{{t.p.kebab}}.row[1].{{t.p.list.titleKebab}}" == {{{t.rowTitle}}}
-  expect text "{{t.p.kebab}}.list.page" == "Page 1 of {{t.pages}}"
-  expect disabled "{{t.p.kebab}}.list.previous"
-  tap "{{t.p.kebab}}.list.as-cards"
+  at "{{t.p.path}}"
+  expect text "{{t.p.file}}.list.total" == "{{t.total}} {{t.p.labelMany}}"
+  expect text "{{t.p.file}}.row[1].{{t.p.list.nameKebab}}" == {{{t.rowTitle}}}
+  expect text "{{t.p.file}}.list.page" == "Page 1 of {{t.pages}}"
+  expect disabled "{{t.p.file}}.list.previous"
+  tap "{{t.p.file}}.list.as-cards"
   clock settle
-  expect text "{{t.p.kebab}}.row[1].{{t.p.list.titleKebab}}" == {{{t.rowTitle}}}
+  expect text "{{t.p.file}}.row[1].{{t.p.list.nameKebab}}" == {{{t.rowTitle}}}
 
 test "{{t.p.labelMany}}: an empty list says so":
   answer source "{{t.p.list.method}}" with {{{t.empty}}}
-  at "{{t.p.ui}}"
-  expect tree has "{{t.p.kebab}}.list.empty"
+  at "{{t.p.path}}"
+  expect tree has "{{t.p.file}}.list.empty"
 
 test "{{t.p.labelMany}}: a list that fails says so and tries again":
   fail call "{{t.p.list.method}}" as error "http_500" times 1
-  at "{{t.p.ui}}"
-  expect tree has "{{t.p.kebab}}.list.error"
+  at "{{t.p.path}}"
+  expect tree has "{{t.p.file}}.list.error"
   answer source "{{t.p.list.method}}" with {{{t.page}}}
-  tap "{{t.p.kebab}}.list.error.retry"
+  tap "{{t.p.file}}.list.error.retry"
   clock settle
-  expect tree missing "{{t.p.kebab}}.list.error"
-  expect text "{{t.p.kebab}}.list.total" == "{{t.total}} {{t.p.labelMany}}"
+  expect tree missing "{{t.p.file}}.list.error"
+  expect text "{{t.p.file}}.list.total" == "{{t.total}} {{t.p.labelMany}}"
 {{~#if t.p.list.remove}}
 
-test "{{t.p.labelMany}}: the list asks before it deletes":
+test "{{t.p.labelMany}}: {{#if t.p.list.remove.confirm}}the list asks before it deletes{{else}}the list deletes{{/if}}":
   answer call "{{t.p.list.remove.method}}" with true
-  at "{{t.p.ui}}"
-  tap "{{t.p.kebab}}.row[1].delete"
+  at "{{t.p.path}}"
+  tap "{{t.p.file}}.row[1].delete"
+{{~#if t.p.list.remove.confirm}}
   expect sent {{t.p.list.remove.method}} times == 0
   tap "{{t.p.list.remove.id}}"
+{{~/if}}
   clock settle
   expect sent {{t.p.list.remove.method}} times == 1
 {{~/if}}
 {{~/if}}
-{{~#if t.p.get}}
+{{~#if t.p.detail}}
 
 test "{{t.p.label}}: the detail":
   at "{{t.m.get.route}}"
-  expect text "{{t.p.kebab}}.detail.title" == {{{t.title}}}
+  expect text "{{t.p.file}}.detail.title" == {{{t.title}}}
 
 test "{{t.p.label}}: a detail that fails says so":
-  fail call "{{t.p.get.method}}" as error "http_404" times 1
+  fail call "{{t.p.detail.method}}" as error "http_404" times 1
   at "{{t.m.get.route}}"
-  expect tree has "{{t.p.kebab}}.detail.error"
+  expect tree has "{{t.p.file}}.detail.error"
 {{~/if}}
 {{~#each t.states as |s|}}
 
 test "{{t.p.label}}: the buttons of the state {{s.name}}":
-  answer source "{{t.p.get.method}}" with {{{s.json}}}
+  answer source "{{t.p.detail.method}}" with {{{s.json}}}
   at "{{t.m.get.route}}"
 {{~#each s.buttons as |b|}}
   expect tree {{b.has}} "{{b.id}}"
@@ -73,8 +75,8 @@ test "{{t.p.label}}: the buttons of the state {{s.name}}":
 {{~#if x.m.form}}
 
 test "{{x.c.method}}: a control for each required field":
-{{~#if t.p.get}}
-  answer source "{{t.p.get.method}}" with {{{x.state}}}
+{{~#if t.p.detail}}
+  answer source "{{t.p.detail.method}}" with {{{x.state}}}
 {{~/if}}
   at "{{x.m.route}}"
   expect tree has "{{x.m.titleId}}"
@@ -131,7 +133,7 @@ test "{{x.c.method}}: shows its errors, then sends what is valid":
 {{~else}}
 
 test "{{x.c.method}}: starts from the {{t.p.label}} and sends it":
-  answer source "{{t.p.get.method}}" with {{{x.state}}}
+  answer source "{{t.p.detail.method}}" with {{{x.state}}}
   answer call "{{x.c.method}}" with {{{x.answer}}}
   at "{{x.m.route}}"
   tap "{{x.m.form}}.submit"
@@ -160,26 +162,33 @@ test "{{x.c.method}}: {{r.kebab}} from {{r.min}} to {{r.max}}":
 {{~/each}}
 {{~else}}
 
-test "{{x.c.method}}: asks first, then sends the command":
-  answer source "{{t.p.get.method}}" with {{{x.state}}}
+test "{{x.c.method}}: {{#if x.c.confirm}}asks first, then sends{{else}}sends{{/if}} the command":
+  answer source "{{t.p.detail.method}}" with {{{x.state}}}
   answer call "{{x.c.method}}" with {{{x.answer}}}
   at "{{t.m.get.route}}"
   tap "{{x.m.opener}}"
+{{~#if x.c.confirm}}
   expect sent {{x.c.method}} times == 0
   tap "{{x.c.id}}"
+{{~/if}}
   clock settle
   expect sent {{x.c.method}} times == 1
 {{~/if}}
 {{~#each x.refusals as |e|}}
 
 test "{{x.c.method}}: shows why {{e.name}} refuses it":
-{{~#if t.p.get}}
-  answer source "{{t.p.get.method}}" with {{{x.state}}}
+{{~#if t.p.detail}}
+  answer source "{{t.p.detail.method}}" with {{{x.state}}}
 {{~/if}}
   answer call "{{x.c.method}}" with {{{e.json}}}
 {{~#if x.m.form}}
   at "{{x.m.route}}"
 {{~#if x.startsEmpty}}
+{{~#each x.rows as |r|}}
+{{~#each r.adds as |n|}}
+  tap "{{x.m.form}}.{{r.kebab}}.add"
+{{~/each}}
+{{~/each}}
 {{~#each x.typed as |f|}}
   type "{{x.m.form}}.{{f.kebab}}" "{{f.value}}"
 {{~/each}}
@@ -197,10 +206,13 @@ test "{{x.c.method}}: shows why {{e.name}} refuses it":
 {{~else}}
   at "{{t.m.get.route}}"
   tap "{{x.m.opener}}"
+{{~#if x.c.confirm}}
   tap "{{x.c.id}}"
+{{~/if}}
   clock settle
   expect tree has "{{x.c.id}}.refused"
 {{~/if}}
 {{~/each}}
 {{~/each}}
 {{~/each}}
+{{~/with}}

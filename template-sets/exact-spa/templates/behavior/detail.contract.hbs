@@ -1,15 +1,15 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
-// REGENERATED from {{p.get.method}}{{#each p.buttons as |c|}}, {{c.method}}{{/each}}: do not edit. State and actions of one {{p.label}}.
+{{~#with (contractPlan page.plan zdl) as |p|~}}
+// REGENERATED from {{p.detail.method}}{{#each p.detail.buttons as |c|}}, {{c.method}}{{/each}}: do not edit. State and actions of one {{p.label}}.
 // No markup: what it shows is the content of the slot. `can...` follows the @transition of each command.
-use { {{p.detailTypes}} } from "./{{p.kebab}}-types.contract"
+use { {{p.detail.types}} } from "./{{p.file}}-types.contract"
 
-component {{p.entity}}DetailModel(id: {{p.idType}}):
+component {{p.name}}DetailModel(id: {{p.ids.type}}):
   inject:
     revision: number
     changed: action()
     goTo: action(string)
-  resource {{p.one}} = {{p.get.method}}(id) with revision as shape {{p.entity}}
-{{~#each p.buttons as |c|}}
+  resource {{p.one}} = {{p.detail.method}}(id) with revision as shape {{p.entity}}
+{{~#each p.detail.buttons as |c|}}
 {{~#if c.hasErrors}}
   state {{c.method}}Refused = ""
   state {{c.method}}RefusedDetail = ""
@@ -23,38 +23,13 @@ component {{p.entity}}DetailModel(id: {{p.idType}}):
 {{~/each}}
   action reload:
     refresh {{p.one}}
-{{~#each p.buttons as |c|}}
+{{~#each p.detail.buttons as |c|}}
   action confirm{{c.Method}}:
 {{~#if c.hasErrors}}
     {{c.method}}Refused = ""
 {{~/if}}
     send {{c.method}}Sent = {{c.method}}(id)
-{{~#if c.hasErrors}}
-  action on{{c.Method}}(reply: {{c.reply}}):
-    if reply.error == "":
-      changed()
-{{~#if c.isDelete}}
-      goTo(path("{{#if p.list}}{{p.many}}{{else}}home{{/if}}"))
-{{~/if}}
-    else:
-{{~#if c.commitTest}}
-      if {{{c.commitTest}}}:
-        changed()
-{{~/if}}
-      {{c.method}}Refused = reply.error
-      {{c.method}}RefusedDetail = reply.detail
-{{~#each c.errors as |e|}}
-{{~#if e.output}}
-      {{e.one}} = reply.{{e.one}}
-{{~/if}}
-{{~/each}}
-{{~else}}
-  action on{{c.Method}}:
-    changed()
-{{~#if c.isDelete}}
-    goTo(path("{{#if p.list}}{{p.many}}{{else}}home{{/if}}"))
-{{~/if}}
-{{~/if}}
+{{> templates/partials/done.contract c=c refused=(concat c.method "Refused")}}
 {{~/each}}
   slot:
     {{p.one}}
@@ -62,10 +37,10 @@ component {{p.entity}}DetailModel(id: {{p.idType}}):
     loading = pending({{p.one}})
     loadError = match failure({{p.one}}) { case some(e) => e.code, case none => "" }
     reload
-{{~#each p.links as |c|}}
+{{~#each p.detail.links as |c|}}
     can{{c.Method}} = {{{c.guard}}}
 {{~/each}}
-{{~#each p.buttons as |c|}}
+{{~#each p.detail.buttons as |c|}}
     can{{c.Method}} = {{{c.guard}}}
     confirm{{c.Method}}
     {{c.method}}Error = match failure({{c.method}}Sent) { case some(e) => e.code, case none => "" }
@@ -79,9 +54,10 @@ component {{p.entity}}DetailModel(id: {{p.idType}}):
 {{~/each}}
 {{~/if}}
 {{~/each}}
-{{~#if p.buttons}}
-    busy = {{#each p.buttons as |c|}}pending({{c.method}}Sent){{#unless @last}} || {{/unless}}{{/each}}
+{{~#if p.detail.buttons}}
+    busy = {{#each p.detail.buttons as |c|}}pending({{c.method}}Sent){{#unless @last}} || {{/unless}}{{/each}}
 {{~/if}}
   view:
     column width="100%":
       children
+{{~/with}}

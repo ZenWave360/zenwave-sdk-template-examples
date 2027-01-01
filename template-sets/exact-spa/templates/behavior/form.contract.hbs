@@ -1,8 +1,9 @@
-{{~assignRoot "p" x.p~}}
-{{~assignRoot "f" x.f~}}
+{{~#with (contractForm page zdl) as |f|~}}
 // REGENERATED, do not edit. The form of {{f.methods}}: what the user typed, its errors and the requests.
 // No markup: what it shows is the content of the slot.
-use { {{f.types}} } from "./{{p.kebab}}-types.contract"
+{{~#if f.types}}
+use { {{f.types}} } from "./{{f.p.file}}-types.contract"
+{{~/if}}
 use { Violation } from "./violation.contract"
 {{#each f.selects as |s|}}
 data {{s.name}}: string[{{s.max}}] = [{{{s.values}}}]
@@ -18,8 +19,8 @@ type {{r.draft}} = {
 }
 {{/each}}
 type {{f.draft}} = {
-{{~#if f.isEntity}}
-  from: {{p.entity}}?,
+{{~#if f.entity}}
+  from: {{f.entity}}?,
 {{~/if}}
 {{~#each f.fields as |m|}}
   {{m.name}}: {{m.draftType}},
@@ -47,7 +48,7 @@ fn draftOf{{r.type}}(v: {{r.type}}, key: number) -> {{r.draft}} = {{r.draft}}(
 {{/if}}
 {{~/each}}
 fn new{{f.name}}() -> {{f.draft}} = {{f.draft}}(
-{{~#if f.isEntity}}
+{{~#if f.entity}}
   from=none,
 {{~/if}}
 {{~#each f.fields as |m|}}
@@ -59,8 +60,8 @@ fn new{{f.name}}() -> {{f.draft}} = {{f.draft}}(
 )
 {{~#if f.prefills}}
 
-fn draftOf{{f.name}}(v: {{p.entity}}) -> {{f.draft}} = {{f.draft}}(
-{{~#if f.isEntity}}
+fn draftOf{{f.name}}(v: {{f.p.entity}}) -> {{f.draft}} = {{f.draft}}(
+{{~#if f.entity}}
   from=some(v),
 {{~/if}}
 {{~#each f.fields as |m|}}
@@ -72,7 +73,7 @@ fn draftOf{{f.name}}(v: {{p.entity}}) -> {{f.draft}} = {{f.draft}}(
 )
 {{~/if}}
 
-component {{f.name}}FormModel(command: string, id: {{p.idType}}, initial: {{f.draft}}):
+component {{f.name}}FormModel(command: string, id: {{f.p.ids.type}}, initial: {{f.draft}}):
   inject:
     changed: action()
     replaceWith: action(string)
@@ -139,42 +140,7 @@ component {{f.name}}FormModel(command: string, id: {{p.idType}}, initial: {{f.dr
           send {{c.method}}Sent = {{c.method}}({{#if c.hasId}}id, {{/if}}draft)
 {{~/each}}
 {{~#each f.commands as |c|}}
-{{~#if c.hasErrors}}
-  action on{{c.Method}}(reply: {{c.reply}}):
-    if reply.error == "":
-      changed()
-{{~#if c.opensDetail}}
-      match reply.value:
-        some(created):
-          replaceWith(path("{{p.one}}", created.id ?? {{{p.idNone}}}))
-        none:
-          goBack()
-{{~else}}
-      goBack()
-{{~/if}}
-    else:
-{{~#if c.commitTest}}
-      if {{{c.commitTest}}}:
-        changed()
-{{~/if}}
-      refused = reply.error
-      refusedDetail = reply.detail
-{{~#each c.errors as |e|}}
-{{~#if e.output}}
-      {{e.one}} = reply.{{e.one}}
-{{~/if}}
-{{~/each}}
-{{~else}}
-{{~#if c.opensDetail}}
-  action on{{c.Method}}(created: {{c.returns}}):
-    changed()
-    replaceWith(path("{{p.one}}", created.id ?? {{{p.idNone}}}))
-{{~else}}
-  action on{{c.Method}}:
-    changed()
-    goBack()
-{{~/if}}
-{{~/if}}
+{{> templates/partials/done.contract c=c refused="refused"}}
 {{~/each}}
   action cancel:
     goBack()
@@ -211,3 +177,4 @@ component {{f.name}}FormModel(command: string, id: {{p.idType}}, initial: {{f.dr
   view:
     column width="100%":
       children
+{{~/with}}

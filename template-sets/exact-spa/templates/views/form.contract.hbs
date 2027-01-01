@@ -1,19 +1,28 @@
-{{~assignRoot "p" x.p~}}
-{{~assignRoot "f" x.f~}}
+{{~#with (contractForm page zdl) as |f|~}}
 // WRITTEN ONCE, owned by the project. How the form of {{f.methods}} looks: it reads the state of {{f.name}}FormModel and calls its actions.
-use { Card, {{#if f.rows}}Control, Danger, {{/if}}{{#if f.hasCheckboxes}}CheckboxField, {{/if}}{{#if f.hasFields}}Field, {{/if}}{{#if f.rows}}FieldError, {{/if}}FormButtons, Page, Problem{{#if f.errors}}, Refusal{{/if}}{{#if f.hasSelects}}, SelectField{{/if}}, errorOf{{#if f.showsNumbers}}, numberText{{/if}} } from "./parts.contract"
+use { {{f.imports}} } from "./parts.contract"
 use { PendingRules } from "./pending-rules.contract"
+{{~#if f.showsEnums}}
+use { enumText } from "./texts.contract"
+{{~/if}}
 use { Violation } from "../behavior/violation.contract"
-use { {{f.draft}}{{#each f.selects as |s|}}, {{s.name}}{{/each}} } from "../behavior/{{f.kebab}}-form.contract"
+use { {{f.draft}}{{#each f.selects as |s|}}, {{s.name}}{{/each}} } from "../behavior/{{f.file}}.contract"
 {{~#if f.errorTypes}}
-use { {{f.errorTypes}} } from "../behavior/{{p.kebab}}-types.contract"
+use { {{f.errorTypes}} } from "../behavior/{{f.p.file}}-types.contract"
 {{~/if}}
 
 fn titleOf(command: string) -> string = match command {
 {{~#each f.commands as |c|}}
-  case "{{c.method}}" => "{{c.title}}",
+  case "{{c.method}}" => {{{contractString c.title}}},
 {{~/each}}
-  case _ => "{{p.Label}}",
+  case _ => "",
+}
+
+fn submitOf(command: string) -> string = match command {
+{{~#each f.commands as |c|}}
+  case "{{c.method}}" => {{{contractString c.submit}}},
+{{~/each}}
+  case _ => "",
 }
 
 // the start of the ids of UI-CONVENTIONS.md
@@ -57,7 +66,7 @@ component {{f.name}}FormView:
 {{~/if}}
   derive form = idOf(command)
   view:
-    Page(title=titleOf(command), titleId="{{f.idKebab}}.form.title"):
+    Page(title=titleOf(command), titleId="{{f.titleId}}"):
       if saveError != "":
         Problem(id=`${form}.error`, code=saveError)
 {{~#each f.errors as |e|}}
@@ -65,26 +74,28 @@ component {{f.name}}FormView:
         Refusal(id=`${form}.refused`, title="{{e.label}}", detail={{#if e.detailText}}(match {{e.one}} { case some(e) => {{{e.detailText}}}, case none => refusedDetail }){{else}}refusedDetail{{/if}})
 {{~/each}}
       PendingRules(method=command)
-      column gap=16 role="form" aria-label=titleOf(command) testId=`{{p.serviceId}}.${form}`:
+      column gap=16 role="form" aria-label=titleOf(command) testId=`{{f.p.formId}}.${form}`:
 {{~#if f.fields}}
         row gap=12 flex-wrap="wrap" style=[Card]:
 {{~#each f.fields as |m|}}
 {{~#if m.isField}}
-          Field(
+          {{#if m.isTextarea}}TextareaField{{else}}Field{{/if}}(
             id=`${form}.{{m.kebab}}`,
             label="{{m.label}}",
             value=draft.{{m.name}},
             error=errorOf(violations, "{{m.name}}", "{{m.label}}"),
             input=set{{m.Name}},
             blur=touch("{{m.name}}"),
-            required={{m.required}},
-{{~#if (eq m.kind "date")}}
+{{~#if m.isDate}}
             kind="date",
 {{~/if}}
-{{~#if (eq m.kind "number")}}
+{{~#if m.isNumber}}
             keyboard="decimal",
 {{~/if}}
-            submit=submit
+{{~#unless m.isTextarea}}
+            submit=submit,
+{{~/unless}}
+            required={{m.required}}
           )
 {{~/if}}
 {{~#if m.isSelect}}
@@ -116,21 +127,23 @@ component {{f.name}}FormView:
               row gap=12 align-items="center" flex-wrap="wrap" testId=`${form}.{{r.kebab}}[${i}]`:
 {{~#each r.fields as |m|}}
 {{~#if m.isField}}
-                Field(
+                {{#if m.isTextarea}}TextareaField{{else}}Field{{/if}}(
                   id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
                   label="{{m.label}}",
                   value=row.{{m.name}},
                   error=errorOf(violations, `{{r.name}}.${row.key}.{{m.name}}`, "{{m.label}}"),
                   input=set{{r.One}}{{m.Name}}(row.key),
                   blur=touch(`{{r.name}}.${row.key}.{{m.name}}`),
-                  required={{m.required}},
-{{~#if (eq m.kind "date")}}
+{{~#if m.isDate}}
                   kind="date",
 {{~/if}}
-{{~#if (eq m.kind "number")}}
+{{~#if m.isNumber}}
                   keyboard="decimal",
 {{~/if}}
-                  submit=submit
+{{~#unless m.isTextarea}}
+                  submit=submit,
+{{~/unless}}
+                  required={{m.required}}
                 )
 {{~/if}}
 {{~#if m.isSelect}}
@@ -164,4 +177,5 @@ component {{f.name}}FormView:
                 testId=`${form}.{{r.kebab}}.add`
                 style=[Control]
 {{~/each}}
-        FormButtons(form=form, label={{#if f.saves}}"Save"{{else}}titleOf(command){{/if}}, saving=saving, submit=submit, cancel=cancel)
+        FormButtons(form=form, label=submitOf(command), saving=saving, submit=submit, cancel=cancel)
+{{~/with}}

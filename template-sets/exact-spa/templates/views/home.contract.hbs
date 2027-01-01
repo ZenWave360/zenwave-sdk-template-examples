@@ -3,13 +3,7 @@ use { Page } from "./parts.contract"
 
 component HomePage:
   view:
-    Page(title="{{{spaTitle zdl}}}", titleId="home.title"):
-{{~#each (spaPlans zdl) as |p|}}
-{{~#if p.list}}
-      link "{{p.LabelMany}}" href=path("{{p.many}}") testId="home.{{p.kebabMany}}"
-{{~else}}
-{{~#each p.creates as |c|}}
-      link "{{c.title}}" href=path("{{c.method}}") testId="home.{{c.kebab}}"
-{{~/each}}
-{{~/if}}
+    Page(title={{{contractString (contractAppTitle zdl)}}}, titleId="home.title"):
+{{~#each (contractMenu zdl) as |link|}}
+      link {{{contractString link.title}}} href=path("{{link.route}}") testId="{{link.id}}"
 {{~/each}}

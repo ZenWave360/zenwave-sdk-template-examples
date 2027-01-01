@@ -74,6 +74,14 @@ const bodyValue = (f) => (f.kind === "number" ? Number(f.value) : f.value);
 const bodyOf = (fields) => Object.fromEntries(fields.filter((f) => f.kind !== "checkbox").map((f) => [f.name, bodyValue(f)]));
 const checkboxes = (fields) => Object.fromEntries(fields.filter((f) => f.kind === "checkbox").map((f) => [f.name, f.value]));
 
+/** The screen where the app goes after a command. */
+async function landed({ kebab, get, list }, { lands, landsAt }) {
+  if (lands === "path") await url(landsAt);
+  else if (lands === "home") await url("/");
+  else if (lands === "list") await id(`${kebab}.list.total`).waitFor();
+  else await text(`${kebab}.detail.title`, get.title);
+}
+
 /** Leaves out the optional fields that this view does not have. A required one has to be there. */
 async function shownIn({ form, model: shape }) {
   await id(`${form}.submit`).waitFor();
@@ -97,7 +105,8 @@ async function fill(command) {
     }
   }
 }
-const filled = ({ fields, rows }) => ({
+const filled = ({ fields, rows, fixed }) => ({
+  ...Object.fromEntries(fixed.map((f) => [f.name, f.value])),
   ...bodyOf(fields), ...checkboxes(fields),
   ...Object.fromEntries(rows.map((row) => [row.name, Array(rowCount(row)).fill({ ...bodyOf(row.fields), ...checkboxes(row.fields) })])),
 });
@@ -138,12 +147,14 @@ for (const service of model.services) {
         if (!remove) return;
         const deletes = () => requests.filter((r) => r.call.startsWith("DELETE "));
         await id(`${kebab}.row[${list.ids[1]}].delete`).click();
-        await text(`${remove.id}.confirm`, list.titles[1]);
-        await shot(`${kebab}-delete-${view}`);
-        await id(`${remove.id}.cancel`).click();
-        assert.equal(deletes().length, 0);
-        await id(`${kebab}.row[${list.ids[1]}].delete`).click();
-        await id(remove.id).click();
+        if (remove.asks) {
+          await text(`${remove.id}.confirm`, list.titles[1]);
+          await shot(`${kebab}-delete-${view}`);
+          await id(`${remove.id}.cancel`).click();
+          assert.equal(deletes().length, 0);
+          await id(`${kebab}.row[${list.ids[1]}].delete`).click();
+          await id(remove.id).click();
+        }
         await settled(deletes, 1);
         assert.equal(deletes()[0].call, `DELETE ${remove.path.replace(/\{[^}]+\}/, list.ids[1])}`);
         await settled(listCalls, ++calls); // the list asks again
@@ -251,8 +262,7 @@ for (const service of model.services) {
         await id(`${form}.submit`).click();
         await settled(calls, 1);
         assert.deepEqual(calls()[0], { call: `${command.verb} ${path}`, body: filled(shown), status: command.status });
-        if (command.role !== "create" || command.opensDetail) await text(`${kebab}.detail.title`, get.title);
-        else if (list) await id(`${kebab}.list.total`).waitFor();
+        await landed(service, command);
       });
     } else {
       test(`${command.method}: starts from what was read, and sends all of it`, async () => {
@@ -270,7 +280,7 @@ for (const service of model.services) {
         if (field) assert.equal(body[field.name], `${field.value}x`);
         for (const f of shape.fields.filter((o) => o !== field)) assert.deepEqual(body[f.name], bodyValue(f), f.name);
         if (shape.isEntity && service.version !== null) assert.equal(body.version, service.version);
-        await text(`${kebab}.detail.title`, get.title);
+        await landed(service, command);
       });
     }
 
@@ -330,24 +340,29 @@ for (const service of model.services) {
     const path = pathOf(command.path, service);
     const calls = () => sent(command.verb, path);
 
-    test(`${command.method}: asks first, shows a failure, then does it`, async () => {
+    const press = async () => {
+      await id(command.opener).click();
+      if (command.asks) await id(command.id).click();
+    };
+
+    test(`${command.method}: ${command.asks ? "asks first, " : ""}shows a failure, then does it`, async () => {
       await inState(service, command);
       await prefer(command.verb, path, "code=500");
       await open(get.route);
-      await id(command.opener).click();
-      await id(`${command.id}.confirm`).waitFor();
-      await shot(`${command.id}-confirm`);
-      await id(`${command.id}.cancel`).click();
-      assert.equal(calls().length, 0);
-      await id(command.opener).click();
-      await id(command.id).click();
+      if (command.asks) {
+        await id(command.opener).click();
+        await id(`${command.id}.confirm`).waitFor();
+        await shot(`${command.id}-confirm`);
+        await id(`${command.id}.cancel`).click();
+        assert.equal(calls().length, 0);
+      }
+      await press();
       await text(`${command.id}.error`, "http_500");
       await asUsual();
-      await id(command.opener).click();
-      await id(command.id).click();
+      await press();
       await settled(calls, 2);
       assert.equal(calls()[1].status, command.status);
-      if (command.role === "delete" && list) await url(list.route);
+      if (command.lands !== "detail") await landed(service, command);
       else await settled(() => sent("GET", pathOf(get.path, service)), 2); // the detail asks again
     });
 
@@ -356,8 +371,7 @@ for (const service of model.services) {
         await inState(service, command);
         await prefer(command.verb, path, `code=${error.status}, example=${error.name}`);
         await open(get.route);
-        await id(command.opener).click();
-        await id(command.id).click();
+        await press();
         await text(`${command.id}.refused`, error.label);
         await shot(`${command.id}-refused`);
       });

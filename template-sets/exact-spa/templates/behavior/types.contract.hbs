@@ -1,4 +1,4 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
+{{~#with (contractPlan plan zdl) as |p|~}}
 // REGENERATED from the ZDL and the OpenAPI, do not edit. The records of {{p.labelMany}}.
 // A list has its maximum in its type: `maxlength` of the ZDL, or 100. A longer answer fails with the code "shape".
 {{~#each p.types as |t|}}
@@ -42,3 +42,4 @@ type {{c.reply}} = {
 {{~/each}}
 }
 {{~/each}}
+{{~/with}}

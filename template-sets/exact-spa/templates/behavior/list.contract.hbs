@@ -1,54 +1,60 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
-{{~assignRoot "l" p.list~}}
-// REGENERATED from {{l.method}}{{#if l.remove}} and {{l.remove.method}}{{/if}}, do not edit. State and actions of the list of {{p.labelMany}}.
+{{~#with (contractPlan page.plan zdl) as |p|~}}
+// REGENERATED from {{p.list.method}}{{#if p.list.remove}} and {{p.list.remove.method}}{{/if}}, do not edit. State and actions of the list of {{p.labelMany}}.
 // No markup: what it shows is the content of the slot.
-use { {{l.row}}, {{l.pageType}}{{#if l.hasCriteria}}, {{l.criteriaType}}{{/if}} } from "./{{p.kebab}}-types.contract"
-{{#each l.criteria as |m|}}
+use { {{p.list.types}} } from "./{{p.file}}-types.contract"
+{{#each p.list.criteria as |m|}}
 {{~#if m.isSelect}}
 data {{m.name}}Options: string[] = [{{{m.values}}}]
 {{/if}}
 {{~/each}}
-component {{p.entity}}ListModel({{#each l.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
+component {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
   inject:
     revision: number
     changed: action()
     replaceWith: action(string)
-{{~#if l.hasCriteria}}
-  state criteria = {{l.criteriaType}}({{#each l.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}})
+{{~#if p.list.hasCriteria}}
+  state criteria = {{p.list.criteriaType}}({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}})
 {{~/if}}
-{{~#if l.remove}}
-  state removing: {{l.row}}? = none
+{{~#if p.list.remove.confirm}}
+  state removing: {{p.list.row}}? = none
 {{~/if}}
-  resource result = {{l.method}}({{#if l.hasCriteria}}{{l.criteriaType}}({{#each l.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}}), {{/if}}page) with revision as shape {{l.pageType}}
-{{~#if l.remove}}
-  mutation removed as shape {{l.remove.reply}} then onRemoved
+  resource result = {{p.list.method}}({{#if p.list.hasCriteria}}{{p.list.criteriaType}}({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}}), {{/if}}page) with revision as shape {{p.list.pageType}}
+{{~#if p.list.remove}}
+  mutation removed as shape {{p.list.remove.reply}} then onRemoved
 {{~/if}}
-{{~#each l.criteria as |m|}}
+{{~#each p.list.criteria as |m|}}
   action set{{m.Name}}(value: string):
     criteria = criteria with { {{m.name}}: value }
 {{~/each}}
-{{~#if l.hasCriteria}}
+{{~#if p.list.hasCriteria}}
   action search:
-    replaceWith(path("{{p.many}}", {{#each l.criteria as |m|}}{{m.name}}=criteria.{{m.name}}, {{/each}}page=0, view=view))
+    replaceWith(path("{{p.listRoute}}", {{#each p.list.criteria as |m|}}{{m.name}}=criteria.{{m.name}}, {{/each}}page=0, view=view))
 {{~/if}}
   action goToPage(next: number):
-    replaceWith(path("{{p.many}}", {{#each l.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=next, view=view))
+    replaceWith(path("{{p.listRoute}}", {{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=next, view=view))
   action showAs(next: string):
-    replaceWith(path("{{p.many}}", {{#each l.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=next))
+    replaceWith(path("{{p.listRoute}}", {{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=next))
   action reload:
     refresh result
-{{~#if l.remove}}
-  action askDelete(row: {{l.row}}):
+{{~#if p.list.remove}}
+{{~#if p.list.remove.confirm}}
+  action askDelete(row: {{p.list.row}}):
     removing = some(row)
     removed = none
   action confirmDelete:
     match removing:
-      some({{l.one}}):
-        send removed = {{l.remove.method}}({{{l.id}}})
+      some({{p.list.one}}):
+        send removed = {{p.list.remove.method}}({{{p.list.id}}})
       none:
         removing = none
+{{~else}}
+  action delete({{p.list.one}}: {{p.list.row}}):
+    send removed = {{p.list.remove.method}}({{{p.list.id}}})
+{{~/if}}
   action onRemoved:
+{{~#if p.list.remove.confirm}}
     removing = none
+{{~/if}}
     changed()
 {{~/if}}
   slot:
@@ -60,9 +66,9 @@ component {{p.entity}}ListModel({{#each l.criteria as |m|}}{{m.name}}: string, {
     loaded = result is Ok
     loading = pending(result)
     loadError = match failure(result) { case some(e) => e.code, case none => "" }
-{{~#if l.hasCriteria}}
+{{~#if p.list.hasCriteria}}
     criteria
-{{~#each l.criteria as |m|}}
+{{~#each p.list.criteria as |m|}}
     set{{m.Name}}
 {{~/each}}
     search
@@ -70,13 +76,18 @@ component {{p.entity}}ListModel({{#each l.criteria as |m|}}{{m.name}}: string, {
     goToPage
     showAs
     reload
-{{~#if l.remove}}
+{{~#if p.list.remove}}
+{{~#if p.list.remove.confirm}}
     removing
     askDelete
     confirmDelete
+{{~else}}
+    delete
+{{~/if}}
     deleting = pending(removed)
     deleteError = match failure(removed) { case some(e) => e.code, case none => "" }
 {{~/if}}
   view:
     column width="100%":
       children
+{{~/with}}
