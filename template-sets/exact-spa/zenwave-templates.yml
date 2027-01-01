@@ -3,14 +3,17 @@ description: >-
   EXPERIMENTAL. A single-page app in Contract, the language of Exact, for the `@ui` services of a ZDL: the behaviour is
   generated on every run and the screens once. It calls the REST API of the OpenAPI, and there is no server here.
 requires:
-  zenwave-sdk: '>=2.12'
-include:
-  - ../springmvc   # helpers/ui.js: names, HTTP annotations and rules of a @ui service
+  zenwave-sdk: '>=2.14'
+# framework.js says which screens there are: read it first, and change it in a file added at the end of this list
 helpers:
   - zdl
-  - helpers/ui.js
-  - helpers/spa.js     # what each service becomes: types, requests, screens, forms
-  - helpers/samples.js # example data for the tests and the mock
+  - naming
+  - ui
+  - helpers/framework.js
+  - helpers/contract.js # the code of a service: records, requests, routes, texts
+  - helpers/forms.js
+  - helpers/rules.js
+  - helpers/samples.js  # example data for the tests and the mock
 options:
   showRules:
     type: boolean
@@ -20,32 +23,36 @@ generators:
   spa:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
     templates:
-      # --- behaviour, on every run
+      # --- for each screen (helpers/framework.js): its behaviour on every run, and its view written once
+      - { forEach: '{{uiPages "list" zdl}}', as: page, template: templates/behavior/list.contract.hbs, target: 'behavior/{{page.file}}.contract' }
+      - { forEach: '{{uiPages "details" zdl}}', as: page, template: templates/behavior/detail.contract.hbs, target: 'behavior/{{page.file}}.contract' }
+      - { forEach: '{{uiPages "form" zdl}}', as: page, template: templates/behavior/form.contract.hbs, target: 'behavior/{{page.file}}.contract' }
+      - { forEach: '{{uiPages "command" zdl}}', as: page, template: templates/behavior/form.contract.hbs, target: 'behavior/{{page.file}}.contract' }
+      - { forEach: '{{uiPages "list" zdl}}', as: page, template: templates/views/list.contract.hbs, target: 'views/{{page.file}}.contract', overwrite: false }
+      - { forEach: '{{uiPages "details" zdl}}', as: page, template: templates/views/detail.contract.hbs, target: 'views/{{page.file}}.contract', overwrite: false }
+      - { forEach: '{{uiPages "form" zdl}}', as: page, template: templates/views/form.contract.hbs, target: 'views/{{page.file}}.contract', overwrite: false }
+      - { forEach: '{{uiPages "command" zdl}}', as: page, template: templates/views/form.contract.hbs, target: 'views/{{page.file}}.contract', overwrite: false }
+
+      # --- for each service with @ui, on every run
+      - { forEach: '{{uiPlans zdl}}', as: plan, template: templates/behavior/types.contract.hbs, target: 'behavior/{{plan.file}}-types.contract' }
+      - { forEach: '{{uiPlans zdl}}', as: plan, template: templates/behavior/types.ts.hbs, target: 'behavior/{{plan.file}}-types.ts' }
+      - { forEach: '{{uiPlans zdl}}', as: plan, template: templates/behavior/api.ts.hbs, target: 'behavior/{{plan.file}}-api.ts' }
+      - { forEach: '{{uiPlans zdl}}', as: plan, template: templates/behavior/validation.ts.hbs, target: 'behavior/{{plan.file}}-validation.ts' }
+      - { forEach: '{{uiPlans zdl}}', as: plan, template: templates/behavior/pages.contract.hbs, target: 'behavior/{{plan.file}}-pages.contract' }
+
+      # --- once: the app, on every run
       - { slot: single, template: templates/app/app.contract.hbs, target: app.contract }
       - { slot: single, template: templates/app/app.ts.hbs, target: app.ts }
       - { slot: single, template: templates/app/app.json.hbs, target: app.json }
       - { slot: single, template: templates/app/README.md.hbs, target: README.md }
       - { slot: single, template: templates/behavior/rules.contract.hbs, target: behavior/rules.contract }
-      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/types.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-types.contract' }
-      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/types.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-types.ts' }
-      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/api.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-api.ts' }
-      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/validation.ts.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-validation.ts' }
-      - { slot: service, when: '{{service.options.ui}}', template: templates/behavior/pages.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-pages.contract' }
-      - { slot: service, when: '{{spaHas "list" service zdl}}', template: templates/behavior/list.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-list.contract' }
-      - { slot: service, when: '{{spaHas "get" service zdl}}', template: templates/behavior/detail.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-detail.contract' }
-      - { slot: service, when: '{{spaHas "form" service zdl}}', template: templates/behavior/entity-form.contract.hbs, target: 'behavior/{{kebabCase service.aggregates.[0]}}-form.contract' }
-      - { slot: input, when: '{{spaInputFile entity.name zdl}}', template: templates/behavior/input-form.contract.hbs, target: 'behavior/{{spaInputFile entity.name zdl}}-form.contract' }
 
-      # --- screens, written once
+      # --- once: what the screens share, written once
       - { slot: single, template: templates/views/app.forma.hbs, target: app.forma, overwrite: false }
       - { slot: single, template: templates/views/home.contract.hbs, target: views/home.contract, overwrite: false }
       - { slot: single, template: templates/views/texts.contract.hbs, target: views/texts.contract, overwrite: false }
       - { slot: single, template: templates/runtime/views/parts.contract, target: views/parts.contract, raw: true, overwrite: false }
       - { slot: single, template: templates/runtime/views/pending-rules.contract, target: views/pending-rules.contract, raw: true, overwrite: false }
-      - { slot: service, when: '{{spaHas "list" service zdl}}', template: templates/views/list.contract.hbs, target: 'views/{{kebabCase service.aggregates.[0]}}-list.contract', overwrite: false }
-      - { slot: service, when: '{{spaHas "get" service zdl}}', template: templates/views/detail.contract.hbs, target: 'views/{{kebabCase service.aggregates.[0]}}-detail.contract', overwrite: false }
-      - { slot: service, when: '{{spaHas "form" service zdl}}', template: templates/views/entity-form.contract.hbs, target: 'views/{{kebabCase service.aggregates.[0]}}-form.contract', overwrite: false }
-      - { slot: input, when: '{{spaInputFile entity.name zdl}}', template: templates/views/input-form.contract.hbs, target: 'views/{{spaInputFile entity.name zdl}}-form.contract', overwrite: false }
 
       # --- runtime: no names of the model, copied as they are
       - { slot: single, template: templates/runtime/behavior/http.ts, target: behavior/http.ts, raw: true }

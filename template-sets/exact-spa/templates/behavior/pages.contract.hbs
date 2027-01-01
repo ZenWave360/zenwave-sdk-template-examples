@@ -1,43 +1,43 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
+{{~#with (contractPlan plan zdl) as |p|~}}
 // REGENERATED, do not edit. The screen of each route of {{p.labelMany}}: a behaviour with the view of the project inside.
 // A view has to keep the name of its file and of its component.
 {{~#if p.list}}
-use { {{p.entity}}ListModel } from "./{{p.kebab}}-list.contract"
-use { {{p.entity}}ListView } from "../views/{{p.kebab}}-list.contract"
+use { {{p.name}}ListModel } from "./{{p.file}}-list.contract"
+use { {{p.name}}ListView } from "../views/{{p.file}}-list.contract"
 {{~/if}}
-{{~#if p.get}}
-use { {{p.entity}}DetailModel } from "./{{p.kebab}}-detail.contract"
-use { {{p.entity}}DetailView } from "../views/{{p.kebab}}-detail.contract"
-use { {{p.entity}} } from "./{{p.kebab}}-types.contract"
+{{~#if p.detail}}
+use { {{p.name}}DetailModel } from "./{{p.file}}-detail.contract"
+use { {{p.name}}DetailView } from "../views/{{p.file}}-detail.contract"
+use { {{p.entity}} } from "./{{p.file}}-types.contract"
 {{~/if}}
 {{~#each p.forms as |f|}}
-use { {{f.name}}FormModel, new{{f.name}}{{#if f.prefills}}, draftOf{{f.name}}{{/if}} } from "./{{f.kebab}}-form.contract"
-use { {{f.name}}FormView } from "../views/{{f.kebab}}-form.contract"
+use { {{f.name}}FormModel, new{{f.name}}{{#if f.prefills}}, draftOf{{f.name}}{{/if}} } from "./{{f.file}}.contract"
+use { {{f.name}}FormView } from "../views/{{f.file}}.contract"
 {{~/each}}
 {{~#if p.list}}
 
-component {{p.entity}}ListPage({{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
+component {{p.name}}ListPage({{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
   view:
-    {{p.entity}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=view):
-      {{p.entity}}ListView()
+    {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=view):
+      {{p.name}}ListView()
 {{~/if}}
-{{~#if p.get}}
+{{~#if p.detail}}
 
-component {{p.entity}}DetailPage(id: {{p.idType}}):
+component {{p.name}}DetailPage(id: {{p.ids.type}}):
   view:
-    {{p.entity}}DetailModel(id=id):
-      {{p.entity}}DetailView()
+    {{p.name}}DetailModel(id=id):
+      {{p.name}}DetailView()
 {{~/if}}
 {{~#each p.formPages as |page|}}
 {{~#if page.c.isUpdate}}
 
-component {{page.c.Method}}Page(id: {{p.idType}}):
+component {{page.c.Method}}Page(id: {{p.ids.type}}):
   view:
-    {{p.entity}}DetailModel(id=id):
+    {{p.name}}DetailModel(id=id):
       {{page.c.Method}}Editor(id=id)
 
 // The form starts from the loaded {{p.label}}. Until then the detail shows that it loads, or why it cannot.
-component {{page.c.Method}}Editor(id: {{p.idType}}):
+component {{page.c.Method}}Editor(id: {{p.ids.type}}):
   inject:
     {{p.one}}: {{p.entity}}
     loaded: bool
@@ -47,12 +47,13 @@ component {{page.c.Method}}Editor(id: {{p.idType}}):
         {{page.f.name}}FormModel(command="{{page.c.method}}", id=id, initial=draftOf{{page.f.name}}({{p.one}})):
           {{page.f.name}}FormView()
       else:
-        {{p.entity}}DetailView()
+        {{p.name}}DetailView()
 {{~else}}
 
-component {{page.c.Method}}Page{{#if page.c.hasId}}(id: {{p.idType}}){{/if}}:
+component {{page.c.Method}}Page{{#if page.c.hasId}}(id: {{p.ids.type}}){{/if}}:
   view:
-    {{page.f.name}}FormModel(command="{{page.c.method}}", id={{#if page.c.hasId}}id{{else}}{{{p.idNone}}}{{/if}}, initial=new{{page.f.name}}()):
+    {{page.f.name}}FormModel(command="{{page.c.method}}", id={{#if page.c.hasId}}id{{else}}{{{p.ids.none}}}{{/if}}, initial=new{{page.f.name}}()):
       {{page.f.name}}FormView()
 {{~/if}}
 {{~/each}}
+{{~/with}}

@@ -7,7 +7,7 @@ type Rule = {
 
 fn rulesOf(method: string) -> Rule[32] = match method {
 {{~#if showRules}}
-{{~#each (spaPlans zdl) as |p|}}
+{{~#each (contractPlans zdl) as |p|}}
 {{~#each p.rules as |s|}}
   case "{{s.name}}" => [
 {{~#each s.rules as |r|}}

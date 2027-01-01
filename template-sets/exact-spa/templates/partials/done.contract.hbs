@@ -1,0 +1,33 @@
+  action on{{c.Method}}{{#if c.hasErrors}}(reply: {{c.reply}}){{else}}{{#if c.after.usesResult}}(result: {{c.returns}}){{/if}}{{/if}}:
+{{~#if c.hasErrors}}
+    if reply.error == "":
+      changed()
+{{~#if c.after.usesResult}}
+      match reply.value:
+        some(result):
+          {{{c.after.code}}}
+        none:
+          {{refused}} = ""
+{{~else}}
+{{~#if c.after.code}}
+      {{{c.after.code}}}
+{{~/if}}
+{{~/if}}
+    else:
+{{~#if c.commitTest}}
+      if {{{c.commitTest}}}:
+        changed()
+{{~/if}}
+      {{refused}} = reply.error
+      {{refused}}Detail = reply.detail
+{{~#each c.errors as |e|}}
+{{~#if e.output}}
+      {{e.one}} = reply.{{e.one}}
+{{~/if}}
+{{~/each}}
+{{~else}}
+    changed()
+{{~#if c.after.code}}
+    {{{c.after.code}}}
+{{~/if}}
+{{~/if}}

@@ -1,4 +1,4 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
+{{~#with (contractPlan plan zdl) as |p|~}}
 // REGENERATED from the ZDL and the OpenAPI, do not edit. The records of {{p.labelMany}}, as Contract hands them over:
 // an absent value is null.
 {{~#each p.types as |t|}}
@@ -57,3 +57,4 @@ export type {{c.reply}} = {
 {{~/each}}
 };
 {{~/each}}
+{{~/with}}

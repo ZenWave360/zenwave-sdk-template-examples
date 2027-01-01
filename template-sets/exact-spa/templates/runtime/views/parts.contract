@@ -59,6 +59,25 @@ component Field(id: string, label: string, value: string, error: string, input: 
           box-sizing="border-box"
       FieldError(id=`${id}.error`, error=error)
 
+component TextareaField(id: string, label: string, value: string, error: string, input: action(string), blur: action(), required: bool = false):
+  view:
+    column gap=4 flex=1 min-width=240:
+      label display="flex" flex-direction="column" gap=4 font-size="max(13px, 0.8125rem)" color="text.muted":
+        text (required ? `${label} *` : label)
+        textarea
+          id=id
+          testId=id
+          value=value
+          input=input
+          blur=blur
+          aria-required=required
+          aria-invalid=(error != "")
+          aria-describedby=`${id}.error` style=[Control]
+          width="100%"
+          min-height=96
+          box-sizing="border-box"
+      FieldError(id=`${id}.error`, error=error)
+
 component SelectField(id: string, label: string, value: string, options: string[], change: action(string), required: bool = false):
   view:
     column gap=4 flex=1 min-width=180:

@@ -1,5 +1,4 @@
-{{~assignRoot "plans" (spaPlans zdl)~}}
-# {{{spaTitle zdl}}}
+# {{{contractAppTitle zdl}}}
 
 A single-page app in [Contract](https://github.com/expo/exact), generated from `zenwave-model.zdl` and `openapi.yml` by
 the template set `exact-spa`. It calls the REST API and has no server of its own.
@@ -36,8 +35,8 @@ Generate again, then `exact check web && npm run test`:
 - a new optional field: nothing fails. It is in `behavior/`, and in no view that was already there.
 
 ## Screens
-{{#each plans as |p|}}
-- **{{p.LabelMany}}** (`{{p.ui}}`):{{#if p.list}} list `{{p.list.method}}`;{{/if}}{{#if p.get}} detail `{{p.get.method}}`;{{/if}}{{#each p.commands as |c|}} `{{c.method}}`{{#unless @last}},{{/unless}}{{/each}}
+{{#each (contractPlans zdl) as |p|}}
+- **{{p.title}}** (`{{p.path}}`):{{#if p.list}} list `{{p.list.method}}`;{{/if}}{{#if p.detail}} detail `{{p.detail.method}}`;{{/if}}{{#each p.commands as |c|}} `{{c.method}}`{{#unless @last}},{{/unless}}{{/each}}
 {{~#each p.skipped as |s|}}
   - left out: `{{s.name}}`, {{s.reason}}
 {{~/each}}

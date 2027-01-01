@@ -1,8 +1,8 @@
-{{~assignRoot "plans" (spaPlans zdl)~}}
+{{~#with (contractPlans zdl) as |plans|~}}
 // REGENERATED from the @ui services of the ZDL, do not edit. The routes, and what more than one screen shares.
 use { HomePage } from "./views/home.contract"
 {{~#each plans as |p|}}
-use { {{p.pageNames}} } from "./behavior/{{p.kebab}}-pages.contract"
+use { {{p.pageNames}} } from "./behavior/{{p.file}}-pages.contract"
 {{~/each}}
 
 routes nav:
@@ -36,3 +36,4 @@ component App:
   view:
     main navigationKey=`${top(nav).id}` navigate=follow width="100%":
       outlet
+{{~/with}}

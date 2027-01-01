@@ -1,19 +1,18 @@
-{{~assignRoot "p" (spaPlan service zdl)~}}
-{{~assignRoot "l" p.list~}}
-// WRITTEN ONCE, owned by the project. How the list of {{p.labelMany}} looks: it reads the state of {{p.entity}}ListModel and calls its actions.
-use { Card, {{#if l.hasCriteria}}{{#unless l.remove}}Control, {{/unless}}{{/if}}{{#if l.remove}}Control, Danger, {{/if}}ListHeader, Page, Pager, {{#if p.creates}}Primary, {{/if}}Problem{{#if l.hasTexts}}, SearchField{{/if}}{{#if l.hasSelects}}, SelectField{{/if}}{{#if l.showsNumbers}}, numberText{{/if}} } from "./parts.contract"
+{{~#with (contractPlan page.plan zdl) as |p|~}}
+// WRITTEN ONCE, owned by the project. How the list of {{p.labelMany}} looks: it reads the state of {{p.name}}ListModel and calls its actions.
+use { {{p.list.imports}} } from "./parts.contract"
 use { PendingRules } from "./pending-rules.contract"
-{{~#if l.showsEnums}}
+{{~#if p.list.showsEnums}}
 use { enumText } from "./texts.contract"
 {{~/if}}
-use { {{l.row}}{{#if l.hasCriteria}}, {{l.criteriaType}}{{/if}} } from "../behavior/{{p.kebab}}-types.contract"
-{{~#if l.hasSelects}}
-use { {{l.optionNames}} } from "../behavior/{{p.kebab}}-list.contract"
+use { {{p.list.row}}{{#if p.list.hasCriteria}}, {{p.list.criteriaType}}{{/if}} } from "../behavior/{{p.file}}-types.contract"
+{{~#if p.list.selects}}
+use { {{#each p.list.selects as |m|}}{{m.name}}Options{{#unless @last}}, {{/unless}}{{/each}} } from "../behavior/{{p.file}}-list.contract"
 {{~/if}}
 
-component {{p.entity}}ListView:
+component {{p.name}}ListView:
   inject:
-    rows: {{l.row}}[{{l.max}}]
+    rows: {{p.list.row}}[{{p.list.max}}]
     totalElements: number
     totalPages: number
     page: number
@@ -24,121 +23,130 @@ component {{p.entity}}ListView:
     loadError: string
     reload: action()
     showAs: action(string)
-{{~#if l.remove}}
-    removing: {{l.row}}?
-    askDelete: action({{l.row}})
-    confirmDelete: action()
+{{~#if p.list.remove}}
     deleteError: string
+{{~#if p.list.remove.confirm}}
+    removing: {{p.list.row}}?
+    askDelete: action({{p.list.row}})
+    confirmDelete: action()
   // On the web an action can only open a dialog of its own component, so the rows get this one as a prop.
-  action ask(row: {{l.row}}):
+  action ask(row: {{p.list.row}}):
     askDelete(row)
-    showModal("{{p.kebab}}-delete")
+    showModal("{{p.file}}-delete")
+{{~else}}
+    delete: action({{p.list.row}})
+{{~/if}}
 {{~/if}}
   view:
-    Page(title="{{p.LabelMany}}", titleId="{{p.kebab}}.list.title"):
-      ListHeader(id="{{p.kebab}}.list", viewName=viewName, showAs=showAs):
+    Page(title={{{contractString p.list.title}}}, titleId="{{p.file}}.list.title"):
+      ListHeader(id="{{p.file}}.list", viewName=viewName, showAs=showAs):
 {{~#each p.creates as |c|}}
-        link "{{c.title}}" href=path("{{c.method}}") testId="{{c.id}}" style=[Primary] text-decoration="none"
+        link {{{contractString c.label}}} href=path("{{c.method}}") testId="{{c.id}}" style=[Primary] text-decoration="none"
 {{~else}}
         text ""
 {{~/each}}
-{{~#if l.hasCriteria}}
-      {{p.entity}}Search()
+{{~#if p.list.hasCriteria}}
+      {{p.name}}Search()
 {{~/if}}
-      PendingRules(method="{{l.method}}")
+      PendingRules(method="{{p.list.method}}")
       if loadError != "":
-        Problem(id="{{p.kebab}}.list.error", code=loadError, retry=reload, canRetry=true)
+        Problem(id="{{p.file}}.list.error", code=loadError, retry=reload, canRetry=true)
       elif loaded && rows.isEmpty():
-        text "No {{p.labelMany}} found" testId="{{p.kebab}}.list.empty" style=[Card] color="text.muted"
+        text "No {{p.labelMany}} found" testId="{{p.file}}.list.empty" style=[Card] color="text.muted"
       elif loaded:
-        text `${totalElements} ${totalElements == 1 ? "{{p.label}}" : "{{p.labelMany}}"}` role="status" testId="{{p.kebab}}.list.total" color="text.muted"
+        text `${totalElements} ${totalElements == 1 ? "{{p.label}}" : "{{p.labelMany}}"}` role="status" testId="{{p.file}}.list.total" color="text.muted"
         if viewName == "cards":
-          {{p.entity}}Cards({{#if l.remove}}ask=ask{{/if}})
+          {{p.name}}Cards({{#if p.list.remove}}ask={{#if p.list.remove.confirm}}ask{{else}}delete{{/if}}{{/if}})
         else:
-          {{p.entity}}Table({{#if l.remove}}ask=ask{{/if}})
-        Pager(id="{{p.kebab}}.list", page=page, totalPages=totalPages, goToPage=goToPage)
+          {{p.name}}Table({{#if p.list.remove}}ask={{#if p.list.remove.confirm}}ask{{else}}delete{{/if}}{{/if}})
+        Pager(id="{{p.file}}.list", page=page, totalPages=totalPages, goToPage=goToPage)
       elif loading:
-        text "Loading…" role="status" testId="{{p.kebab}}.list.loading" color="text.muted"
-{{~#if l.remove}}
+        text "Loading…" role="status" testId="{{p.file}}.list.loading" color="text.muted"
+{{~#if p.list.remove}}
       if deleteError != "":
-        Problem(id="{{l.remove.id}}.error", code=deleteError)
-      dialog id="{{p.kebab}}-delete" role="alertdialog" aria-label="Delete {{p.label}}" testId="{{l.remove.id}}.confirm":
-        text `Delete ${match removing { case some({{l.one}}) => {{{l.title.expr}}}, case none => "" }}? This cannot be undone.`
-        button "Cancel" commandfor="{{p.kebab}}-delete" command="close" testId="{{l.remove.id}}.cancel" style=[Control]
-        button "Delete" press=confirmDelete destructive=true commandfor="{{p.kebab}}-delete" command="close" testId="{{l.remove.id}}" style=[Danger]
+        Problem(id="{{p.list.remove.id}}.error", code=deleteError)
+{{~#if p.list.remove.confirm}}
+      dialog id="{{p.file}}-delete" role="alertdialog" aria-label={{{contractString p.list.remove.title}}} testId="{{p.list.remove.id}}.confirm":
+        text {{{contractString p.list.remove.confirm}}}
+        text (match removing { case some({{p.list.one}}) => {{{p.list.name.expr}}}, case none => "" }) font-weight=700 overflow-wrap="anywhere"
+        text "This cannot be undone."
+        button "Cancel" commandfor="{{p.file}}-delete" command="close" testId="{{p.list.remove.id}}.cancel" style=[Control]
+        button {{{contractString p.list.remove.label}}} press=confirmDelete destructive=true commandfor="{{p.file}}-delete" command="close" testId="{{p.list.remove.id}}" style=[Danger]
 {{~/if}}
-{{~#if l.hasCriteria}}
+{{~/if}}
+{{~#if p.list.hasCriteria}}
 
-component {{p.entity}}Search:
+component {{p.name}}Search:
   inject:
-    criteria: {{l.criteriaType}}
-{{~#each l.criteria as |m|}}
+    criteria: {{p.list.criteriaType}}
+{{~#each p.list.criteria as |m|}}
     set{{m.Name}}: action(string)
 {{~/each}}
     search: action()
   view:
     row role="search" aria-label="Search {{p.labelMany}}" gap=12 align-items="center" flex-wrap="wrap" style=[Card]:
-{{~#each l.criteria as |m|}}
+{{~#each p.list.criteria as |m|}}
 {{~#if m.isSelect}}
-      SelectField(id="{{p.kebab}}.search.{{m.kebab}}", label="{{m.label}}", value=criteria.{{m.name}}, options={{m.name}}Options, change=set{{m.Name}}, required=false)
+      SelectField(id="{{p.file}}.search.{{m.kebab}}", label="{{m.label}}", value=criteria.{{m.name}}, options={{m.name}}Options, change=set{{m.Name}}, required=false)
 {{~else}}
-      SearchField(id="{{p.kebab}}.search.{{m.kebab}}", label="{{m.label}}", value=criteria.{{m.name}}, input=set{{m.Name}}, submit=search)
+      SearchField(id="{{p.file}}.search.{{m.kebab}}", label="{{m.label}}", value=criteria.{{m.name}}, input=set{{m.Name}}, submit=search)
 {{~/if}}
 {{~/each}}
-      button "Search" press=search testId="{{p.kebab}}.search" style=[Control]
+      button "Search" press=search testId="{{p.file}}.search" style=[Control]
 {{~/if}}
 
-component {{p.entity}}Table{{#if l.remove}}(ask: action({{l.row}})){{/if}}:
+component {{p.name}}Table{{#if p.list.remove}}(ask: action({{p.list.row}})){{/if}}:
   inject:
-    rows: {{l.row}}[{{l.max}}]
+    rows: {{p.list.row}}[{{p.list.max}}]
   view:
-    table testId="{{p.kebab}}.list" width="100%" border-spacing=0 style=[Card]:
+    table testId="{{p.file}}.list" width="100%" border-spacing=0 style=[Card]:
       thead:
         tr:
           th text-align="start" padding=8:
-            text "{{l.titleLabel}}"
-{{~#each l.columns as |m|}}
+            text "{{p.list.nameLabel}}"
+{{~#each p.list.columns as |m|}}
           th text-align="start" padding=8:
             text "{{m.label}}"
 {{~/each}}
-{{~#if l.remove}}
+{{~#if p.list.remove}}
           th aria-label="Actions" padding=8
 {{~/if}}
       tbody:
-        for {{l.one}} in rows key=`{{{l.key}}}`:
-          tr testId=`{{p.kebab}}.row[{{{l.key}}}]`:
+        for {{p.list.one}} in rows key=`{{{p.list.key}}}`:
+          tr testId=`{{p.file}}.row[{{{p.list.key}}}]`:
             td padding=8:
-              {{#if l.links}}link {{{l.title.expr}}} href=path("{{p.one}}", {{{l.id}}}){{else}}text {{{l.title.expr}}}{{/if}} testId=`{{p.kebab}}.row[{{{l.key}}}].{{l.titleKebab}}`
-{{~#each l.columns as |m|}}
+              {{#if p.list.links}}link {{{p.list.name.expr}}} href=path("{{p.detailRoute}}", {{{p.list.id}}}){{else}}text {{{p.list.name.expr}}}{{/if}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{p.list.nameKebab}}`
+{{~#each p.list.columns as |m|}}
             td padding=8:
-              text {{{m.text}}} testId=`{{p.kebab}}.row[{{{l.key}}}].{{m.kebab}}`
+              text {{{m.text}}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{m.kebab}}`
 {{~/each}}
-{{~#if l.remove}}
+{{~#if p.list.remove}}
             td padding=8 text-align="end":
-              {{p.entity}}DeleteButton({{l.one}}={{l.one}}, ask=ask)
+              {{p.name}}DeleteButton({{p.list.one}}={{p.list.one}}, ask=ask)
 {{~/if}}
 
-component {{p.entity}}Cards{{#if l.remove}}(ask: action({{l.row}})){{/if}}:
+component {{p.name}}Cards{{#if p.list.remove}}(ask: action({{p.list.row}})){{/if}}:
   inject:
-    rows: {{l.row}}[{{l.max}}]
+    rows: {{p.list.row}}[{{p.list.max}}]
   view:
-    view testId="{{p.kebab}}.list" display="grid" grid-template-columns="repeat(auto-fill, minmax(240px, 1fr))" gap=12:
-      for {{l.one}} in rows key=`{{{l.key}}}`:
-        column testId=`{{p.kebab}}.row[{{{l.key}}}]` gap=8 style=[Card]:
-          {{#if l.links}}link {{{l.title.expr}}} href=path("{{p.one}}", {{{l.id}}}){{else}}text {{{l.title.expr}}}{{/if}} testId=`{{p.kebab}}.row[{{{l.key}}}].{{l.titleKebab}}` font-weight=700
-{{~#each l.columns as |m|}}
-          text `{{m.label}}: ${ {{~{m.text}~}} }` testId=`{{p.kebab}}.row[{{{l.key}}}].{{m.kebab}}` font-size="max(14px, 0.875rem)"
+    view testId="{{p.file}}.list" display="grid" grid-template-columns="repeat(auto-fill, minmax(240px, 1fr))" gap=12:
+      for {{p.list.one}} in rows key=`{{{p.list.key}}}`:
+        column testId=`{{p.file}}.row[{{{p.list.key}}}]` gap=8 style=[Card]:
+          {{#if p.list.links}}link {{{p.list.name.expr}}} href=path("{{p.detailRoute}}", {{{p.list.id}}}){{else}}text {{{p.list.name.expr}}}{{/if}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{p.list.nameKebab}}` font-weight=700
+{{~#each p.list.columns as |m|}}
+          text `{{m.label}}: ${ {{~{m.text}~}} }` testId=`{{p.file}}.row[{{{p.list.key}}}].{{m.kebab}}` font-size="max(14px, 0.875rem)"
 {{~/each}}
-{{~#if l.remove}}
+{{~#if p.list.remove}}
           row justify-content="flex-end":
-            {{p.entity}}DeleteButton({{l.one}}={{l.one}}, ask=ask)
+            {{p.name}}DeleteButton({{p.list.one}}={{p.list.one}}, ask=ask)
 {{~/if}}
-{{~#if l.remove}}
+{{~#if p.list.remove}}
 
-component {{p.entity}}DeleteButton({{l.one}}: {{l.row}}, ask: action({{l.row}})):
+component {{p.name}}DeleteButton({{p.list.one}}: {{p.list.row}}, ask: action({{p.list.row}})):
   view:
-    button "Delete" press=ask({{l.one}})
-      aria-label=`Delete ${ {{~{l.title.expr}~}} }`
-      testId=`{{p.kebab}}.row[{{{l.key}}}].delete`
+    button {{{contractString p.list.remove.label}}} press=ask({{p.list.one}})
+      aria-label=`Delete ${ {{~{p.list.name.expr}~}} }`
+      testId=`{{p.file}}.row[{{{p.list.key}}}].delete`
       style=[Danger]
 {{~/if}}
+{{~/with}}

@@ -2,6 +2,8 @@
 
 A single-page app in Contract with no server of its own. The behaviour comes from the model on every run; the screens are generated once and then belong to the project.
 
+**To change what it generates, read `helpers/framework.js` first** ([below](#the-helpers)).
+
 ## Layout of a generated app
 
 ```
@@ -9,23 +11,52 @@ app.contract                 routes, and the state that the screens share
 app.ts, app.json             what Contract calls by name; the settings
 app.forma                    yours: colours and sizes
 behavior/                    on every run
-  <entity>-types.contract    records, page and search criteria; -types.ts has the same for TypeScript
-  <entity>-api.ts            one function for each operationId of the OpenAPI
-  <entity>-validation.ts     the validations of the ZDL, one function for each form
-  <entity>-list.contract     state and actions of the list
-  <entity>-detail.contract   state, buttons and confirmations of the detail
-  <input>-form.contract      state and actions of a form: one for the entity, one for each input
-  <entity>-pages.contract    puts a behaviour and a view together for each route
+  <s>-types.contract         records, page and search criteria; -types.ts has the same for TypeScript
+  <s>-api.ts                 one function for each operationId of the OpenAPI
+  <s>-validation.ts          the validations of the ZDL, one function for each form
+  <s>-list.contract          state and actions of the list
+  <s>-detail.contract        state, buttons and confirmations of the detail
+  <s>-form.contract          state and actions of the form of the aggregate, to create and to edit it
+  <command>-form.contract    the same for the form of a command with its own input: pay-order-form
+  <s>-pages.contract         puts a behaviour and a view together for each route
   rules.contract             the rules to show with showRules, empty without it
   http.ts, rules.ts, violation.contract     runtime, no names of the model
 views/                       yours
-  <entity>-list, <entity>-detail, <input>-form, home
+  <s>-list, <s>-detail, <s>-form, <command>-form, home
   parts.contract             fields, buttons and messages that the screens share; no names of the model
   texts.contract             the texts of the enum values
   pending-rules.contract     how showRules looks, and which rules are already programmed
 tests/, app.test.contract    on every run
 mock/overlay.json            what the mock needs and the OpenAPI does not have: examples and errors
 ```
+
+`<s>` is the service name without `Service`, in kebab-case: two services of one aggregate (`MyBookingsService` and `DeskService` for `Booking`) do not share files. The components, the routes and the ids start with the same name.
+
+## Which screens
+
+What each method is comes from its shape, `zdl.methodRole` of the SDK ([the table](https://github.com/ZenWave360/zenwave-specs/blob/main/flows/template-sets.md#ts-r9)). Paths are under `@ui(path)`, and the request is the one of the OpenAPI:
+
+| Role | Screen | Path |
+|---|---|---|
+| list | `<s>-list`: search, pages, as a table or as cards | `<path>` |
+| get | `<s>-detail`: the values, and the buttons of the commands | `<path>/{id}` |
+| create | `<s>-form`, or `<command>-form` when it takes an input | `<path>/new`; a second one, `/new/<action>` |
+| update | the same form, filled in with what was read | `<path>/{id}/edit` |
+| action with input | a link on the detail to its form | `<path>/{id}/<action>` |
+| action without input, delete | a button on the detail that asks first. The delete also in each row of the list | |
+
+- A service has one list, one detail and one edit form, that of the first method of the role (for the update, the first that takes the aggregate). Another update is an action, with its own form.
+- An edit that takes an input has the fields of the input, and starts with the values that the aggregate has with the same name and type.
+- Without a detail there is no place for what needs an id, but the delete in the rows of the list.
+- **A method with no operation in the OpenAPI has no screen**: there is nothing to call. The README of the app says what was left out, and why.
+
+### Where it goes afterwards
+
+`@ui(onSuccess: ...)` of a command says it, as in [UI navigation](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md): a page, or a path with values (`"redirect:/customers/{customerId}"`). Without it: the detail when the command returns the aggregate, else the list.
+
+- A form is replaced in the history, so Back does not open it again. With or without `redirect:` is the same here.
+- A delete in a row of the list stays in the list.
+- `onFailure` is checked and not used: an error stays on the screen that sent the command, which says why.
 
 ## How the two halves meet
 
@@ -42,14 +73,16 @@ CustomerFormModel(command="createCustomer", ...):     // behavior/
 
 ## Decisions
 
-- **ZDL or OpenAPI.** Fields, validations, limits of lists, `@transition` and errors come from the ZDL. Paths, verbs, parameters, the type of the id, `readOnly` and patterns come from the OpenAPI. A field that is only in the ZDL stops the generation. A method with no operation in the OpenAPI has no screen: this leaves out the `@listener` methods with no special case.
+- **ZDL or OpenAPI.** Fields, validations, limits of lists, `@transition` and errors come from the ZDL. Paths, verbs, parameters, the type of the id, `readOnly` and patterns come from the OpenAPI. A field that is only in the ZDL stops the generation. The operation comes from `zdl.operation`, and a `@listener` method usually has none.
+- **One form for each command, not for each input**: two commands can take the same input, also in two services. Only the form of the aggregate is for two, to create and to edit.
+- **The field of the `@lifecycle`** has no control. When the API requires it, a create sends the first state.
 - **Drafts hold text.** A form keeps what the user typed, and TypeScript checks it and makes the body. Contract has no regular expressions.
 - **An edit sends the record that was read, with the form on top.** A field with no control goes back as it came. An optional yes or no that nobody ticked stays absent.
 - **Rows have a key.** Errors go by it and not by the place, so they stay with their row when others are removed.
 - **Lists have a maximum**, because their types have it in Contract: `maxlength` of the ZDL, or 100. A page has 200 rows or less, and the app asks for 25.
 - **One `revision` for the whole app.** Every write moves it and the open screens read again: with events, a command can change another aggregate.
 - **Commands with declared errors** answer a record with `error`, `value` and the data of each error. The app finds the name in `error` or `title` of the Problem Details, and the data in `data`, as [blood-fullstack](../blood-fullstack) sends them. With `@commitOn` the screens read again after that error too.
-- **Commands without input** ask first, in a dialog. The delete of a list row is only there when the command has no declared errors.
+- **Commands without input** ask first, in a dialog with the question and the name of the record. The delete of a list row is only there when the command has no declared errors.
 - **Texts and messages** are in English and in `views/`: behaviour gives a code and a limit (`maxlength`, `60`).
 - **Tests.** `validation.test.mjs` and `browser.test.mjs` have no names of the model and read `tests/model.json`. They check what the app does, not everything that a view prints: a wrong column in a list passes.
 - **Checks.** `exact check web` also checks the types of the TypeScript files, so there is no `tsc`.
@@ -57,15 +90,42 @@ CustomerFormModel(command="createCustomer", ...):     // behavior/
 
 ## What it does not do
 
-- `@ui` with variables in its path stops the generation with a message, as in the model `ui-services`. So do two `@ui` services for one aggregate, or one input that two `@ui` services share.
+- `@ui` with variables in its path stops the generation with a message, as in the model `ui-services`. So do a list whose rows have no `id`, and a collection inside a nested type of a form.
+- Two services with a method of the same name: the OpenAPI has one operation with that `operationId`, so only the first has the screen.
 - Natural ids: those methods have no screen.
-- `@ui(onSuccess: ..., onFailure: ...)` is ignored: a create goes to the detail, the others go back.
-- In forms there is no control for a nested object, for a list of simple values, for a list inside a row, or for `Map`, blobs and `JSON`. Dates have a date control; `Instant` and the types with time are plain text.
+- In forms there is no control for a nested object, for a list of simple values, for a list inside a row, or for `Map`, blobs and `JSON`. The controls are text, text area, number, date, select and checkbox: a field for which `uiControlKind` says another one is plain text, and so are `Instant` and the types with time.
+- A field without a control that the API requires, as a required object, makes its create fail with an error 400: write its control.
 - No sorting of lists. No sign-in: the app sends no credentials.
 - An error of the server for one field shows for the whole form: Contract gives only a code of a failed request.
 - A view that leaves out a command on purpose has red tests: they are generated and there is no way to say it.
 - A required field that a view does not have fails in `exact test`, not in `exact check web`. Without the tests, the user presses Save and nothing happens.
 - Only the mock was tried, never a real server. Only the web, never the native targets of Exact.
+
+## The helpers
+
+| File | What it has |
+|---|---|
+| `helpers/framework.js` | **The conventions**: which screens, their files, paths, buttons, texts and where each command goes. Only data |
+| `helpers/contract.js` | the Contract and the TypeScript of a service: records, requests, routes, list, detail, commands |
+| `helpers/forms.js` | the forms: fields, rows, drafts and checks, from `ui.formModel` of the SDK |
+| `helpers/rules.js` | the option `showRules` |
+| `helpers/samples.js` | example data for the tests and the mock |
+
+`uiPlan(service, zdl)` has all about a service, and calls one public function for each decision. To change one, write it again in a file loaded after `framework.js`; [README.md](README.md#change-the-screens) has an example.
+
+| Function | By default |
+|---|---|
+| `uiMethodRole(method, service, zdl)` | `zdl.methodRole`; no screen for what only the system calls |
+| `uiRoute(method, service, zdl)` | the path of its screen, with `{id}`; null for a button |
+| `uiLabel`, `uiSubmit`, `uiTitle`, `uiConfirm` `(method, service, zdl)` | link or button that opens it, button that sends its form, title, question before it (null: no question) |
+| `uiNavigation(method, service, zdl)` | `ui.navigation` |
+| `uiControlKind(field)` | `ui.controlKind`: `@widget`, else by type |
+| `uiColumns(method, service, zdl)` | the texts of the aggregate; all the simple fields of an output. Before them goes what names the row, and after them the state |
+| `uiMenu(zdl)` | the links of the first screen: the list of each service, else its creates |
+
+`uiLabel` of the update is `Edit`, because here it opens the form; `uiSubmit` is the `Save` of other sets. There is no `uiDone`: the app goes to the next screen and shows no message.
+
+In the manifest, `forEach` over `uiPages "<kind>" zdl` makes the behaviour and the view of each screen (`list`, `details`, `form`, `command`), and over `uiPlans zdl` the files of each service. A template asks for its code with `contractPlan` or `contractForm`.
 
 ## What is missing in the SDK
 
@@ -73,5 +133,5 @@ CustomerFormModel(command="createCustomer", ...):     // behavior/
 |---|---|---|
 | The templates of `ZdlProjectPlugin` see the OpenAPI only through the `apis` block of the ZDL | Adds the block to the copy of the model | An option `openapiFile`, as in `OpenAPIControllersPlugin` |
 | `ZDLToOpenAPIPlugin` writes `paths: {}` for services without HTTP annotations | Adds them with a script | An option that gives default verbs and paths to the services with `@ui` |
-| A template runs once for each service or input, not for each method | One form for each input, with the command as a parameter | A slot `method` |
+| `zdl.operation` does not have the parameters that the OpenAPI declares for the whole path | Does not see a `page` or a `limit` declared there | Merge them in the operation |
 | The pattern of a validation keeps the double backslashes of the ZDL text (`\\s`) | Takes it from the OpenAPI, or corrects it | Give the pattern ready to use |

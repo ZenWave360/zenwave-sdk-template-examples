@@ -1,5 +1,5 @@
 // REGENERATED, do not edit. The functions that Contract calls by name.
-{{~#each (spaPlans zdl) as |p|}}
-export * from "./behavior/{{p.kebab}}-api.ts";
-export * from "./behavior/{{p.kebab}}-validation.ts";
+{{~#each (contractPlans zdl) as |p|}}
+export * from "./behavior/{{p.file}}-api.ts";
+export * from "./behavior/{{p.file}}-validation.ts";
 {{~/each}}
