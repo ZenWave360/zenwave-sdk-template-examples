@@ -1,0 +1,46 @@
+/// The commands without the API, as another inbound adapter calls them. Generated once; regeneration keeps your changes.
+namespace app.shipment
+
+/// The field that a command refuses, or "" when it accepts the input.
+fn refused_by_create(c: PrepareShipmentInput) -> str needs { CommandNeeds } fails { ShipmentError } {
+    try {
+        let _ = prepare_shipment(c)?
+        ""
+    } catch {
+        app.runtime.InvalidField { field, .. } => field.clone()
+        e => fail e
+    }
+}
+
+test "the commands refuse an invalid shipment without the API" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
+            app.migrate()?
+            let customer_name = app.testing.unique("command")?
+            let ok = PrepareShipmentInput { customer_name: customer_name.clone(), address: "address", quantity: 7 }
+            assert refused_by_create(PrepareShipmentInput { customer_name: "", ..ok.clone() })? == "customerName"
+            assert refused_by_create(PrepareShipmentInput { customer_name: app.testing.long_text(101), ..ok.clone() })? == "customerName"
+            assert refused_by_create(PrepareShipmentInput { customer_name: "a\0b", ..ok.clone() })? == "customerName"
+            assert refused_by_create(PrepareShipmentInput { address: "", ..ok.clone() })? == "address"
+            assert refused_by_create(PrepareShipmentInput { address: app.testing.long_text(201), ..ok.clone() })? == "address"
+            assert refused_by_create(PrepareShipmentInput { address: "a\0b", ..ok.clone() })? == "address"
+            assert refused_by_create(PrepareShipmentInput { quantity: 0, ..ok.clone() })? == "quantity"
+            assert sql"SELECT count(*) FROM shipment WHERE customer_name = $customer_name".scalar<i64>()? == 0
+        }
+    }
+}
+
+test "each action runs only in the states that allow it" {
+    provide { std.sys.Host } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
+            app.migrate()?
+            {
+                let customer_name = app.testing.unique("state")?
+                let made = prepare_shipment(PrepareShipmentInput { customer_name: customer_name.clone(), address: "address", quantity: 7 })?
+                let _ = release_shipment(made.id)?
+                let .Some(now) = get_shipment(made.id)? else { assert false; return }
+                assert now.status == .Some(.READY) && now.version == 1
+            }
+        }
+    }
+}

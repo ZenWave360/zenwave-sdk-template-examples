@@ -1,0 +1,28 @@
+/// Checks of what belongs to the request and not to the domain: required fields of one operation, paging and sorting.
+namespace app.runtime.web
+
+pub const MAX_PAGE_SIZE: i64 = 200
+
+/// Refuses a missing field that the operation needs and the schema does not require.
+pub fn required<T>(field: str, value: Option<T>) fails { app.runtime.InvalidField } {
+    if value is .None { fail app.runtime.invalid_field(field, "is required") }
+}
+
+/// Both numbers are `i32` in the request, so `offset` cannot overflow.
+pub fn page_request(page: i32, limit: i32) -> app.runtime.PageRequest fails { app.runtime.InvalidField } {
+    if page < 0 { fail app.runtime.invalid_field("page", "must be 0 or more") }
+    if limit < 1 || limit.to_i64() > MAX_PAGE_SIZE { fail app.runtime.invalid_field("limit", "must be between 1 and $MAX_PAGE_SIZE") }
+    app.runtime.PageRequest { number: page.to_i64(), size: limit.to_i64() }
+}
+
+/// Splits `name:desc` into the field and the direction. Without a direction it is ascending.
+pub fn sort_item(item: str) -> (str, app.runtime.Direction) fails { app.runtime.InvalidField } {
+    let parts = item.split(":")
+    let field = parts.get_cloned(0) ?? ""
+    if parts.len() > 2 { fail app.runtime.invalid_field("sort", "must be field:direction") }
+    match parts.get_cloned(1) ?? "asc" {
+        "asc" => (field, .Asc)
+        "desc" => (field, .Desc)
+        _ => fail app.runtime.invalid_field("sort", "must be field:direction")
+    }
+}

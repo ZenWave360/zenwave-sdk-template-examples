@@ -1,0 +1,99 @@
+/**
+ * Two aggregates joined by events: placing an order prepares its shipment, and paying it asks for a listener that is not
+ * complete in the model. REST comes from openapi.yml (the apis block). @ui gives the pages.
+ */
+config {
+    title "ZenWave Orders Shipments Example"
+    basePackage "io.zenwave360.example.orders"
+    persistence jpa
+    databaseType postgresql
+}
+
+apis {
+    openapi(provider) OrdersApi {
+        uri "openapi.yml"
+    }
+}
+
+@aggregate
+@lifecycle(field: status, initial: PLACED)
+entity CustomerOrder {
+    status OrderStatus
+    customerName String required minlength(1) maxlength(100)
+    address String required minlength(1) maxlength(200)
+    quantity Integer required min(1) max(1000)
+    paymentReference String maxlength(100)
+}
+
+enum OrderStatus { PLACED, PAID, PAYMENT_REFUSED }
+
+input PayOrderInput {
+    paymentReference String required minlength(1) maxlength(100)
+}
+
+output PaymentRefused {
+    reason String
+}
+
+@ui("/orders")
+service OrderService for (CustomerOrder) {
+    placeOrder(CustomerOrder) CustomerOrder withEvents OrderPlaced
+    getOrder(id) CustomerOrder?
+    @transition(from: PLACED, to: [PAID, PAYMENT_REFUSED])
+    @commitOn(PaymentRefused)
+    payOrder(id, PayOrderInput) CustomerOrder | PaymentRefused withEvents [OrderPaid | OrderPaymentRefused]
+    @paginated
+    listOrders() CustomerOrder[]
+}
+
+event OrderPlaced {
+    id Long required
+    customerName String required
+    address String required
+    quantity Integer required
+}
+
+event OrderPaid {
+    id Long required
+    paymentReference String
+}
+
+event OrderPaymentRefused {
+    id Long required
+    reason String
+}
+
+@aggregate
+@lifecycle(field: status, initial: PREPARING)
+entity Shipment {
+    status ShipmentStatus
+    customerName String required minlength(1) maxlength(100)
+    address String required minlength(1) maxlength(200)
+    quantity Integer required min(1)
+}
+
+enum ShipmentStatus { PREPARING, READY }
+
+input PrepareShipmentInput {
+    customerName String required minlength(1) maxlength(100)
+    address String required minlength(1) maxlength(200)
+    quantity Integer required min(1)
+}
+
+@ui("/shipments")
+service ShipmentService for (Shipment) {
+    @listener({event: OrderPlaced})
+    prepareShipment(PrepareShipmentInput) Shipment withEvents ShipmentPrepared
+    // only an id: the developer says which field of the event has it
+    @listener({event: OrderPaid})
+    @transition(from: PREPARING, to: READY)
+    releaseShipment(id) Shipment
+    getShipment(id) Shipment?
+    @paginated
+    listShipments() Shipment[]
+}
+
+event ShipmentPrepared {
+    id Long required
+    carrier String
+}

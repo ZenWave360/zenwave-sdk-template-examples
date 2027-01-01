@@ -1,0 +1,22 @@
+/// Extension point: the page of the command payOrder. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace app.customer_order.web
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>Pay order</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="{{url}}">
+      {{fields}}
+      <button type="submit">Pay order</button>
+    </form>
+
+    <p><a href="{{back}}">Back to the customer order</a></p>
+    """)
+pub struct PayOrderPage {
+    pub error: Option<str>,
+    pub url: html.Url,
+    pub back: html.Url,
+    pub fields: PayOrderInputFields,
+}

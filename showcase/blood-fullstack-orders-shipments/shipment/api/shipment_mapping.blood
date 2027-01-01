@@ -1,0 +1,41 @@
+/// Mapping between the schemas of `openapi.yml` and the domain.
+namespace app.shipment.api
+
+pub fn ShipmentDto.of(c: app.shipment.Shipment) -> ShipmentDto {
+    ShipmentDto {
+        id: .Some(c.id),
+        version: .Some(c.version),
+        status: c.status,
+        customer_name: c.customer_name.clone(),
+        address: c.address.clone(),
+        quantity: c.quantity,
+    }
+}
+
+pub fn ShipmentPaginatedDto.of(page: app.runtime.Page<app.shipment.Shipment>) -> ShipmentPaginatedDto {
+    ShipmentPaginatedDto {
+        number: page.number,
+        number_of_elements: .Some(page.content.len().to_i64()),
+        size: page.size,
+        total_elements: page.total_elements,
+        total_pages: page.total_pages(),
+        content: [ShipmentDto.of(c) for c in page.content],
+    }
+}
+
+pub fn shipment_sort(items: Vec<str>) -> Vec<app.shipment.ShipmentSort> fails { app.runtime.InvalidField } {
+    let sort: Vec<app.shipment.ShipmentSort> = []
+    for item in items {
+        let (name, direction) = app.runtime.web.sort_item(item)?
+        let field: app.shipment.ShipmentSortField = match name {
+            "id" => .Id
+            "status" => .Status
+            "customerName" => .CustomerName
+            "address" => .Address
+            "quantity" => .Quantity
+            _ => fail app.runtime.invalid_field("sort", "has an unknown field")
+        }
+        sort.push(app.shipment.ShipmentSort { field, direction })
+    }
+    sort
+}

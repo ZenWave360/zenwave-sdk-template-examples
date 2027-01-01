@@ -1,0 +1,49 @@
+/// The schemas of `openapi.yml`. The JSON decoder checks types and required fields; `validate` checks the constraints.
+namespace app.customer_order.api
+
+@derive(std.Json, Eq, Show)
+pub struct CustomerOrderDto {
+    @std.Json(omit_empty: true) pub id: Option<i64> = .None,
+    @std.Json(omit_empty: true) pub version: Option<i64> = .None,
+    @std.Json(omit_empty: true) pub status: Option<app.customer_order.OrderStatus> = .None,
+    @std.Json(rename: "customerName") pub customer_name: str,
+    pub address: str,
+    pub quantity: i32,
+    @std.Json(rename: "paymentReference", omit_empty: true) pub payment_reference: Option<str> = .None,
+}
+
+pub fn CustomerOrderDto.validate(dto: CustomerOrderDto) fails { app.runtime.InvalidField } {
+    app.runtime.storable("customerName", dto.customer_name)?
+    app.runtime.min_length("customerName", dto.customer_name, 1)?
+    app.runtime.max_length("customerName", dto.customer_name, 100)?
+    app.runtime.storable("address", dto.address)?
+    app.runtime.min_length("address", dto.address, 1)?
+    app.runtime.max_length("address", dto.address, 200)?
+    app.runtime.min_value("quantity", dto.quantity.to_i64(), 1)?
+    app.runtime.max_value("quantity", dto.quantity.to_i64(), 1000)?
+    if dto.payment_reference is .Some(v) {
+        app.runtime.storable("paymentReference", v)?
+        app.runtime.max_length("paymentReference", v, 100)?
+    }
+}
+
+@derive(std.Json, Eq, Show)
+pub struct CustomerOrderPaginatedDto {
+    pub number: i64,
+    @std.Json(rename: "numberOfElements", omit_empty: true) pub number_of_elements: Option<i64> = .None,
+    pub size: i64,
+    @std.Json(rename: "totalElements") pub total_elements: i64,
+    @std.Json(rename: "totalPages") pub total_pages: i64,
+    pub content: Vec<CustomerOrderDto>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct PayOrderInputDto {
+    @std.Json(rename: "paymentReference") pub payment_reference: str,
+}
+
+pub fn PayOrderInputDto.validate(dto: PayOrderInputDto) fails { app.runtime.InvalidField } {
+    app.runtime.storable("paymentReference", dto.payment_reference)?
+    app.runtime.min_length("paymentReference", dto.payment_reference, 1)?
+    app.runtime.max_length("paymentReference", dto.payment_reference, 100)?
+}
