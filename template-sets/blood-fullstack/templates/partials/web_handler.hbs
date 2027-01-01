@@ -1,0 +1,26 @@
+    fn {{{command.handler}}}({{{command.httpParams}}}) -> http.Response fails { {{{web.domain}}}.{{{web.error}}} } {
+{{~#if command.form.hasRows}}
+        if form.with_rows() is .Some(next) { return {{{command.pageFn}}}(200, .None, {{{command.keyArgs}}}next) }
+{{~/if}}
+        try {
+{{> templates/partials/web_call command=command web=web}}
+        } catch {
+{{~#if command.form}}
+            app.runtime.InvalidField { detail, .. } => {{{command.pageFn}}}(422, .Some(detail), {{{command.keyArgs}}}form)
+{{~/if}}
+{{~#each command.redirects}}
+            {{{../web.domain}}}.{{{../web.error}}}.{{{this.any}}} => app.web.see_other({{{this.goTo}}})
+{{~/each}}
+{{~#each command.forwards}}
+            {{{../web.domain}}}.{{{../web.error}}}.{{{this.any}}} => refused_page({{{this.status}}}, {{{this.text}}}, {{{../web.key.args}}})?
+{{~/each}}
+{{~#if web.explains}}
+            e => match explained(e) {
+                .Some(message) => {{#if command.form}}{{{command.pageFn}}}(http.Status.status(e), .Some(message), {{{command.keyArgs}}}form){{else}}refused_page(http.Status.status(e), message, {{{web.key.args}}})?{{/if}}
+                .None => fail e
+            }
+{{~else}}
+            e => fail e
+{{~/if}}
+        }
+    }

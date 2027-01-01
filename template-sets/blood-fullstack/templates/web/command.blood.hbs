@@ -1,0 +1,6 @@
+{{=[[ ]]=}}[[#with (webPage page zdl) as |p|]]/// Extension point: the page of the command [[p.command.name]]. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace [[p.web.namespace]]
+
+[[> templates/partials/web_command_page command=p.command web=p.web]]
+[[~/with]]

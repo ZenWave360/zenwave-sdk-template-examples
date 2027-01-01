@@ -16,7 +16,7 @@ pub service {{{repository}}} {
     fn delete(id: i64) -> bool fails { sql.Error }
 {{~#if search}}
 
-    fn search({{{search.params}}}) -> app.runtime.Page<{{{name}}}> fails { sql.Error }
+    fn search({{{search.query.params}}}) -> app.runtime.Page<{{{name}}}> fails { sql.Error }
 {{~/if}}
 }
 
@@ -61,8 +61,8 @@ pub layer {{{adapter}}}: {{{repository}}} needs { sql.Db } {
     }
 {{~#if search}}
 
-    fn search({{{search.params}}}) -> app.runtime.Page<{{{name}}}> fails { sql.Error } {
-        {{{search.fn}}}_query({{{search.args}}})?
+    fn search({{{search.query.params}}}) -> app.runtime.Page<{{{name}}}> fails { sql.Error } {
+        {{{search.fn}}}_query({{{search.query.args}}})?
     }
 {{~/if}}
 }

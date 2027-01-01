@@ -1,0 +1,62 @@
+{{=[[ ]]=}}[[#with (webPage page zdl) as |p|]]/// Extension point: the page to read the [[p.web.label]]. It has no form, because the service has no update. Generated once; regeneration keeps your changes.
+/// The compiler checks the HTML, and every `{{value}}` against the fields of its struct.
+namespace [[p.web.namespace]]
+[[~#with p.web as |web|]]
+
+@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[pageText page.title]]</h1>
+[[~#if web.showsError]]
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+[[~/if]]
+[[~#if web.badge]]
+    <p>[[web.badge.label]]: <strong>{{state}}</strong></p>
+[[~/if]]
+[[~#if web.details.values]]
+
+[[> templates/partials/web_values values=web.details.values]]
+[[~/if]]
+[[~#each web.details.sections as |s|]]
+
+    <h2>[[s.label]]</h2>
+[[~#if s.group]]
+[[> templates/partials/web_values values=s.values]]
+[[~/if]]
+[[~#if s.listed]]
+    <ul>
+      {{#each details.[[s.snake]] as item}}
+      <li>{{item}}</li>
+      {{/each}}
+    </ul>
+[[~/if]]
+[[~#if s.rows]]
+    <table>
+      <thead>
+        <tr>
+[[~#each s.values as |v|]]
+          <th scope="col">[[v.label]]</th>
+[[~/each]]
+        </tr>
+      </thead>
+      <tbody>
+        {{#each details.[[s.snake]] as row}}
+        <tr>
+[[~#each s.values as |v|]]
+          <td>{{row.[[v.snake]]}}</td>
+[[~/each]]
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+[[~/if]]
+[[~/each]]
+[[~> templates/partials/web_actions web=web]]
+
+    <p><a href="[[web.listPath]]">Back to the list</a></p>
+    """)
+pub struct [[web.pageType]] {
+[[~> templates/partials/web_page_fields web=web]]
+    pub details: [[web.details.type]],
+}
+[[~/with]]
+[[~/with]]

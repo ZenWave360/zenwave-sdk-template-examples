@@ -3,11 +3,16 @@ description: >-
   Blood full-stack service (REST, HTML pages, PostgreSQL) extracted from the blood-fullstack reference app.
   Two inbound adapters over the same commands: the REST API, from the OpenAPI document, and the pages of the services with @ui, from the ZDL.
 requires:
-  zenwave-sdk: '>=2.12'
+  zenwave-sdk: '>=2.14'
+# framework.js says which pages there are: read it first, and change it in a file added at the end of this list
 helpers:
+  - zdl
+  - naming
+  - ui
+  - helpers/framework.js
   - helpers/model.js     # reads the ZDL and the contract, and refuses what the set does not support
+  - helpers/web.js       # the Blood code of the pages
   - helpers/tests.js     # sample data of the generated tests
-  - helpers/web.js       # the pages of the services with @ui
 generators:
   backend-blood:
     plugin: io.zenwave360.sdk.plugins.ZdlProjectPlugin
@@ -109,24 +114,47 @@ generators:
       - { slot: single, raw: true, template: templates/web/choice.blood, target: web/choice.blood, when: '{{#if (siteHas "select" zdl)}}true{{/if}}' }
       - { slot: single, raw: true, template: templates/web/web_app.blood, target: web/web_app.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}' }
       - { slot: single, template: templates/web/layout.blood.hbs, target: web/layout.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}', overwrite: false }
-      - slot: service
+      # for each page (helpers/framework.js)
+      - forEach: '{{uiPages "list" zdl}}'
+        as: page
+        template: templates/web/list.blood.hbs
+        target: '{{page.file}}.blood'
+        overwrite: false
+      - forEach: '{{uiPages "form" zdl}}'
+        as: page
+        template: templates/web/form.blood.hbs
+        target: '{{page.file}}.blood'
+        overwrite: false
+      - forEach: '{{uiPages "details" zdl}}'
+        as: page
+        template: templates/web/details.blood.hbs
+        target: '{{page.file}}.blood'
+        overwrite: false
+      - forEach: '{{uiPages "command" zdl}}'
+        as: page
+        template: templates/web/command.blood.hbs
+        target: '{{page.file}}.blood'
+        overwrite: false
+      # for each form, of an aggregate or of the input of a command: its controls
+      - forEach: '{{webForms zdl}}'
+        as: form
+        template: templates/web/fields.blood.hbs
+        target: '{{form.file}}.blood'
+        overwrite: false
+      # for each service with @ui
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
         template: templates/web/web.blood.hbs
-        target: '{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_web.blood'
-        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
-      - slot: service
-        template: templates/web/pages.blood.hbs
-        target: '{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_pages.blood'
-        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
-        overwrite: false
-      - slot: service
+        target: '{{aggregateFolder plan.service zdl}}/web/{{aggregateFolder plan.service zdl}}_web.blood'
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
         template: templates/web/live.blood.hbs
-        target: '{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_web_live.blood'
-        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
+        target: '{{aggregateFolder plan.service zdl}}/web/{{aggregateFolder plan.service zdl}}_web_live.blood'
         overwrite: false
-      - slot: service
+      - forEach: '{{webTests zdl}}'
+        as: test
         template: templates/tests/web_tests.blood.hbs
-        target: 'tests/{{aggregateFolder service zdl}}_web_tests.blood'
-        when: '{{#if (hasWebTest service zdl)}}true{{/if}}'
+        target: 'tests/{{test.web.folder}}_web_tests.blood'
         overwrite: false
 
       # --- tests: the contract and the sample data follow the model; the behaviour tests are a starting point
@@ -245,24 +273,47 @@ generators:
       - { slot: single, raw: true, template: templates/runtime/web/text_lines.blood, target: runtime/web/text_lines.blood, when: '{{#if (siteLists "listed" zdl)}}true{{/if}}' }
       - { slot: single, raw: true, template: templates/web/choice.blood, target: web/choice.blood, when: '{{#if (siteHas "select" zdl)}}true{{/if}}' }
       - { slot: single, raw: true, template: templates/web/web_app.blood, target: web/web_app.blood, when: '{{#if (hasWebSite zdl)}}true{{/if}}' }
-      - slot: service
+      # for each page (helpers/framework.js)
+      - forEach: '{{uiPages "list" zdl}}'
+        as: page
+        template: templates/web/list.blood.hbs
+        target: '{{root zdl}}{{page.file}}.blood'
+        overwrite: false
+      - forEach: '{{uiPages "form" zdl}}'
+        as: page
+        template: templates/web/form.blood.hbs
+        target: '{{root zdl}}{{page.file}}.blood'
+        overwrite: false
+      - forEach: '{{uiPages "details" zdl}}'
+        as: page
+        template: templates/web/details.blood.hbs
+        target: '{{root zdl}}{{page.file}}.blood'
+        overwrite: false
+      - forEach: '{{uiPages "command" zdl}}'
+        as: page
+        template: templates/web/command.blood.hbs
+        target: '{{root zdl}}{{page.file}}.blood'
+        overwrite: false
+      # for each form, of an aggregate or of the input of a command: its controls
+      - forEach: '{{webForms zdl}}'
+        as: form
+        template: templates/web/fields.blood.hbs
+        target: '{{root zdl}}{{form.file}}.blood'
+        overwrite: false
+      # for each service with @ui
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
         template: templates/web/web.blood.hbs
-        target: '{{root zdl}}{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_web.blood'
-        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
-      - slot: service
-        template: templates/web/pages.blood.hbs
-        target: '{{root zdl}}{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_pages.blood'
-        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
-        overwrite: false
-      - slot: service
+        target: '{{root zdl}}{{aggregateFolder plan.service zdl}}/web/{{aggregateFolder plan.service zdl}}_web.blood'
+      - forEach: '{{uiPlans zdl}}'
+        as: plan
         template: templates/web/live.blood.hbs
-        target: '{{root zdl}}{{aggregateFolder service zdl}}/web/{{aggregateFolder service zdl}}_web_live.blood'
-        when: '{{#if (hasWebPages service zdl)}}true{{/if}}'
+        target: '{{root zdl}}{{aggregateFolder plan.service zdl}}/web/{{aggregateFolder plan.service zdl}}_web_live.blood'
         overwrite: false
-      - slot: service
+      - forEach: '{{webTests zdl}}'
+        as: test
         template: templates/tests/web_tests.blood.hbs
-        target: 'tests/{{root zdl}}{{aggregateFolder service zdl}}_web_tests.blood'
-        when: '{{#if (hasWebTest service zdl)}}true{{/if}}'
+        target: 'tests/{{root zdl}}{{test.web.folder}}_web_tests.blood'
         overwrite: false
 
       # --- tests: the contract and the sample data follow the model; the behaviour tests are a starting point

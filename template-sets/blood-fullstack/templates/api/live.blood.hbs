@@ -35,7 +35,7 @@ pub layer {{{api}}}.Live: {{{api}}}{{{layerNeeds}}} {
             e => fail e
         }
 {{~/if}}
-{{~#if this.method.search}}
+{{~#if this.method.list}}
         try {
 {{~#if this.body}}
             body.validate()?

@@ -1,21 +1,19 @@
 /// What every page shares: the answer around a view, redirects, error pages and the origin check.
 namespace app.web
 
-/// What the last command did. It travels in the query of the redirect: `/customers/7?notice=saved`.
-@derive(Copy, Eq, Show, http.ParamValue)
-pub enum Notice { Created, Saved, Deleted, Done, Failed }
-
-@derive(Copy, http.Query, Eq, Show)
+/// The name of the last command, or `failed`. It travels in the query of the redirect, `/customers/7?notice=updateCustomer`, and each
+/// page has the texts of the ones that it knows (`notice_text`): a link cannot make a page say something else.
+@derive(http.Query, Eq, Show)
 pub struct NoticeQuery {
-    pub notice: Option<Notice> = .None,
+    pub notice: Option<str> = .None,
 }
 
 /// Pages have no scripts, load nothing from other sites and cannot be put in a frame.
 const CONTENT_SECURITY_POLICY: str =
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
-pub fn page(status: u16, title: str, notice: Option<Notice>, move content: html.Html) -> http.Response {
-    http.Response.html(status, whatwg.render_page(Layout { title: title.clone(), notice, content }))
+pub fn page(status: u16, title: str, notice: Option<str>, move content: html.Html) -> http.Response {
+    http.Response.html(status, whatwg.render_page(Layout { title: title.clone(), notice: notice.clone(), content }))
         .with_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
 }
 

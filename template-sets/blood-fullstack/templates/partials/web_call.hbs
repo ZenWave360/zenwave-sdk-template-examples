@@ -1,0 +1,2 @@
+{{#if command.nothing}}            {{{command.call}}}{{else}}            let {{#if command.optional}}.Some({{/if}}{{#if command.usesReturned}}saved{{else}}_{{/if}}{{#if command.optional}}){{/if}} = {{{command.call}}}{{#if command.optional}} else { fail {{{web.domain}}}.{{{web.error}}}.NotFound }{{/if}}{{/if}}
+            app.web.see_other({{{command.success}}})

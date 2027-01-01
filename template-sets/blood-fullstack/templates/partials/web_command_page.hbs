@@ -1,0 +1,26 @@
+{{=[[ ]]=}}@derive(whatwg.Template)
+@whatwg.Template(src: """
+    <h1>[[pageText command.title]]</h1>
+    {{#if error as message}}<p role="alert">{{message}}</p>{{/if}}
+
+    <form method="post" action="[[#if command.key]]{{url}}[[else]][[command.path]][[/if]]">
+[[~#if command.filled]]
+      <input type="hidden" name="version" value="{{version}}">
+[[~/if]]
+      {{fields}}
+      <button type="submit">[[pageText command.submit]]</button>
+    </form>
+
+    <p><a href="[[#if command.key]]{{back}}[[else]][[web.listPath]][[/if]]">Back to the [[#if command.key]][[web.label]][[else]]list[[/if]]</a></p>
+    """)
+pub struct [[command.pageType]] {
+    pub error: Option<str>,
+[[~#if command.key]]
+    pub url: html.Url,
+    pub back: html.Url,
+[[~/if]]
+[[~#if command.filled]]
+    pub version: i64,
+[[~/if]]
+    pub fields: [[command.form.name]]Fields,
+}

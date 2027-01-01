@@ -1,5 +1,5 @@
-{{#with (webTest service zdl)}}/// Behaviour of the pages of {{{this.name}}} over PostgreSQL, as a browser without scripts sees them. Generated once; regeneration keeps your changes.
-namespace {{{this.namespace}}}
+{{#with test}}/// Behaviour of the pages of {{{this.web.name}}} over PostgreSQL, as a browser without scripts sees them. Generated once; regeneration keeps your changes.
+namespace {{{this.web.namespace}}}
 
 /// A page that a browser asks for.
 priv fn open(path: str) -> http.TestRes needs { http.App } {
@@ -7,17 +7,17 @@ priv fn open(path: str) -> http.TestRes needs { http.App } {
 }
 
 /// A form that a browser sends from a page of this site.
-priv fn send(path: str, form: {{{this.createForm.name}}}Form) -> http.TestRes needs { http.App } {
+priv fn send(path: str, form: {{{this.create.form.name}}}Form) -> http.TestRes needs { http.App } {
     http.call_req(post(path, form).header("Sec-Fetch-Site", "same-origin"))
 }
 
-priv fn post(path: str, form: {{{this.createForm.name}}}Form) -> http.TestReq {
+priv fn post(path: str, form: {{{this.create.form.name}}}Form) -> http.TestReq {
     http.TestReq.post(path).header("Accept", "text/html").header("Content-Type", "application/x-www-form-urlencoded").body_text(http.format_query(form))
 }
 
 /// A valid form.
-priv fn filled(name: str) -> {{{this.createForm.name}}}Form {{#if this.random}}needs { std.sys.Random } {{/if}}{
-    {{{this.createForm.name}}}Form { {{#each this.samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
+priv fn filled(name: str) -> {{{this.create.form.name}}}Form {{#if this.random}}needs { std.sys.Random } {{/if}}{
+    {{{this.create.form.name}}}Form { {{#each this.samples}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} }
 }
 
 /// Where a redirect goes, without the notice.
@@ -36,6 +36,23 @@ priv struct Shown {
     @whatwg.Extract(select: "input[name={{{this.marker.snake}}}]", attr: "value")
     value: str
 }
+{{~#unless this.web.update}}
+
+/// The value that the page to read shows.
+@derive(whatwg.Extract, Eq, Show)
+priv struct Read {
+    @whatwg.Extract(select: "h1")
+    heading: str
+    @whatwg.Extract(select: "#{{{this.marker.snake}}}")
+    value: str
+}
+
+priv fn read(answer: http.TestRes) -> Read fails { std.Malformed } {
+    let .Some(page) = whatwg.extract<Read>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
+    page
+}
+{{~/unless}}
+{{~#if this.finds}}
 
 @derive(whatwg.Extract, Eq, Show)
 priv struct Listed {
@@ -47,38 +64,43 @@ priv struct Listed {
     next: Option<html.Url>
 }
 
+priv fn listed(answer: http.TestRes) -> Listed fails { std.Malformed } {
+    let .Some(list) = whatwg.extract<Listed>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
+    list
+}
+{{~/if}}
+
 /// The form of a page. It fails when the page has none.
 priv fn shown(answer: http.TestRes) -> Shown fails { std.Malformed } {
     let .Some(form) = whatwg.extract<Shown>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
     form
 }
+{{~#if this.opens}}
 
-priv fn listed(answer: http.TestRes) -> Listed fails { std.Malformed } {
-    let .Some(list) = whatwg.extract<Listed>(answer.body_text()?) else { fail std.Malformed { at: 0 } }
-    list
-}
-{{~#if this.testCreate}}
-
-test "{{{this.a}}} {{{this.label}}} is created, changed and deleted with forms" {
+test "the {{{this.web.label}}} that a form creates is in its page{{#if this.update}}, which changes it{{/if}}{{#if this.delete}}, until it is deleted{{/if}}" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            let made = send("{{{this.path}}}", filled("<b>Ada</b> & \"co\""))
+            let made = send("{{{this.create.path}}}", filled("<b>Ada</b> & \"co\""))
             assert made.status == 303
             let url = target(made)
             let page = open(url)
             assert page.status == 200
-            assert shown(page)? == Shown { heading: "{{#if this.update}}Edit{{else}}View{{/if}} {{{this.label}}}", alert: .None, value: "<b>Ada</b> & \"co\"" }
-{{~#if this.testUpdate}}
+{{~#if this.web.update}}
+            assert shown(page)? == Shown { heading: {{{this.title}}}, alert: .None, value: "<b>Ada</b> & \"co\"" }
+{{~else}}
+            assert read(page)? == Read { heading: {{{this.title}}}, value: "<b>Ada</b> & \"co\"" }
+{{~/if}}
+{{~#if this.update}}
 
             let saved = send(url, filled("Grace"))
             assert saved.status == 303 && target(saved) == url
-            assert shown(open(url))? == Shown { heading: "{{#if this.update}}Edit{{else}}View{{/if}} {{{this.label}}}", alert: .None, value: "Grace" }
+            assert shown(open(url))? == Shown { heading: {{{this.title}}}, alert: .None, value: "Grace" }
 {{~/if}}
-{{~#if this.testRemove}}
+{{~#if this.delete}}
 
-            let gone = send("$url/delete", filled("Ada"))
-            assert gone.status == 303 && target(gone) == "{{{this.path}}}"
+            let gone = send("{{{this.delete.url}}}", filled("Ada"))
+            assert gone.status == 303 && target(gone) == "{{{this.web.listPath}}}"
             assert open(url).status == 404
 {{~/if}}
         }
@@ -89,17 +111,17 @@ test "{{{this.a}}} {{{this.label}}} is created, changed and deleted with forms" 
 
 test "a form with a mistake is shown again with what the user wrote" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            let refused = send("{{{this.path}}}", {{{this.createForm.name}}}Form { {{{this.wrong.snake}}}: {{{this.wrong.value}}}, ..filled("Ada") })
+            let refused = send("{{{this.create.path}}}", {{{this.create.form.name}}}Form { {{{this.wrong.snake}}}: {{{this.wrong.value}}}, ..filled("Ada") })
             assert refused.status == 422
             let answer = shown(refused)?
-            assert answer.heading == "New {{{this.label}}}" && answer.alert is .Some(_)
+            assert answer.heading == {{{this.createTitle}}} && answer.alert is .Some(_)
             assert answer.value == "Ada"
-{{~#if this.testUpdate}}
+{{~#if this.update}}
 
-            let url = target(send("{{{this.path}}}", filled("Ada")))
-            assert send(url, {{{this.createForm.name}}}Form { {{{this.wrong.snake}}}: {{{this.wrong.value}}}, ..filled("Grace") }).status == 422
+            let url = target(send("{{{this.create.path}}}", filled("Ada")))
+            assert send(url, {{{this.create.form.name}}}Form { {{{this.wrong.snake}}}: {{{this.wrong.value}}}, ..filled("Grace") }).status == 422
 {{~#if this.incomplete}}
 
             let incomplete = http.TestReq.post(url).header("Content-Type", "application/x-www-form-urlencoded").body_text("{{{this.marker.snake}}}=Grace")
@@ -111,13 +133,13 @@ test "a form with a mistake is shown again with what the user wrote" {
     }
 }
 {{~/if}}
-{{~#if this.testUpdate}}
+{{~#if this.update}}
 
 test "a form opened before somebody else saved does not overwrite the change" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            let url = target(send("{{{this.path}}}", filled("Ada")))
+            let url = target(send("{{{this.create.path}}}", filled("Ada")))
             assert send(url, filled("first")).status == 303
             let late = send(url, filled("second"))
             assert late.status == 409
@@ -133,12 +155,12 @@ test "a form opened before somebody else saved does not overwrite the change" {
 
 test "the list finds by name, page by page" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
             let mark = app.testing.unique("list & more")?
-            for n in 10..31 { assert send("{{{this.path}}}", filled("$mark $n")).status == 303 }
-            let search = {{{this.name}}}Search { {{{this.marker.snake}}}: mark.clone() }
-            let first = open("{{{this.path}}}?${http.format_query(search)}")
+            for n in 10..31 { assert send("{{{this.create.path}}}", filled("$mark $n")).status == 303 }
+            let search = {{{this.web.name}}}Search { {{{this.marker.snake}}}: mark.clone() }
+            let first = open("{{{this.web.listPath}}}?${http.format_query(search)}")
             assert first.status == 200
             let page = listed(first)?
             assert page.found == "21 found" && page.names.len() == 20 && page.names.get_cloned(0) == .Some("$mark 10")
@@ -149,16 +171,16 @@ test "the list finds by name, page by page" {
     }
 }
 {{~/if}}
-{{~#if this.testCreate}}
+{{~#if this.opens}}
 
 test "every page is valid HTML and its links have an id" {
     provide { std.sys.Host } {
         // Its own database, so the list has one row: `whatwg.check` has a limit of steps, and a full list of a wide table exceeds it.
-        let url = app.testing.own_database("pages_{{{this.folder}}}")?
-        provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        let url = app.testing.own_database("pages_{{{this.web.folder}}}")?
+        provide { tx.pg.Open(tx.pg.config(url)?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            let item = target(send("{{{this.path}}}", filled(app.testing.unique("valid")?)))
-            for path in ["{{{this.path}}}?notice=deleted", "{{{this.path}}}/new", "$item?notice=saved", "{{{this.path}}}/-1", "{{{this.path}}}/x"] {
+            let item = target(send("{{{this.create.path}}}", filled(app.testing.unique("valid")?)))
+            for path in ["{{{this.web.listPath}}}?notice=failed", "{{{this.create.formPath}}}", "$item?notice={{{this.create.notice}}}", "{{{this.web.path}}}/-1", "{{{this.web.path}}}/x"] {
                 let page = open(path).body_text()?
                 assert whatwg.check(page) is .None
                 assert whatwg.id_problems(page).is_empty()
@@ -171,12 +193,12 @@ test "every page is valid HTML and its links have an id" {
 
 test "a form sent from another site changes nothing" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
             let form = filled(app.testing.unique("forged")?)
-            assert http.call_req(post("{{{this.path}}}", form).header("Sec-Fetch-Site", "cross-site")).status == 403
-            assert http.call_req(post("{{{this.path}}}", form).header("Origin", "http://evil.example")).status == 403
-            let list = open("{{{this.path}}}?${http.format_query({{{this.name}}}Search { {{{this.marker.snake}}}: form.{{{this.marker.snake}}}.clone() })}")
+            assert http.call_req(post("{{{this.create.path}}}", form).header("Sec-Fetch-Site", "cross-site")).status == 403
+            assert http.call_req(post("{{{this.create.path}}}", form).header("Origin", "http://evil.example")).status == 403
+            let list = open("{{{this.web.listPath}}}?${http.format_query({{{this.web.name}}}Search { {{{this.marker.snake}}}: form.{{{this.marker.snake}}}.clone() })}")
             let page = listed(list)?
             assert page.names.is_empty()
         }
@@ -186,9 +208,9 @@ test "a form sent from another site changes nothing" {
 
 test "an error is a page for a browser and Problem Details for other clients" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            for path in ["{{{this.path}}}/-1", "/nothing-here"] {
+            for path in ["{{{this.web.path}}}/-1", "/nothing-here"] {
                 let page = open(path)
                 assert page.status == 404 && (page.content_type() ?? "").starts_with("text/html")
                 let other = http.call_req(http.TestReq.get(path))
@@ -201,34 +223,34 @@ test "an error is a page for a browser and Problem Details for other clients" {
 
 test "the buttons of a list add and remove rows, and save nothing" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            let more = send("{{{this.path}}}", {{{this.createForm.name}}}Form { rows: ["{{{this.rowTest.snake}}}+"], ..filled("Ada") })
+            let more = send("{{{this.create.path}}}", {{{this.create.form.name}}}Form { rows: ["{{{this.rowTest.snake}}}+"], ..filled("Ada") })
             assert more.status == 200 && shown(more)?.value == "Ada"
             assert more.body_text()?.split("name=\"{{{this.rowTest.first}}}\"").len() == 3
-            let less = send("{{{this.path}}}", {{{this.createForm.name}}}Form { rows: ["{{{this.rowTest.snake}}}-0"], ..filled("Ada") })
+            let less = send("{{{this.create.path}}}", {{{this.create.form.name}}}Form { rows: ["{{{this.rowTest.snake}}}-0"], ..filled("Ada") })
             assert less.status == 200 && !less.body_text()?.contains("name=\"{{{this.rowTest.first}}}\"")
         }
     }
 }
 {{~/if}}
 {{~#if this.step}}
-{{~#if this.testCreate}}
+{{~#if this.opens}}
 
 test "an action changes the state, and the page offers it only when the state allows it" {
     provide { std.sys.Host } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.name}}}Web.Live, {{{this.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend, {{{this.web.name}}}Web.Live, {{{this.web.name}}}Web.Http.App, app.runtime.web.ProblemApp, app.web.WebApp } {
             app.migrate()?
-            let url = target(send("{{{this.path}}}", filled("Ada")))
-            let action = http.TestReq.post("$url/{{{this.step.suffix}}}").header("Accept", "text/html").header("Sec-Fetch-Site", "same-origin")
+            let url = target(send("{{{this.create.path}}}", filled("Ada")))
+            let action = http.TestReq.post("{{{this.step.url}}}").header("Accept", "text/html").header("Sec-Fetch-Site", "same-origin")
                 .header("Content-Type", "application/x-www-form-urlencoded"){{#if this.step.form}}.body_text(http.format_query({{{this.step.form}}}Form { {{#each this.step.values}}{{{this.snake}}}: {{{this.value}}}{{#unless @last}}, {{/unless}}{{/each}} })){{/if}}
             let before = open(url).body_text()?
-            assert before.contains("<strong>{{{this.step.before}}}</strong>") && before.contains("$url/{{{this.step.suffix}}}\"")
+            assert before.contains("<strong>{{{this.step.before}}}</strong>") && before.contains("{{{this.step.url}}}\"")
             assert http.call_req(action.clone()).status == 303
             let after = open(url).body_text()?
             assert after.contains("<strong>{{{this.step.after}}}</strong>")
 {{~#if this.step.again}}
-            assert !after.contains("$url/{{{this.step.suffix}}}\"")
+            assert !after.contains("{{{this.step.url}}}\"")
             let again = http.call_req(action)
             assert again.status == 409 && again.body_text()?.contains("role=\"alert\"")
 {{~/if}}
