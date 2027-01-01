@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+.reference/
+tests/support/infra.json
+build/
+public/app.css
+test-results/
+playwright-report/
