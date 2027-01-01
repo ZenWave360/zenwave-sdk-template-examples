@@ -43,6 +43,15 @@ Generated code marks the business decisions it cannot derive from the model with
 
 Plain `// TODO` comments mark optional work, such as search by criteria or unimplemented custom service methods. For a provider-side command channel, the consumer service implementation is also hand-written.
 
+Each rule that a command names in `@rules(...)` is a TODO in its body, with a `@ref` to the rule in the ZDL, as seen from the root of the project:
+
+```java
+// TODO: rule deadlineForCitizens: A booking is cancelled until the day before, not later.
+// @ref zenwave-model.zdl#rules.Booking.deadlineForCitizens
+```
+
+Program the rule, delete its TODO and keep the `@ref`. It is in the service implementation and, for an `aggregate`, in its command.
+
 ## Work on the templates
 
 From the repo root:
