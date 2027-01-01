@@ -75,49 +75,17 @@ component {{f.name}}FormView:
 {{~/each}}
       PendingRules(method=command)
       column gap=16 role="form" aria-label=titleOf(command) testId=`{{f.p.formId}}.${form}`:
-{{~#if f.fields}}
+{{~#if f.plain}}
         row gap=12 flex-wrap="wrap" style=[Card]:
-{{~#each f.fields as |m|}}
-{{~#if m.isField}}
-          {{#if m.isTextarea}}TextareaField{{else}}Field{{/if}}(
-            id=`${form}.{{m.kebab}}`,
-            label="{{m.label}}",
-            value=draft.{{m.name}},
-            error=errorOf(violations, "{{m.name}}", "{{m.label}}"),
-            input=set{{m.Name}},
-            blur=touch("{{m.name}}"),
-{{~#if m.isDate}}
-            kind="date",
+{{~> templates/partials/controls.contract fields=f.plain pad="          "}}
 {{~/if}}
-{{~#if m.isNumber}}
-            keyboard="decimal",
-{{~/if}}
-{{~#unless m.isTextarea}}
-            submit=submit,
-{{~/unless}}
-            required={{m.required}}
-          )
-{{~/if}}
-{{~#if m.isSelect}}
-          SelectField(
-            id=`${form}.{{m.kebab}}`,
-            label="{{m.label}}",
-            value=draft.{{m.name}},
-            options={{m.optionsName}},
-            change=set{{m.Name}},
-            required={{m.required}}
-          )
-{{~/if}}
-{{~#if m.isCheckbox}}
-          CheckboxField(
-            id=`${form}.{{m.kebab}}`,
-            label="{{m.label}}",
-            value=draft.{{m.name}},
-            change=set{{m.Name}}
-          )
-{{~/if}}
+{{~#each f.groups as |g|}}
+        fieldset style=[Card]:
+          legend:
+            text "{{g.label}}"
+          row gap=12 flex-wrap="wrap":
+{{~> templates/partials/controls.contract fields=g.fields pad="            "}}
 {{~/each}}
-{{~/if}}
 {{~#each f.rows as |r|}}
         fieldset style=[Card]:
           legend:
@@ -125,46 +93,7 @@ component {{f.name}}FormView:
           column gap=8:
             for row, i in draft.{{r.name}} key=row.key:
               row gap=12 align-items="center" flex-wrap="wrap" testId=`${form}.{{r.kebab}}[${i}]`:
-{{~#each r.fields as |m|}}
-{{~#if m.isField}}
-                {{#if m.isTextarea}}TextareaField{{else}}Field{{/if}}(
-                  id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
-                  label="{{m.label}}",
-                  value=row.{{m.name}},
-                  error=errorOf(violations, `{{r.name}}.${row.key}.{{m.name}}`, "{{m.label}}"),
-                  input=set{{r.One}}{{m.Name}}(row.key),
-                  blur=touch(`{{r.name}}.${row.key}.{{m.name}}`),
-{{~#if m.isDate}}
-                  kind="date",
-{{~/if}}
-{{~#if m.isNumber}}
-                  keyboard="decimal",
-{{~/if}}
-{{~#unless m.isTextarea}}
-                  submit=submit,
-{{~/unless}}
-                  required={{m.required}}
-                )
-{{~/if}}
-{{~#if m.isSelect}}
-                SelectField(
-                  id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
-                  label="{{m.label}}",
-                  value=row.{{m.name}},
-                  options={{m.optionsName}},
-                  change=set{{r.One}}{{m.Name}}(row.key),
-                  required={{m.required}}
-                )
-{{~/if}}
-{{~#if m.isCheckbox}}
-                CheckboxField(
-                  id=`${form}.{{r.kebab}}[${i}].{{m.kebab}}`,
-                  label="{{m.label}}",
-                  value=row.{{m.name}},
-                  change=set{{r.One}}{{m.Name}}(row.key)
-                )
-{{~/if}}
-{{~/each}}
+{{~> templates/partials/controls.contract fields=r.fields pad="                " row=r}}
                 button "Remove" press=remove{{r.One}}(row.key)
                   disabled=!canRemove{{r.One}}
                   aria-label=`Remove {{r.oneLabel}} ${i + 1}`

@@ -67,6 +67,12 @@ export function body(from: object | null, values: object, readOnly: string[]): o
   );
 }
 
+/** An object of a body. An optional one with nothing filled in is not sent: no text, no row and no ticked box. */
+export function object(from: object | null | undefined, values: object, readOnly: string[], optional: boolean): object | null {
+  const isBlank = (value: unknown) => isEmpty(value) || value === false || (typeof value === "string" ? value.trim() === "" : Array.isArray(value) && value.length === 0);
+  return optional && Object.values(values).every(isBlank) ? null : body(from ?? null, values, readOnly);
+}
+
 /** The typed text as a number, null when it is empty. */
 export function numberOf(text: string): number | null {
   return text.trim() === "" ? null : Number(text);

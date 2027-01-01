@@ -1,0 +1,31 @@
+{{~#each fields as |m|}}
+{{pad}}{{#if m.isSelect}}SelectField{{else if m.isCheckbox}}CheckboxField{{else if m.isTextarea}}TextareaField{{else}}Field{{/if}}(
+{{pad}}  id=`${form}.{{#if row}}{{row.kebab}}[${i}].{{/if}}{{m.kebab}}`,
+{{pad}}  label="{{m.label}}",
+{{pad}}  value={{#if row}}row{{else}}draft{{/if}}.{{m.name}},
+{{~#if m.isSelect}}
+{{pad}}  options={{m.optionsName}},
+{{~/if}}
+{{~#if (or m.isField m.showsError)}}
+{{pad}}  error=errorOf(violations, {{#if row}}`{{row.name}}.${row.key}.{{m.name}}`{{else}}"{{m.name}}"{{/if}}, "{{m.label}}"),
+{{~/if}}
+{{~#if m.isField}}
+{{pad}}  input={{#if row}}set{{row.One}}{{m.Name}}(row.key){{else}}set{{m.Name}}{{/if}},
+{{pad}}  blur=touch({{#if row}}`{{row.name}}.${row.key}.{{m.name}}`{{else}}"{{m.name}}"{{/if}}),
+{{~#if m.isDate}}
+{{pad}}  kind="date",
+{{~/if}}
+{{~#if m.isNumber}}
+{{pad}}  keyboard="decimal",
+{{~/if}}
+{{~#unless m.isTextarea}}
+{{pad}}  submit=submit,
+{{~/unless}}
+{{~else}}
+{{pad}}  change={{#if row}}set{{row.One}}{{m.Name}}(row.key){{else}}set{{m.Name}}{{/if}}{{#unless m.isCheckbox}},{{/unless}}
+{{~/if}}
+{{~#unless m.isCheckbox}}
+{{pad}}  required={{m.required}}
+{{~/unless}}
+{{pad}})
+{{~/each}}{{!-- Controls of a form. Params: fields (helpers/forms.js), pad, row (the list, for the controls of its rows). --}}

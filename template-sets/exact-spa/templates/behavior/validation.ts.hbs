@@ -12,7 +12,7 @@ export function validate{{f.name}}(draft: t.{{f.draft}}): check.Violation[] {
 {{~/if}}
 {{~/each}}
 {{~#each f.rows as |r|}}
-    ...check.size("{{r.name}}", draft.{{r.name}}.length, {{r.min}}, {{r.max}}),
+    ...check.size("{{r.name}}", draft.{{r.name}}.length, {{{r.minCheck}}}, {{r.max}}),
     ...draft.{{r.name}}.flatMap((row) => [
 {{~#each r.fields as |m|}}
 {{~#if m.check}}

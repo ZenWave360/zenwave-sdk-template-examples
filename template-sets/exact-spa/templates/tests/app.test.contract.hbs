@@ -136,6 +136,21 @@ test "{{x.c.method}}: starts from the {{t.p.label}} and sends it":
   answer source "{{t.p.detail.method}}" with {{{x.state}}}
   answer call "{{x.c.method}}" with {{{x.answer}}}
   at "{{x.m.route}}"
+{{~#each x.rows as |r|}}
+{{~#each r.adds as |n|}}
+  tap "{{x.m.form}}.{{r.kebab}}.add"
+{{~/each}}
+{{~/each}}
+{{~#each x.typed as |f|}}
+  type "{{x.m.form}}.{{f.kebab}}" "{{f.value}}"
+{{~/each}}
+{{~#each x.rows as |r|}}
+{{~#each r.keys as |k|}}
+{{~#each r.typed as |f|}}
+  type "{{x.m.form}}.{{r.kebab}}[{{k}}].{{f.kebab}}" "{{f.value}}"
+{{~/each}}
+{{~/each}}
+{{~/each}}
   tap "{{x.m.form}}.submit"
   clock settle
   expect sent {{x.c.method}} times == 1
@@ -183,7 +198,6 @@ test "{{x.c.method}}: shows why {{e.name}} refuses it":
   answer call "{{x.c.method}}" with {{{e.json}}}
 {{~#if x.m.form}}
   at "{{x.m.route}}"
-{{~#if x.startsEmpty}}
 {{~#each x.rows as |r|}}
 {{~#each r.adds as |n|}}
   tap "{{x.m.form}}.{{r.kebab}}.add"
@@ -199,7 +213,6 @@ test "{{x.c.method}}: shows why {{e.name}} refuses it":
 {{~/each}}
 {{~/each}}
 {{~/each}}
-{{~/if}}
   tap "{{x.m.form}}.submit"
   clock settle
   expect tree has "{{x.m.form}}.refused"

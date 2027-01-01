@@ -106,6 +106,11 @@ function _allMembers(typeName, zdl) {
   return technical.concat(fields, owned);
 }
 
+/** The type in Contract of one simple value of a list. */
+function contractValueType(member, zdl) {
+  return _base(member, zdl, false);
+}
+
 function _base(member, zdl, isTs) {
   if (member.nested) return member.nested;
   if (member.isEnum) {
@@ -163,6 +168,17 @@ function _textOf(member, owner) {
 function _textOfAll(typeName, owner, zdl) {
   const texts = contractMembers(typeName, zdl).filter(contractIsScalar).map(function (m) { return _textOf(m, owner); });
   return texts.length > 0 ? '[' + texts.join(', ') + '].filter(t => t != "").join(", ")' : '';
+}
+
+// the text of an object, or of a list of simple values; a list of objects has a block of its own
+function _textOfMany(member, owner, zdl) {
+  const value = owner + '.' + member.name;
+  if (member.nested) {
+    const text = _textOfAll(member.nested, member.required ? value : 'o', zdl);
+    return !text || member.required ? text : '(match ' + value + ' { case some(o) => ' + text + ', case none => "" })';
+  }
+  const text = member.isEnum ? 'enumText(x)' : member.isNumber ? '`${x}`' : member.isBoolean ? '(x ? "Yes" : "No")' : 'x';
+  return value + '.map(x => ' + text + ').join(", ")';
 }
 
 // how a record names itself on the screen: its first text, or #id
@@ -342,7 +358,9 @@ function _criterion(item, criteriaType, zdl) {
 function _detail(plan, commands, ids, zdl) {
   const members = contractMembers(String(plan.entity.name), zdl);
   const title = _titleOf(members, plan.instance);
-  const fields = members.filter(function (m) { return contractIsScalar(m) && m.name !== title.field; }).map(function (m) { return _show(m, plan.instance); });
+  const fields = members.filter(function (m) { return contractIsScalar(m) && m.name !== title.field; }).map(function (m) { return _show(m, plan.instance); })
+    .concat(members.filter(function (m) { return !!m.nested !== m.isArray; }).map(function (m) { return Object.assign(_show(m, plan.instance), { text: _textOfMany(m, plan.instance, zdl) }); })
+      .filter(function (f) { return f.text; }));
   const rows = members.filter(function (m) { return m.nested && m.isArray; }).map(function (m) {
     return { name: m.name, kebab: helpers.naming.kebabCase(m.name), label: helpers.naming.humanize(m.name), text: _textOfAll(m.nested, 'item', zdl) };
   });
@@ -423,7 +441,7 @@ function contractPlan(plan, zdl) {
   const forms = plan.pages.filter(function (page) { return page.form; }).map(function (page) { return contractFormCode(page, plan, commands, zdl); });
   const types = _withNested(_unique([entity].concat(list ? list.row : [], commands.flatMap(function (c) {
     return (c.returnsRecord ? [c.returns] : []).concat(c.errors.filter(function (e) { return e.output; }).map(function (e) { return e.name; }));
-  }), forms.flatMap(function (f) { return f.rows.map(function (r) { return r.type; }); }))), zdl); // a row keeps the record that was read
+  }), forms.flatMap(function (f) { return f.rows.map(function (r) { return r.from; }).filter(function (n) { return n; }); }))), zdl); // a row keeps the record that was read
   const formPages = forms.flatMap(function (f) { return f.commands.map(function (c) { return { c: c, f: f }; }); });
   const unsupported = types.concat(list && list.criteriaType ? list.criteriaType : []).flatMap(function (name) { return contractUnsupported(name, zdl); });
   return {

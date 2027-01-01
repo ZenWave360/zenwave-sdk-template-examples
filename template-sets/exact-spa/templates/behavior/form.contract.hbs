@@ -12,7 +12,9 @@ data {{s.name}}: string[{{s.max}}] = [{{{s.values}}}]
 // `key` stays with a row while the ones above it come and go, and its errors go by it. `from` is the record that was read.
 type {{r.draft}} = {
   key: number,
-  from: {{r.type}}?,
+{{~#if r.from}}
+  from: {{r.from}}?,
+{{~/if}}
 {{~#each r.fields as |m|}}
   {{m.name}}: {{m.draftType}},
 {{~/each}}
@@ -32,21 +34,25 @@ type {{f.draft}} = {
 {{#each f.rowDrafts as |r|}}
 fn new{{r.type}}(key: number) -> {{r.draft}} = {{r.draft}}(
   key=key,
+{{~#if r.from}}
   from=none,
+{{~/if}}
 {{~#each r.fields as |m|}}
   {{m.name}}={{{m.initial}}},
 {{~/each}}
 )
-{{#if f.prefills}}
-fn draftOf{{r.type}}(v: {{r.type}}, key: number) -> {{r.draft}} = {{r.draft}}(
+{{~/each}}
+{{~#each f.rowPrefills as |r|}}
+fn {{r.fn}}(v: {{{r.type}}}, key: number) -> {{r.draft}} = {{r.draft}}(
   key=key,
-  from=some(v),
+{{~#if r.hasFrom}}
+  from={{#if r.keepsFrom}}some(v){{else}}none{{/if}},
+{{~/if}}
 {{~#each r.fields as |m|}}
   {{m.name}}={{{m.from}}},
 {{~/each}}
 )
-{{/if}}
-{{~/each}}
+{{/each}}
 fn new{{f.name}}() -> {{f.draft}} = {{f.draft}}(
 {{~#if f.entity}}
   from=none,
@@ -65,10 +71,10 @@ fn draftOf{{f.name}}(v: {{f.p.entity}}) -> {{f.draft}} = {{f.draft}}(
   from=some(v),
 {{~/if}}
 {{~#each f.fields as |m|}}
-  {{m.name}}={{{m.fromEntity}}},
+  {{m.name}}={{{m.from}}},
 {{~/each}}
 {{~#each f.rows as |r|}}
-  {{r.name}}={{#if r.inEntity}}v.{{r.name}}.map((row, i) => draftOf{{r.type}}(row, i)){{else}}[]{{/if}},
+  {{r.name}}={{#if r.fromEntity}}{{{r.fromEntity}}}{{else}}[{{#each r.initialKeys as |k|}}new{{r.type}}({{k}}){{#unless @last}}, {{/unless}}{{/each}}]{{/if}},
 {{~/each}}
 )
 {{~/if}}

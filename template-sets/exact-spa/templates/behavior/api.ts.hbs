@@ -10,20 +10,17 @@ const read{{t.name}} = (json: http.Wire<t.{{t.name}}>): t.{{t.name}} => ({
 {{~/each}}
 });
 {{/each}}
-{{~#each p.drafts as |d|}}
+{{~#each p.drafts as |d|}}{{#unless d.isValue}}
 const body{{d.name}} = (draft: t.{{d.name}}) =>
   http.body({{#if d.from}}draft.from{{else}}null{{/if}}, {
-{{~#each d.fields as |m|}}
+{{~#each d.entries as |m|}}
     {{m.name}}: {{{m.body}}},
-{{~/each}}
-{{~#each d.rows as |r|}}
-    {{r.name}}: draft.{{r.name}}.map(body{{r.draft}}),
 {{~/each}}
 {{~#each d.fixed as |m|}}
     {{m.name}}: {{{m.body}}},
 {{~/each}}
   }, [{{{d.readOnly}}}]);
-{{/each}}
+{{/unless}}{{/each}}
 {{~#if p.list}}
 export async function {{p.list.method}}({{#if p.list.hasCriteria}}criteria: t.{{p.list.criteriaType}}, {{/if}}page: number, _revision: number): Promise<t.{{p.list.pageType}}> {
   const url = `{{{p.list.path}}}`{{#if p.list.query}} + http.query({{{p.list.query}}}){{/if}};

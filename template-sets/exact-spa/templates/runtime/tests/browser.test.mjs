@@ -71,8 +71,16 @@ const inState = (service, command) =>
   service.get && command.states[0] !== undefined ? prefer("GET", pathOf(service.get.path, service), `example=${command.states[0]}`) : undefined;
 
 const bodyValue = (f) => (f.kind === "number" ? Number(f.value) : f.value);
-const bodyOf = (fields) => Object.fromEntries(fields.filter((f) => f.kind !== "checkbox").map((f) => [f.name, bodyValue(f)]));
-const checkboxes = (fields) => Object.fromEntries(fields.filter((f) => f.kind === "checkbox").map((f) => [f.name, f.value]));
+/** What is at the place of a field or a list, which can be inside objects: `["origin", "country"]`. */
+const at = (body, path) => path.reduce((object, name) => object?.[name], body);
+const bodyOf = (fields, valueOf = bodyValue) => {
+  const body = {};
+  for (const f of fields) {
+    const owner = f.path.slice(0, -1).reduce((object, name) => (object[name] ??= {}), body);
+    owner[f.path.at(-1)] = valueOf(f);
+  }
+  return body;
+};
 
 /** The screen where the app goes after a command. */
 async function landed({ kebab, get, list }, { lands, landsAt }) {
@@ -94,9 +102,11 @@ async function fillControl(testId, field) {
   else await id(testId).fill(field.value);
 }
 const rowCount = (row) => Math.max(row.min, 1);
+/** Fills in the form. An edit starts with the values of the record, and only the others are written. */
 async function fill(command) {
   const { form } = command;
-  const { fields, rows } = await shownIn(command);
+  const shown = await shownIn(command);
+  const [fields, rows] = [shown.fields, shown.rows].map((items) => items.filter((f) => command.role !== "update" || !f.prefilled));
   for (const f of fields) await fillControl(`${form}.${f.kebab}`, f);
   for (const row of rows) {
     for (let i = 0; i < rowCount(row); i++) {
@@ -105,10 +115,10 @@ async function fill(command) {
     }
   }
 }
+const rowsOf = (row) => Array(rowCount(row)).fill(row.isValue ? bodyValue(row.fields[0]) : bodyOf(row.fields));
 const filled = ({ fields, rows, fixed }) => ({
   ...Object.fromEntries(fixed.map((f) => [f.name, f.value])),
-  ...bodyOf(fields), ...checkboxes(fields),
-  ...Object.fromEntries(rows.map((row) => [row.name, Array(rowCount(row)).fill({ ...bodyOf(row.fields), ...checkboxes(row.fields) })])),
+  ...bodyOf([...fields, ...rows], (f) => (f.fields ? rowsOf(f) : bodyValue(f))),
 });
 
 for (const service of model.services) {
@@ -270,6 +280,7 @@ for (const service of model.services) {
         await open(get.route);
         await id(command.id).click();
         await text(command.titleId, command.title);
+        await fill(command);
         const field = shape.fields.find((f) => f.typed && f.kind === "text" && !f.limits.pattern);
         if (field) await id(`${form}.${field.kebab}`).fill(`${field.value}x`);
         await shot(`${form}-form`);
@@ -277,8 +288,9 @@ for (const service of model.services) {
         await settled(calls, 1);
         assert.equal(calls()[0].status, command.status);
         const { body } = calls()[0];
-        if (field) assert.equal(body[field.name], `${field.value}x`);
-        for (const f of shape.fields.filter((o) => o !== field)) assert.deepEqual(body[f.name], bodyValue(f), f.name);
+        if (field) assert.equal(at(body, field.path), `${field.value}x`);
+        for (const f of shape.fields.filter((o) => o !== field)) assert.deepEqual(at(body, f.path), bodyValue(f), f.name);
+        for (const row of shape.rows) assert.ok(at(body, row.path)?.length > 0, row.name);
         if (shape.isEntity && service.version !== null) assert.equal(body.version, service.version);
         await landed(service, command);
       });
@@ -289,7 +301,7 @@ for (const service of model.services) {
       await prefer(command.verb, path, command.errors.some((e) => e.status === 409) ? "code=500" : "code=409");
       await open(command.route);
       await id(`${form}.submit`).waitFor();
-      if (!isUpdate) await fill(command);
+      await fill(command);
       const field = shape.fields.find((f) => f.typed);
       const before = field && (await id(`${form}.${field.kebab}`).inputValue());
       await id(`${form}.submit`).click();
@@ -302,19 +314,19 @@ for (const service of model.services) {
     if (row && !isUpdate) {
       test(`${command.method}: an error stays with its row when others go`, async () => {
         const field = row.fields.find((f) => f.typed);
-        const at = (i) => `${form}.${row.kebab}[${i}].${field.kebab}`;
+        const control = (i) => `${form}.${row.kebab}[${i}].${field.kebab}`;
         await open(command.route);
         for (let i = row.min; i < 3; i++) await id(`${form}.${row.kebab}.add`).click();
-        await id(at(0)).focus();
-        await id(at(0)).blur(); // the first one is touched and empty
-        await text(`${at(0)}.error`, `${field.label} is required`);
-        await id(at(1)).fill(field.value);
+        await id(control(0)).focus();
+        await id(control(0)).blur(); // the first one is touched and empty
+        await text(`${control(0)}.error`, `${field.label} is required`);
+        await id(control(1)).fill(field.value);
         await id(`${form}.${row.kebab}[0].remove`).click();
-        await id(at(2)).waitFor({ state: "detached" });
-        assert.equal(await id(at(0)).inputValue(), field.value); // the second one moved up
+        await id(control(2)).waitFor({ state: "detached" });
+        assert.equal(await id(control(0)).inputValue(), field.value); // the second one moved up
         await page.waitForTimeout(200);
-        assert.equal(await id(`${at(0)}.error`).textContent(), "");
-        assert.equal(await id(`${at(1)}.error`).textContent(), ""); // empty, and nobody was there
+        assert.equal(await id(`${control(0)}.error`).textContent(), "");
+        assert.equal(await id(`${control(1)}.error`).textContent(), ""); // empty, and nobody was there
       });
     }
 
@@ -325,7 +337,7 @@ for (const service of model.services) {
         await open(command.role === "create" ? command.route : get.route);
         if (command.role !== "create") await id(command.id).click();
         await id(`${form}.submit`).waitFor();
-        if (!isUpdate) await fill(command);
+        await fill(command);
         await id(`${form}.submit`).click();
         await text(`${form}.refused`, error.label);
         if (!error.hasData) await text(`${form}.refused.detail`, "from the mock");

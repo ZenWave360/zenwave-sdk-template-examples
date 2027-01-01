@@ -25,6 +25,11 @@ export function number(field: string, value: string, rules: NumberRules): Violat
   return [];
 }
 
+/** True when something of an optional object is filled in: then it needs all that it requires. */
+export function some(...values: (string | boolean | unknown[])[]): boolean {
+  return values.some((value) => (typeof value === "string" ? value.trim() !== "" : Array.isArray(value) ? value.length > 0 : value));
+}
+
 export function size(field: string, length: number, min: number, max: number): Violation[] {
   if (length < min) return fail(field, "minitems", min);
   return length > max ? fail(field, "maxitems", max) : [];

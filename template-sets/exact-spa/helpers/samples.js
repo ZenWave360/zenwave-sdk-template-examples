@@ -58,17 +58,18 @@ function _sampleValue(member, n, zdl) {
 }
 
 // The record number n of a type, as the API answers it. `state` is the value of the field of @lifecycle.
-function _sample(typeName, n, zdl, lifecycle, state) {
+function _sample(typeName, n, zdl, lifecycle, state, owners) {
   const record = {};
+  const all = (owners || []).concat(typeName); // an optional object that contains itself is left out
   contractMembers(typeName, zdl).forEach(function (m) {
     if (m.nested) {
       if (!m.isArray) {
-        if (m.required) record[m.name] = _sample(m.nested, n, zdl);
+        if (all.indexOf(m.nested) < 0) record[m.name] = _sample(m.nested, n, zdl, null, null, all);
         return;
       }
       const count = Math.min(Math.max(contractSize(m).min, n % 2 + 1), contractSize(m).max);
       record[m.name] = [];
-      for (let i = 0; i < count; i++) record[m.name].push(_sample(m.nested, n + i, zdl));
+      for (let i = 0; i < count; i++) record[m.name].push(_sample(m.nested, n + i, zdl, null, null, all));
       return;
     }
     const value = _sampleValue(m, n, zdl);
@@ -144,19 +145,22 @@ function testsMock(zdl) {
 
 // --- tests/model.json
 
-function _controlTest(f, zdl) {
+// `alone`: nothing else of its optional object is filled in, so it can be empty
+function _controlTest(f, zdl, alone) {
   const value = _sampleValue(f.member, 1, zdl);
+  const limits = contractLimits(f.member);
+  if (alone) delete limits.required;
   return {
-    name: f.name, kebab: f.kebab, label: f.label, kind: f.isSelect ? 'select' : f.isCheckbox ? 'checkbox' : f.isNumber ? 'number' : 'text', required: f.required, typed: f.typed, limits: contractLimits(f.member),
+    name: f.name, path: f.path, prefilled: f.prefilled, kebab: f.kebab, label: f.label, kind: f.isSelect ? 'select' : f.isCheckbox ? 'checkbox' : f.isNumber ? 'number' : 'text', required: f.required, typed: f.typed, limits: limits,
     value: f.isCheckbox ? value : String(value),
   };
 }
 
 function _formTest(f, zdl) {
-  const controls = function (fields) { return fields.map(function (m) { return _controlTest(m, zdl); }); };
+  const controls = function (fields) { return fields.map(function (m) { return _controlTest(m, zdl, m.isAlone); }); };
   return {
     validator: 'validate' + f.name, isEntity: !!f.entity, fixed: f.fixed.map(function (m) { return { name: m.name, value: m.value }; }), fields: controls(f.fields),
-    rows: f.rows.map(function (r) { return { name: r.name, kebab: r.kebab, label: r.label, min: r.min, max: r.max, fields: controls(r.fields) }; }),
+    rows: f.rows.map(function (r) { return { name: r.name, path: r.path, isValue: r.isValue, prefilled: r.prefilled, kebab: r.kebab, label: r.label, min: r.min, max: r.max, fields: controls(r.fields) }; }),
   };
 }
 
@@ -280,13 +284,15 @@ function testsOf(zdl) {
         const state = samples.states.filter(function (s) { return _allows(c, s.name); })[0] || samples.states[0];
         const value = !c.returnsRecord ? true
           : c.returnsEntity ? _asContract(p.entity, state.value, zdl) : _asContract(c.returns, _sample(c.returns, 1, zdl), zdl);
+        // an edit starts with the values of the record: the test fills in only the others
+        const isNew = function (f) { return !c.isUpdate || !f.prefilled; };
         const fields = model ? model.fields : [];
         return {
           c: c, m: m.commands[i], state: entity(state), answer: _replyOf(c, value, null, zdl),
           refusals: c.errors.map(function (e) { return { name: e.name, label: e.label, json: _replyOf(c, value, e, zdl) }; }),
-          rows: model ? model.rows.map(_rowsTest) : [],
-          typed: fields.filter(function (f) { return f.typed; }), required: fields.filter(function (f) { return f.required; }),
-          startsEmpty: !!model && !c.isUpdate, // an edit starts with valid values
+          rows: model ? model.rows.filter(isNew).map(_rowsTest) : [],
+          typed: fields.filter(function (f) { return f.typed && isNew(f); }), required: fields.filter(function (f) { return f.required; }),
+          startsEmpty: !!model && !c.isUpdate,
         };
       }),
     };
