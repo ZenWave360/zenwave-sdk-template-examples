@@ -231,29 +231,6 @@ function transitionNaturalIdExpression(entity) { if (_onlyOptions(arguments)) en
   return fields.map(f => '"' + f.name + '=" + entity.get' + helpers.naming.asJavaTypeName(f.name) + '()').join(' + ", " + ');
 }
 
-// --- Rules
-
-function _optionValues(method, name) {
-  const names = [];
-  const collect = v => Array.isArray(v) ? v.forEach(collect) : (typeof v === 'string' && v.trim() ? names.push(v) : null);
-  (method.optionsList || []).filter(o => o.name === name).forEach(o => collect(o.value));
-  return names;
-}
-
-/** Rules of a method: @rules(...) then deprecated @policy(...), looked up in $.rules then $.policies. */
-function methodPolicies(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
-  const model = _model(options);
-  const sources = [model.rules || {}, model.policies || {}];
-  const resolved = [];
-  const add = rule => { if (resolved.indexOf(rule) < 0) resolved.push(rule); };
-  Array.from(new Set(_optionValues(method, 'rules').concat(_optionValues(method, 'policy')))).forEach(name => {
-    const exact = sources.map(s => s[name]).find(r => r && typeof r === 'object');
-    if (exact) return add(exact);
-    sources.forEach(s => Object.values(s).filter(r => r && r.name === name).forEach(add));
-  });
-  return resolved;
-}
-
 // --- Class shape and validation
 
 function addExtends(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;

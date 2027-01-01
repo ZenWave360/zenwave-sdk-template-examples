@@ -3,7 +3,7 @@ description: >-
   TypeScript backend (Fastify, Prisma, Kafka/Avro) extracted from the customer golden sample.
   No Java templates are inherited.
 requires:
-  zenwave-sdk: '>=2.11'
+  zenwave-sdk: '>=2.14'
 helpers:
   - zdl                # SDK library: httpOption, methodErrors, errorHttpStatus, isBlobReturnType
   - helpers/model.js   # methodRole, lifecycle, input and error queries (also used by sets that include this one)

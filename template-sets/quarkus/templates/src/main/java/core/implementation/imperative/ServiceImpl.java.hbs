@@ -85,6 +85,7 @@ public class {{service.name}}Impl implements {{service.name}} {
 {{#each service.methods as |method|}}
     {{~> (partial '../partials/' persistence '/methodAnnotations')~}}
     {{~> (partial '../partials/serviceMethodSignature') artifactType="application.service-impl"}} {
+        {{~> (partial '../partials/rulesTodo')~}}
         {{~> (partial '../partials/callsTodo')~}}
         {{~> (partial '../partials/' persistence '/methodBody')~}}
     }

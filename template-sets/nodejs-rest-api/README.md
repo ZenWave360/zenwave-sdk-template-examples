@@ -8,7 +8,7 @@ template-sets/nodejs-rest-api/   zenwave-templates.yml, templates/, README.md, A
 
 ## Requirements
 
-ZenWave SDK 2.11 or later (alias `zw` in the repo root `jbang-catalog.json`), Java 17+, jbang, Node.js 24, Docker for the tests.
+ZenWave SDK 2.14 or later (alias `zw` in the repo root `jbang-catalog.json`), Java 17+, jbang, Node.js 24, Docker for the tests.
 
 ## Use it
 
@@ -29,6 +29,15 @@ npm install && npx prisma generate && npm run build && npm test
 ```
 
 An input or output with `@skip` is not generated. If a method uses it, write it in `src/<aggregate>/domain/<name>.ts`, with its `assert<Name>` when it is the input of a command; `<aggregate>.ts` exports it from there. As the base of a `@copy` it needs nothing.
+
+Each rule that a command names in `@rules(...)` is a TODO in its body, with a `@ref` to the rule in the ZDL, as seen from the root of the project:
+
+```ts
+// TODO: rule deadlineForCitizens: A booking is cancelled until the day before, not later.
+// @ref specs/zdl/zenwave-model.zdl#rules.Booking.deadlineForCitizens
+```
+
+Program the rule, delete its TODO and keep the `@ref`. It is in `src/<aggregate>/application/`.
 
 ## Work on the templates
 
