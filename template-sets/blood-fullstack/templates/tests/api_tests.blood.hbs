@@ -225,13 +225,16 @@ priv fn create_meanwhile(mark: str) -> (u16, i64) needs { http.App, sql.Db, app.
 
 test "two requests at the same time do not share a transaction" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Turn.Live, app.testing.FirstInsertWaits, app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp } {
+        provide { tx.pg.Open(tx.pg.config(app.database_url())?), app.testing.Backend } {
+            // Before the layer that stops the first INSERT: a migration also has one.
             app.migrate()?
-            let mark = app.testing.unique("parallel")?
-            let (first, (second, seen)) = all { create_status("$mark first"), create_meanwhile(mark)? }
-            // The second one commits and does not see the row of the first one, which is undone alone.
-            assert (first, second, seen) == (500, {{{createStatus}}}, 1)
-            assert sql"SELECT {{{marker.column}}} FROM {{{model.table}}} WHERE {{{marker.column}}} LIKE ${"$mark%"}".scalar<str>()? == "$mark second"
+            provide { app.testing.Turn.Live, app.testing.FirstInsertWaits, app.testing.Backend, {{{model.api}}}.Live, {{{model.api}}}.Http.App, app.runtime.web.ProblemApp } {
+                let mark = app.testing.unique("parallel")?
+                let (first, (second, seen)) = all { create_status("$mark first"), create_meanwhile(mark)? }
+                // The second one commits and does not see the row of the first one, which is undone alone.
+                assert (first, second, seen) == (500, {{{createStatus}}}, 1)
+                assert sql"SELECT {{{marker.column}}} FROM {{{model.table}}} WHERE {{{marker.column}}} LIKE ${"$mark%"}".scalar<str>()? == "$mark second"
+            }
         }
     }
 }
