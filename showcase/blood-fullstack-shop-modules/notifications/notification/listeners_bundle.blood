@@ -1,4 +1,0 @@
-/// The listeners of the model, for `main`. Overwritten: a new `@listener` does not compile until its function is in `listeners.blood`.
-namespace app.notifications.notification
-
-pub bundle Listeners = { notify_order_placed_on_order_placed.Listener }
