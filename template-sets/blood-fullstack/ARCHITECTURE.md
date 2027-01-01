@@ -6,11 +6,11 @@ A full-stack Blood service for one or more aggregates: REST from OpenAPI, domain
 
 | Concern | Choice |
 |---|---|
-| Language | Blood 0.0.25 (pinned), in a Linux container |
+| Language | Blood 0.0.29 (pinned), in a Linux container |
 | HTTP | `http` package, `@derive(http.Api)` |
 | Pages | `blood-html` (package `whatwg`), pinned to a commit and without capabilities; HTML checked by the compiler, no JavaScript, no CSS build |
 | Persistence | PostgreSQL 16, `sql` package, no ORM |
-| Transactions and events | [Transfusion](https://github.com/ZenWave360/blood-transfusion) `v0.1.0`: `tx`, `tx.pg`, and `events` only when the ZDL has events. Always the same tag for the three |
+| Transactions and events | [blood-tx-events](https://github.com/ZenWave360/blood-tx-events) `v0.2.1`: `tx` and `tx.pg`, and `events` and `events.log` only when the ZDL has events. Always the same tag for all |
 | Tests | `blood test` over PostgreSQL, `verify` (property tests), `yaml` (reads the contract) |
 | Tooling | Docker Compose, `blood check`, `blood lint` |
 
@@ -46,7 +46,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 
 - **REST comes only from `openapi.yml`**: paths, verbs, parameters, statuses and DTOs. `@rest`, `@get` and `@post` in the ZDL are ignored. The contract is the primary model of the API and the ZDL the secondary one: it only says which command an operation calls. A ZDL method without an operation gets a command and no route. An operation without a ZDL method answers 501 with a `TODO`: it goes to the aggregate that has other operations with its tag, or to an API of its own, `<tag>/api/`, when there is none.
 - **Contract changes do not compile.** `<X>Api.Live` is a layer of the generated service and is written once: a new or changed operation is a compiler error in it.
-- **Transactions.** The public command checks the input and calls `<command>_tx.in_tx`, which `@derive(tx.Transactional)` writes. `main` provides `tx.pg.Open` and each adapter once; the queries of the adapter join the open transaction. The connection of `sql.pg` is not exposed, so a write outside of a transaction fails.
+- **Transactions.** The public command checks the input and calls `<command>_tx.in_tx`, which `@derive(tx.Transactional)` writes. Each `<command>_tx` has `tx.Current` in its `needs`, so a call without `.in_tx` does not compile; `blood lint` advises that it is unused. `main` provides `tx.pg.Open` and each adapter once; the queries of the adapter join the open transaction. The connection of `sql.pg` is not exposed, so a write outside of a transaction fails.
 - **`CommandNeeds`** is what a command asks from the API, the pages and the tests. It is generated, so when an aggregate starts to publish, the layers that are yours do not change.
 - **Events.** `events.publish` stores the event for each `AfterCommit` listener in the transaction of the command. `main` serves inside `events.with_delivery`, which runs the listeners after the commit and tries them again. What publishes is provided inside that block.
 - **Validation is in the DTOs and in the domain**, like the annotations of the Spring sets. `<Schema>Dto.validate` checks the constraints of `openapi.yml`, and `_api_live` calls it. `<Entity>.validate` checks the ones of the ZDL, and the commands call it, whoever calls them. The two can differ: a request must meet both.
@@ -55,7 +55,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **The role of a command** comes from its signature, as in the other sets: create, get, update, delete, search, action (a key, with or without an input) or other.
 - **States.** `@lifecycle` gives the first state and `@transition` the next one. Only the commands change the state: the one in a request or in a form is ignored, so the contract can leave it out. An action in a state that is not in `from` fails with `InvalidState` (409).
 - **Actions** load the aggregate, check the state, copy the fields of the input that have the same name and type, set the state and save.
-- **Declared errors** (`Payment | VoidFailed`) are variants of the error of the aggregate, with their data when there is an `output` with that name. In the API they answer 422, or the status of `@post(errors: { VoidFailed: 409 })`, with `error` and `data` in the Problem Details. With `@commitOn`, `<command>_tx` returns the error as a value, because any error that leaves it rolls back, and the public command fails after the commit.
+- **Declared errors** (`Payment | VoidFailed`) are variants of the error of the aggregate, with their data when there is an `output` with that name. In the API they answer 422, or the status of `@post(errors: { VoidFailed: 409 })`, with `error` and `data` in the Problem Details. With `@commitOn`, `<command>_tx` names the error in `commit_on`, so the transaction commits and the command still fails.
 - **Natural ids and `unique`** are constraints of the database. A repeated value fails with `AlreadyExists` (409). An update never changes the natural key.
 - **What is inside an aggregate is read in one query.** A `@json` field is a `JSONB` column. A `OneToMany` has its table, and the query of the aggregate gives its rows as JSON, so a page of customers needs no query for each one. `<X>Row` is the row as it comes, and it is converted to the entity.
 - **Children are saved with their aggregate:** the ones with an `id` are updated, the others added, and the ones that are missing deleted. An `id` of another aggregate is refused (409). Only the aggregate has a version.
@@ -80,7 +80,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | `main`, `migrations`, `apis`, entity, `nested`, `inputs`, `enums`, `repository`, `commands`, `events`, `listeners_bundle`, `http_status`, `_api`, `_dtos`, `_mapping`, `_web`, `web/web_app`, `tests/support`, `tests/contract_tests` | overwritten |
-| Runtime | `runtime/**`, `check_listeners.sh` (from Transfusion) | overwritten |
+| Runtime | `runtime/**`, `check_listeners.sh` (from blood-tx-events) | overwritten |
 | Extension points | `command_bodies`, `listeners`, `search`, `_api_live`, `web/layout`, `_pages`, `_web_live`, `tests/<aggregate>_api_tests`, `_command_tests`, `_web_tests`, `tests/events_tests` | kept |
 
 ## Template inventory
@@ -96,7 +96,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 | `application/main`, `apis`, `migrations` | single, only `application-blood` | `main.blood`, `apis.blood`, `migrations.blood` |
 | `tests/application`, `tests/application_tests` | single, only `application-blood` | `tests/` |
 | `tests/samples` | openApiByApi, only `module-blood` | `tests/<module>/samples.blood` |
-| `runtime/**` | single, raw (`log` only with events) | `runtime/**` |
+| `runtime/**` | single, raw | `runtime/**` |
 | `project/check_listeners.sh` | single, raw (events) | `check_listeners.sh` |
 | `project/migrations` | single | `migrations.blood` |
 | `project/main` | single | `main.blood` |
@@ -122,7 +122,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **An event belongs to one aggregate**: the one of its `@copy`, else the first that publishes it, else the first of the model. The others use it by its full name.
 - **The mode of a listener is its derive**, not something of the ZDL. The file is generated once, so the change stays.
 - **`ListenerFailed` is 500**, and a variant of the error only of the aggregates that publish. It carries the name of the listener and its error, for who wants to answer something else.
-- **Two archetypes.** A project without events does not have the package `events`, its table or its log.
+- **Two archetypes.** A project without events does not have the packages `events` and `events.log`, nor the table. It does have `tx` and `tx.pg`, which open the database and its transactions.
 - **A module is the same templates in another place.** `_space` (`helpers/model.js`) says the namespace, the folder and the schema of a ZDL. The section `module-blood` replaces it (`helpers/module.js`), so a project of one ZDL does not change. The queries name the schema, `FROM orders.customer_order`, and the migrations do not: they run with `search_path`.
 - **The migrations of a module are kept, the ones of a single project are overwritten.** A module lives longer than one generation of the application, and its next migration is written by hand in that file.
 - **The application does not repeat the contracts of its modules.** The SDK does not load them, and naming them again in `application.zdl` is something to forget. So two contracts that clash are found by a generated test and at the start, not by the generation. Both use `path_clash()` over the bundle `Site`, the same one that `main` serves.
@@ -131,7 +131,7 @@ Everything is one Blood package. Namespaces follow the folders (`app.customer`, 
 - **A list is never optional.** One that is missing in a request is empty, so `minlength(1)` makes it required.
 - **Names.** A field with a name that Blood reserves, like `region`, is `region_` in the code and in the form. Its column and its JSON name do not change.
 - **Moments are UTC in the pages.** The control of a browser has no time zone, and without scripts the server cannot know the one of the user. The label says it.
-- **No refined types.** Blood has `type Name = str where self.len() >= 1`, and the JSON decoder checks it, but 0.0.25 refuses it in the places that this set needs: `sql.Row` has no refined fields, `Option<Name>` has no `Json`, and a rule cannot have a loop or a regular expression, so it cannot count characters or check a `pattern`. The 422 would say "expected Name, found string". So the constraints are generated functions.
+- **No refined types.** Blood has `type Name = str where self.len() >= 1`, and the JSON decoder checks it, but 0.0.25 refuses it (not tried again with 0.0.29) in the places that this set needs: `sql.Row` has no refined fields, `Option<Name>` has no `Json`, and a rule cannot have a loop or a regular expression, so it cannot count characters or check a `pattern`. The 422 would say "expected Name, found string". So the constraints are generated functions.
 - **Tests are generated.** In the reference app, most of the defects injected on purpose compile and only a test catches them, for example a command without its transaction, a listener that does nothing, or a `@commitOn` that rolls back. The contract test and the helpers with the sample data are overwritten, because they follow the model. The behaviour tests are written once: they start as the guarantees of the generated code, and they must change when you change a body.
 - **Sample data.** A value for each `pattern` is built from the pattern. If that is not possible, the tests of the REST API ask for an `example` in the contract, and the ones of the commands and the pages are not generated.
 - **A refused model writes nothing.** There is no partial output to clean.
