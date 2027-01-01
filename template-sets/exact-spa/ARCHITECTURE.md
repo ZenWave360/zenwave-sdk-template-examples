@@ -47,6 +47,9 @@ What each method is comes from its shape, `zdl.methodRole` of the SDK ([the tabl
 
 - A service has one list, one detail and one edit form, that of the first method of the role (for the update, the first that takes the aggregate). Another update is an action, with its own form.
 - An edit that takes an input has the fields of the input, and starts with the values that the aggregate has with the same name and type.
+- **The key** comes from the method: `{id}`, or the `@naturalId` fields for `method(@natural id)`, one segment each (`/{year}/{code}`). The names in the OpenAPI can be others, in the same order.
+- **Variables in the `@ui` path**, `@ui("/{club}/courts")`: every screen, link and redirection of the service keeps the value of the URL. When the path of an operation has a variable with the same name, the request takes it; if not, the API does not know it.
+- The rows of a list that do not have the key, as an output without `id`, have no link and no delete.
 - Without a detail there is no place for what needs an id, but the delete in the rows of the list.
 - **A method with no operation in the OpenAPI has no screen**: there is nothing to call. The README of the app says what was left out, and why.
 
@@ -57,6 +60,13 @@ What each method is comes from its shape, `zdl.methodRole` of the SDK ([the tabl
 - A form is replaced in the history, so Back does not open it again. With or without `redirect:` is the same here.
 - A delete in a row of the list stays in the list.
 - `onFailure` is checked and not used: an error stays on the screen that sent the command, which says why.
+
+### Forms with objects and lists
+
+- **The draft is flat**: the field `country` of `origin` is `originCountry`, and its id is `create-product.origin.country`. The API function makes the object again. A view shows each object as a fieldset.
+- **An optional object** is not sent when nothing of it is filled in. When something is, its required fields are required.
+- **A list of simple values** has a row for each value, as a list of objects.
+- The detail shows each value of an object with its name (`Box width`).
 
 ## How the two halves meet
 
@@ -90,11 +100,12 @@ CustomerFormModel(command="createCustomer", ...):     // behavior/
 
 ## What it does not do
 
-- `@ui` with variables in its path stops the generation with a message, as in the model `ui-services`. So do a list whose rows have no `id`, and a collection inside a nested type of a form.
+- A service with variables in its `@ui` path has no link on the first screen: nothing there knows their values.
+- Two services whose screens have the same shape of URL, `/:club/desk` and `/admin/desk`: `exact check web` says which one goes first. Change the path, or the order in `contractRoutedPlans`.
 - Two services with a method of the same name: the OpenAPI has one operation with that `operationId`, so only the first has the screen.
-- Natural ids: those methods have no screen.
-- In forms there is no control for a nested object, for a list of simple values, for a list inside a row, or for `Map`, blobs and `JSON`. The controls are text, text area, number, date, select and checkbox: a field for which `uiControlKind` says another one is plain text, and so are `Instant` and the types with time.
-- A field without a control that the API requires, as a required object, makes its create fail with an error 400: write its control.
+- A service that mixes `id` and `@natural id` stops the generation.
+- In forms there is no control for a list inside a row, or for `Map`, blobs and `JSON`; a list of objects inside an object stops the generation (`ui.formModel`). The controls are text, text area, number, date, select and checkbox: a field for which `uiControlKind` says another one is plain text, and so are `Instant` and the types with time.
+- A field without a control that the API requires makes its create fail with an error 400: write its control.
 - No sorting of lists. No sign-in: the app sends no credentials.
 - An error of the server for one field shows for the whole form: Contract gives only a code of a failed request.
 - A view that leaves out a command on purpose has red tests: they are generated and there is no way to say it.
@@ -116,12 +127,12 @@ CustomerFormModel(command="createCustomer", ...):     // behavior/
 | Function | By default |
 |---|---|
 | `uiMethodRole(method, service, zdl)` | `zdl.methodRole`; no screen for what only the system calls |
-| `uiRoute(method, service, zdl)` | the path of its screen, with `{id}`; null for a button |
+| `uiRoute(method, service, zdl)` | the path of its screen, with the key (`{id}`, or `{year}/{code}`); null for a button |
 | `uiLabel`, `uiSubmit`, `uiTitle`, `uiConfirm` `(method, service, zdl)` | link or button that opens it, button that sends its form, title, question before it (null: no question) |
 | `uiNavigation(method, service, zdl)` | `ui.navigation` |
 | `uiControlKind(field)` | `ui.controlKind`: `@widget`, else by type |
 | `uiColumns(method, service, zdl)` | the texts of the aggregate; all the simple fields of an output. Before them goes what names the row, and after them the state |
-| `uiMenu(zdl)` | the links of the first screen: the list of each service, else its creates |
+| `uiMenu(zdl)` | the links of the first screen: the list of each service, else its creates; not a service with variables in its path |
 
 `uiLabel` of the update is `Edit`, because here it opens the form; `uiSubmit` is the `Save` of other sets. There is no `uiDone`: the app goes to the next screen and shows no message.
 

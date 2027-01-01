@@ -16,7 +16,7 @@ if (step === "--apis" && !/openapi\(provider\)/.test(text)) {
 const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
 // the annotation of a method; `taken` has those of its service, as two methods cannot have the same verb and path
-function http({ name, params, result, annotations, aggregate }, taken) {
+function http({ name, params, result, annotations, aggregate, naturalId }, taken) {
   const action = kebab(name.replace(aggregate, ""));
   const own = (first, other) => {
     const found = taken.has(first) ? other : first;
@@ -26,13 +26,20 @@ function http({ name, params, result, annotations, aggregate }, taken) {
   const args = params.split(",").map((p) => p.trim()).filter(Boolean);
   if (annotations.includes("@paginated") || /^\w+\[\]/.test(result)) return args.length ? '@post({path: "/search", status: 200})' : "@get";
   if (args.length === 0) return `@get("/${action}")`;
-  if (args[0] !== "id") return own("@post", `@post("/${action}")`);
+  const key = args[0] === "id" ? "/{id}" : args[0] === "@natural id" ? naturalId.map((field) => `/{${field}}`).join("") : null;
+  if (!key) return own("@post", `@post("/${action}")`);
   if (args.length === 1 && !annotations.includes("@transition")) {
-    if (/^(delete|remove)/.test(name)) return '@delete("/{id}")';
-    if (/^\w+\?/.test(result) || /^(get|find|read|load)/.test(name)) return '@get("/{id}")';
+    if (/^(delete|remove)/.test(name)) return `@delete("${key}")`;
+    if (/^\w+\?/.test(result) || /^(get|find|read|load)/.test(name)) return `@get("${key}")`;
   }
-  if (args[1] === aggregate || /^update/.test(name)) return own('@put("/{id}")', `@put("/{id}/${action}")`);
-  return `@post({path: "/{id}/${action}", status: 200})`;
+  if (args[1] === aggregate || /^update/.test(name)) return own(`@put("${key}")`, `@put("${key}/${action}")`);
+  return `@post({path: "${key}/${action}", status: 200})`;
+}
+
+// the fields of an entity with @naturalId, in order
+function naturalIdOf(aggregate) {
+  const entity = new RegExp(`^entity\\s+${aggregate}\\b[^{]*\\{([\\s\\S]*?)^\\}`, "m").exec(text);
+  return [...(entity?.[1] ?? "").matchAll(/@naturalId\s+(?:@\w+(?:\([^)]*\))?\s+)*(\w+)/g)].map((m) => m[1]);
 }
 
 if (step === "--http") {
@@ -51,7 +58,7 @@ if (step === "--http") {
       const own = annotations;
       annotations = "";
       const [, indent, name, params, result] = method;
-      return own.includes("@listener") ? [line] : [indent + http({ name, params, result, annotations: own, aggregate }, taken), line];
+      return own.includes("@listener") || /@(get|post|put|patch|delete)\b/.test(own) ? [line] : [indent + http({ name, params, result, annotations: own, aggregate, naturalId: naturalIdOf(aggregate) }, taken), line];
     });
     return `@rest("${ui[1]}")\n${whole.replace(body, () => lines.join("\n"))}`;
   });

@@ -16,43 +16,43 @@ use { {{f.name}}FormView } from "../views/{{f.file}}.contract"
 {{~/each}}
 {{~#if p.list}}
 
-component {{p.name}}ListPage({{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
+component {{p.name}}ListPage({{{p.params.base.declareFirst}}}{{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
   view:
-    {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=view):
+    {{p.name}}ListModel({{{p.params.base.passFirst}}}{{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=view):
       {{p.name}}ListView()
 {{~/if}}
 {{~#if p.detail}}
 
-component {{p.name}}DetailPage(id: {{p.ids.type}}):
+component {{p.name}}DetailPage({{{p.params.all.declare}}}):
   view:
-    {{p.name}}DetailModel(id=id):
+    {{p.name}}DetailModel({{{p.params.all.pass}}}):
       {{p.name}}DetailView()
 {{~/if}}
 {{~#each p.formPages as |page|}}
 {{~#if page.c.isUpdate}}
 
-component {{page.c.Method}}Page(id: {{p.ids.type}}):
+component {{page.c.Method}}Page({{{p.params.all.declare}}}):
   view:
-    {{p.name}}DetailModel(id=id):
-      {{page.c.Method}}Editor(id=id)
+    {{p.name}}DetailModel({{{p.params.all.pass}}}):
+      {{page.c.Method}}Editor({{{p.params.all.pass}}})
 
 // The form starts from the loaded {{p.label}}. Until then the detail shows that it loads, or why it cannot.
-component {{page.c.Method}}Editor(id: {{p.ids.type}}):
+component {{page.c.Method}}Editor({{{p.params.all.declare}}}):
   inject:
     {{p.one}}: {{p.entity}}
     loaded: bool
   view:
     column width="100%":
       if loaded:
-        {{page.f.name}}FormModel(command="{{page.c.method}}", id=id, initial=draftOf{{page.f.name}}({{p.one}})):
+        {{page.f.name}}FormModel(command="{{page.c.method}}", {{{p.params.all.passFirst}}}initial=draftOf{{page.f.name}}({{p.one}})):
           {{page.f.name}}FormView()
       else:
         {{p.name}}DetailView()
 {{~else}}
 
-component {{page.c.Method}}Page{{#if page.c.hasId}}(id: {{p.ids.type}}){{/if}}:
+component {{page.c.Method}}Page{{#if page.c.hasId}}({{{p.params.all.declare}}}){{else if p.params.base.declare}}({{{p.params.base.declare}}}){{/if}}:
   view:
-    {{page.f.name}}FormModel(command="{{page.c.method}}", id={{#if page.c.hasId}}id{{else}}{{{p.ids.none}}}{{/if}}, initial=new{{page.f.name}}()):
+    {{page.f.name}}FormModel(command="{{page.c.method}}", {{#if page.c.hasId}}{{{p.params.all.passFirst}}}{{else}}{{{p.params.isNew.passFirst}}}{{/if}}initial=new{{page.f.name}}()):
       {{page.f.name}}FormView()
 {{~/if}}
 {{~/each}}

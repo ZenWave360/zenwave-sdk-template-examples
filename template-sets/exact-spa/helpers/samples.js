@@ -22,6 +22,8 @@ function _fits(text, member) {
 }
 
 function _sampleText(member, n) {
+  const key = member.name.toUpperCase() + '-' + n;
+  if (member.isKey && _fits(key, member)) return key;
   const known = _TEXTS.filter(function (t) { return t[0].test(member.name); })[0];
   const text = known ? known[1][(n - 1) % 4] : helpers.naming.humanize(member.name) + ' ' + n;
   if (_fits(text, member)) return text;
@@ -72,8 +74,7 @@ function _sample(typeName, n, zdl, lifecycle, state, owners) {
       for (let i = 0; i < count; i++) record[m.name].push(_sample(m.nested, n + i, zdl, null, null, all));
       return;
     }
-    const value = _sampleValue(m, n, zdl);
-    record[m.name] = m.isArray ? [value] : value;
+    record[m.name] = m.isArray ? [_sampleValue(Object.assign({}, m, { validations: {}, pattern: null }), n, zdl)] : _sampleValue(m, n, zdl); // the limits of a list are of its size
   });
   if (lifecycle && record[lifecycle.field] !== undefined) record[lifecycle.field] = state || lifecycle.initial;
   return record;
@@ -169,45 +170,57 @@ function _titleText(title, record) {
 }
 
 // the URL after a command that goes to a path, or null
-function _landsAt(after, id, record) {
+function _landsAt(after, params, record) {
   return after.lands !== 'path' ? null
-    : Array.from(after.parts).map(function (part) { return part.text ? String(part.text) : encodeURIComponent(part.from === 'key' ? id : record[part.param]); }).join('');
+    : Array.from(after.parts).map(function (part) { return part.text ? String(part.text) : encodeURIComponent(part.from === 'result' ? record[part.param] : params[part.param]); }).join('');
 }
 
 function _serviceTest(p, zdl) {
   const samples = _samplesOf(p, zdl);
-  const id = p.ids.isText ? 'id-1' : '1';
+  // the values of the URLs of a record: the variables of @ui, and its key
+  const paramsOf = function (record) {
+    const params = {};
+    p.ids.base.forEach(function (b) { params[b.name] = b.name + '-1'; });
+    p.ids.key.forEach(function (k) { params[k.name] = String(record[k.name] === undefined ? k.isText ? k.name + '-1' : 1 : record[k.name]); });
+    return params;
+  };
+  const params = paramsOf(samples.states[0].value);
+  const pathOf = function (operation, values) { // the one of the API
+    const used = operation.apiArgs.split(', ');
+    let next = 0;
+    return operation.path.replace(/\{[^}]+\}/g, function () { return encodeURIComponent(values[used[next++]]); });
+  };
   const version = samples.states[0].value.version; // an edit has to send it back
   const route = function (name) {
     const found = p.routes.filter(function (r) { return r.name === name; })[0];
-    return found ? found.path.replace(/^"([^"]*)".*$/, '$1').replace(/:id: \w+/, id) : null;
+    return found ? found.path.replace(/^"([^"]*)".*$/, '$1').replace(/:(\w+): \w+/g, function (v, n) { return encodeURIComponent(params[n]); }) : null;
   };
   const list = !p.list ? null : {
-    method: p.list.method, route: p.path, verb: p.list.verb, path: p.list.path, paged: p.list.isPaged, sizeParam: p.list.sizeParam,
+    method: p.list.method, route: route(p.listRoute), verb: p.list.verb, path: pathOf(p.list, params), paged: p.list.isPaged, sizeParam: p.list.sizeParam,
     inBody: p.list.inBody, links: p.list.links, titleKebab: p.list.nameKebab, total: p.list.isArray ? samples.rows.length : _TOTAL,
-    titles: samples.rows.map(function (r) { return _titleText(p.list.name, r); }), ids: samples.rows.map(function (r) { return String(r.id); }),
+    titles: samples.rows.map(function (r) { return _titleText(p.list.name, r); }), keys: samples.rows.map(function (r, i) { return p.list.hasKey ? p.ids.key.map(function (k) { return String(r[k.name]); }).join('/') : String(i); }),
     criteria: p.list.criteria.map(function (c) {
       const value = _sampleValue(c.member, 1, zdl);
       return { name: c.name, kebab: c.kebab, isSelect: c.isSelect, value: String(value), sent: value };
     }),
-    remove: p.list.remove ? p.list.remove.method : null,
+    remove: p.list.remove ? p.list.remove.method : null, removePath: p.list.remove ? pathOf(p.list.remove, paramsOf(samples.rows[1])) : null,
   };
   const get = !p.detail ? null : {
-    method: p.detail.method, route: route(p.detailRoute), path: p.detail.path, title: _titleText(p.detail.title, samples.states[0].value),
+    method: p.detail.method, route: route(p.detailRoute), path: pathOf(p.detail, params), title: _titleText(p.detail.title, samples.states[0].value),
     states: samples.states.map(function (s) { return s.name; }),
   };
   const commands = p.commands.map(function (c) {
     const page = p.formPages.filter(function (o) { return o.c.method === c.method; })[0];
     return {
       method: c.method, id: c.id, opener: page ? c.id : p.file + '.detail.' + c.action, asks: !!c.confirm, role: c.role, label: c.label, title: c.title,
-      verb: c.verb, path: c.path, status: Number(c.status), states: samples.states.map(function (s) { return s.name; }).filter(function (s) { return _allows(c, s); }),
-      lands: c.after.lands, landsAt: _landsAt(c.after, id, samples.states[0].value), route: page ? route(c.method) : null, form: page ? c.kebab : null,
+      verb: c.verb, path: pathOf(c, params), status: Number(c.status), states: samples.states.map(function (s) { return s.name; }).filter(function (s) { return _allows(c, s); }),
+      lands: c.after.lands, landsAt: _landsAt(c.after, params, samples.states[0].value), route: page ? route(c.method) : null, form: page ? c.kebab : null,
       titleId: page ? page.f.titleId : null, model: page ? _formTest(page.f, zdl) : null,
       errors: c.errors.map(function (e) { return { name: e.name, label: e.label, status: Number(e.status), commits: e.commits, hasData: !!e.detailText }; }),
     };
   });
   return {
-    entity: p.entity, kebab: p.file, label: p.label, labelMany: p.labelMany, id: id, version: version === undefined ? null : version, homeId: p.list ? 'home.' + p.file : null,
+    entity: p.entity, kebab: p.file, label: p.label, labelMany: p.labelMany, version: version === undefined ? null : version, isOnHome: p.ids.base.length === 0, homeId: 'home.' + p.file,
     list: list, get: get, commands: commands,
   };
 }
@@ -271,7 +284,7 @@ function testsOf(zdl) {
     };
     const onDetail = m.commands.filter(function (c) { return c.role !== 'create'; });
     return {
-      p: p, m: m, one: entity(samples.states[0]), title: m.get ? contractString(m.get.title) : '', rowTitle: m.list ? contractString(m.list.titles[0]) : '',
+      p: p, m: m, one: entity(samples.states[0]), title: m.get ? contractString(m.get.title) : '', rowKey: m.list ? m.list.keys[0] : '', rowTitle: m.list ? contractString(m.list.titles[0]) : '',
       page: p.list ? page(samples.rows.map(function (r) { return _asContract(p.list.row, r, zdl); }), _TOTAL) : '',
       empty: page([], 0), total: _TOTAL, pages: Math.ceil(_TOTAL / 25),
       states: onDetail.length === 0 ? [] : samples.states.map(function (s) {

@@ -13,15 +13,16 @@ function uiMethodRole(method, service, zdl) {
 }
 
 /**
- * The path of the screen of a method, without the one of @ui: `/{id}/pause`. The only variable is `{id}`.
+ * The path of the screen of a method, without the one of @ui: `/{id}/pause`, or `/{year}/{code}/pause` with a natural id.
  * Empty for the list, and null for a command without a form: it is a button of the detail.
  */
 function uiRoute(method, service, zdl) {
   const role = uiMethodRole(method, service, zdl);
   const isMain = _isMain(method, role, service, zdl);
   const action = '/' + helpers.zdl.actionName(method, service, zdl);
+  const key = helpers.ui.key(method, service, zdl).map(function (k) { return '/{' + k.name + '}'; }).join('');
   if (role === 'list' || role === 'get') {
-    return role === 'list' ? '' : '/{id}';
+    return role === 'list' ? '' : key;
   }
   if (role === 'create') {
     return isMain ? '/new' : '/new' + action;
@@ -29,7 +30,7 @@ function uiRoute(method, service, zdl) {
   if (!method.parameter) {
     return null;
   }
-  return '/{id}' + (role === 'update' && isMain ? '/edit' : action);
+  return key + (role === 'update' && isMain ? '/edit' : action);
 }
 
 /** The text of the button of a method, or of the link to its form: its name without the aggregate, `Pause`. */
@@ -109,9 +110,12 @@ function uiPage(kind, plan) {
   return plan.pages.filter(function (page) { return page.kind === kind; })[0] || null;
 }
 
-/** The links of the first screen: { title, plan, method }. The list of each service; without a list, each of its creates. */
+/**
+ * The links of the first screen: { title, plan, method }. The list of each service; without a list, each of its creates. A service with
+ * variables in its path is not there: only a link from another place knows their values.
+ */
 function uiMenu(zdl) {
-  return uiPlans(zdl).flatMap(function (plan) {
+  return uiPlans(zdl).filter(function (plan) { return plan.pathVars.length === 0; }).flatMap(function (plan) {
     return (plan.list ? [plan.list] : plan.creates).map(function (m) { return { title: m.title, plan: plan, method: m }; });
   });
 }
@@ -120,25 +124,29 @@ function uiMenu(zdl) {
  * All about a service with @ui.
  * name      of its components: the service without `Service`, so that two services of an aggregate do not share files
  * file      the same in kebab-case: how its files and its ids start
- * path      its @ui path
+ * path      its @ui path, and `pathVars`, the names of its variables
+ * key       the fields of the key of its screens, `[{ name, type }]`: the id, with a null type, or the natural id
  * list, get, update, creates, actions, commands   its methods by role (`_method`); `actions` are on the detail, deletes included
  * pages     its screens: list, details, form (create and edit the aggregate), command (one form each)
  * skipped   the methods without a screen: { name, reason }
  */
 function uiPlan(service, zdl) {
-  _checkPath(service);
+  if (typeof service.options.ui !== 'string') {
+    throw new Error('@ui of ' + service.name + ': it needs a path, as @ui("/customers")');
+  }
   const entity = helpers.ui.aggregate(service, zdl);
   const name = helpers.ui.serviceName(service);
   const methods = Object.values(service.methods).map(function (m) { return _method(m, service, zdl); });
   const ofRole = function (role) { return methods.filter(function (m) { return m.role === role; }); };
   const plan = {
-    service: service, name: name, file: helpers.naming.kebabCase(name), path: String(service.options.ui),
+    service: service, name: name, file: helpers.naming.kebabCase(name), path: String(service.options.ui), pathVars: _variables(service.options.ui),
     entity: entity, instance: String(entity.instanceName), label: helpers.ui.aggregateLabel(service, zdl),
     labelMany: helpers.naming.humanize(entity.classNamePlural, 'lower'), statusField: helpers.ui.statusField(service, zdl),
     list: ofRole('list')[0] || null, get: ofRole('get')[0] || null, update: ofRole('update')[0] || null, creates: ofRole('create'),
     actions: methods.filter(function (m) { return m.role === 'action' || m.role === 'delete'; }),
     skipped: methods.filter(function (m) { return m.reason; }).map(function (m) { return { name: m.name, reason: m.reason }; }),
   };
+  plan.key = _screensKey(methods.filter(function (m) { return m.role !== 'other' && m.key.length > 0; }), service);
   plan.commands = plan.creates.concat(plan.update || [], plan.actions);
   plan.pages = _pages(plan, zdl);
   return plan;
@@ -159,6 +167,7 @@ function _method(method, service, zdl) {
     return item;
   }
   item.operation = helpers.zdl.operation(method, zdl);
+  item.key = helpers.ui.key(method, service, zdl);
   item.route = uiRoute(method, service, zdl);
   item.title = uiTitle(method, service, zdl);
   if (role !== 'list' && role !== 'get') {
@@ -213,11 +222,21 @@ function _rowType(method, service, zdl) {
   return type;
 }
 
-function _checkPath(service) {
-  const path = service.options.ui;
-  if (typeof path !== 'string' || path.indexOf('{') >= 0) {
-    throw new Error('@ui of ' + service.name + ': exact-spa needs a path without variables, as @ui("/customers")');
-  }
+// @ui("/{club}/desk") -> ['club']
+function _variables(path) {
+  return (String(path).match(/\{([^}]+)\}/g) || []).map(function (v) { return v.slice(1, -1); });
+}
+
+// all the screens of a service have the same key
+function _screensKey(keyed, service) {
+  const names = function (m) { return m.key.map(function (k) { return k.name; }).join(', '); };
+  keyed.forEach(function (m) {
+    if (names(m) !== names(keyed[0])) {
+      throw new Error('@ui of ' + service.name + ': ' + keyed[0].name + ' takes (' + names(keyed[0]) + ') and ' + m.name + ' takes (' + names(m)
+          + '); a service that mixes id and @natural id is not supported');
+    }
+  });
+  return keyed.length > 0 ? keyed[0].key : [{ name: 'id', type: null }];
 }
 
 // why a method has no screen, or null. The OpenAPI is how the app calls it: without an operation there is nothing to call
@@ -227,11 +246,10 @@ function _whyNot(method, service, zdl) {
   if (!operation) {
     return 'no operation in the OpenAPI';
   }
-  if (method.naturalId) {
-    return 'a natural id is not supported';
-  }
-  if ((String(operation.path).match(/\{/g) || []).length !== (method.paramId ? 1 : 0)) {
-    return 'its path has other variables than the id';
+  // of its variables, those of @ui have a value in the URL of the screen, and the others are the key
+  const base = _variables(service.options.ui);
+  if (_variables(operation.path).filter(function (v) { return base.indexOf(v) < 0; }).length !== helpers.ui.key(method, service, zdl).length) {
+    return 'its path in the OpenAPI has other variables than the key and those of @ui';
   }
   if (role === 'other' || (role === 'list' && method.paramId) || (role !== 'list' && role !== 'get' && String(operation.httpMethod) === 'get')) {
     return 'no screen for this kind of method';

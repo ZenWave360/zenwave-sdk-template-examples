@@ -87,6 +87,7 @@ function _allMembers(typeName, zdl) {
       nested: nested, technical: technical, required: !!validations.required, readOnly: !!(property && property.readOnly),
       isNumber: _NUMBERS.indexOf(String(source.type)) >= 0, isBoolean: String(source.type) === 'Boolean', control: nested ? null : String(uiControlKind(source)),
       // the ZDL parser keeps `\\s` as it is written; the OpenAPI has the pattern to use
+      isKey: !!(source.options && source.options.naturalId),
       pattern: own || (validations.pattern ? String(validations.pattern.value).replace(/\\\\/g, '\\') : null),
     };
   };
@@ -170,15 +171,29 @@ function _textOfAll(typeName, owner, zdl) {
   return texts.length > 0 ? '[' + texts.join(', ') + '].filter(t => t != "").join(", ")' : '';
 }
 
-// the text of an object, or of a list of simple values; a list of objects has a block of its own
-function _textOfMany(member, owner, zdl) {
-  const value = owner + '.' + member.name;
-  if (member.nested) {
-    const text = _textOfAll(member.nested, member.required ? value : 'o', zdl);
-    return !text || member.required ? text : '(match ' + value + ' { case some(o) => ' + text + ', case none => "" })';
-  }
-  const text = member.isEnum ? 'enumText(x)' : member.isNumber ? '`${x}`' : member.isBoolean ? '(x ? "Yes" : "No")' : 'x';
-  return value + '.map(x => ' + text + ').join(", ")';
+// The simple values of a record, each as { name, kebab, label, text }: those of its objects too, `Box width`, and its lists of simple
+// values in one text. A list of objects has a block of its own. `steps` are the objects around them
+function _facts(typeName, owner, steps, zdl) {
+  const all = steps.map(function (s) { return s.nested; }).concat(typeName);
+  return contractMembers(typeName, zdl).filter(function (m) { return !m.technical; }).flatMap(function (m) {
+    if (m.nested) return m.isArray || all.indexOf(m.nested) >= 0 ? [] : _facts(m.nested, owner, steps.concat(m), zdl);
+    const names = steps.concat(m).map(function (s) { return s.name; });
+    const text = function (v) {
+      const value = m.isEnum ? 'enumText(x)' : m.isNumber ? '`${x}`' : m.isBoolean ? '(x ? "Yes" : "No")' : 'x';
+      return m.isArray ? v + '.' + m.name + '.map(x => ' + value + ').join(", ")' : _textOf(m, v);
+    };
+    return [{ name: names.join('.'), kebab: names.map(function (n) { return helpers.naming.kebabCase(n); }).join('.'), label: helpers.naming.humanize(names.join(' ')), text: contractInside(steps, owner, text, '""') }];
+  });
+}
+
+/** Contract expression with a value that is inside some objects of the record `owner`; `none` when one of them is absent. */
+function contractInside(steps, owner, value, none) {
+  const at = function (i, v) {
+    if (i === steps.length) return value(v);
+    const next = v + '.' + steps[i].name;
+    return steps[i].required ? at(i + 1, next) : '(match ' + next + ' { case some(o' + i + ') => ' + at(i + 1, 'o' + i) + ', case none => ' + none + ' })';
+  };
+  return at(0, owner);
 }
 
 // how a record names itself on the screen: its first text, or #id
@@ -227,6 +242,7 @@ function _command(m, plan, ids, zdl) {
     errors: errors, hasErrors: hasErrors, errorNames: errors.map(function (e) { return contractString(e.name); }).join(', '),
     commitTest: errors.filter(function (e) { return e.commits; }).map(function (e) { return 'reply.error == ' + contractString(e.name); }).join(' || '),
     states: m.from, guard: _guard(m.from, plan), verb: _verb(m.operation), path: String(m.operation.path), status: _status(m.operation), url: _url(m.operation, ids),
+    apiParams: _declare(_usedIn(m.operation, ids)), apiArgs: _names(_usedIn(m.operation, ids)),
     draft: !m.input ? '' : (m.isAggregateInput && m.role !== 'action' ? plan.name : Method) + 'Draft',
     promise: hasErrors ? 't.' + Method + 'Reply' : returnsRecord ? 't.' + returns : 'boolean', reply: hasErrors ? Method + 'Reply' : returnsRecord ? returns : 'bool',
   };
@@ -255,7 +271,9 @@ function _after(m, plan, ids, zdl) {
     return after('path', go + '(`' + values.join('') + '`)', Array.from(target.parts).some(function (part) { return part.from === 'result'; }));
   }
   if (target.page === 'details' && !m.hasId) {
-    return after('detail', go + '(path("' + contractRoute(plan.get, plan) + '", result.id ?? ' + ids.none + '))', true);
+    const key = _keyOf(contractMembers(String(plan.entity.name), zdl), 'result', ids);
+    if (!key) throw new Error('@ui of ' + plan.service.name + ': ' + plan.entity.name + ' does not have its key, and ' + m.name + ' goes to its detail');
+    return after('detail', go + '(' + _pathTo(plan.get, plan, ids, key) + ')', true);
   }
   if (target.page === 'details' || (target.page === null && m.hasId && m.role !== 'delete')) {
     return after('detail', m.input ? 'goBack()' : ''); // the form goes back to it, and a button is already there
@@ -263,12 +281,12 @@ function _after(m, plan, ids, zdl) {
   if (m.role === 'create') {
     return after(target.page === 'list' ? 'list' : 'home', 'goBack()'); // what is before it in the routes
   }
-  return after(target.page === 'list' ? 'list' : 'home', go + '(path("' + (target.page === 'list' ? contractRoute(plan.list, plan) : 'home') + '"))');
+  return after(target.page === 'list' ? 'list' : 'home', go + '(' + (target.page === 'list' ? _pathTo(plan.list, plan, ids, []) : 'path("home")') + ')');
 }
 
 // a value in a URL of Contract: the id of the screen, or a field of what the command answered
 function _urlValue(part, plan, ids, zdl) {
-  if (part.from === 'key') return ids.isText ? '${encodeURIComponent(id)}' : '${id}';
+  if (part.from === 'key' || part.from === 'base') return _inUrl(ids.all.filter(function (p) { return p.name === part.param; })[0]);
   const member = contractMembers(String(plan.entity.name), zdl).filter(function (m) { return m.name === part.param; })[0];
   if (!member || member.nested || member.isArray) {
     throw new Error('@ui onSuccess: {' + part.param + '} is not a simple value of ' + plan.entity.name);
@@ -294,9 +312,56 @@ function _jsonSchema(holder) {
   return json ? json.schema || null : null;
 }
 
-// the URL of an operation as a TypeScript template, with the id as `id`
+// --- What is in the URLs: the variables of @ui and the key
+
+// { base, key, all }, each a list of { name, isText, type, route, none }; `none` is the value of the key before there is one
+function _ids(plan, zdl) {
+  const id = ((_schema(String(plan.entity.name), zdl) || {}).properties || {}).id;
+  const param = function (name, isText) {
+    return { name: name, isText: isText, type: isText ? 'string' : 'number', route: isText ? 'string' : 'uint', none: isText ? '""' : '0' };
+  };
+  const base = plan.pathVars.map(function (name) { return param(name, true); });
+  const key = plan.key.map(function (k) { return param(k.name, k.type ? _INTEGERS.indexOf(String(k.type)) < 0 : !!id && String(id.type) === 'string'); });
+  return { base: base, key: key, all: base.concat(key) };
+}
+
+function _declare(params) {
+  return params.map(function (p) { return p.name + ': ' + p.type; }).join(', ');
+}
+
+function _names(params) {
+  return params.map(function (p) { return p.name; }).join(', ');
+}
+
+function _inUrl(param) {
+  return param.isText ? '${encodeURIComponent(' + param.name + ')}' : '${' + param.name + '}';
+}
+
+// The params that are in the path of an operation, in the order of the path. Those of @ui have the same name there; the others are the
+// key, in order: the OpenAPI can say `{customerId}`
+function _usedIn(operation, ids) {
+  let next = 0;
+  return (String(operation.path).match(/\{[^}]+\}/g) || []).map(function (v) {
+    return ids.base.filter(function (p) { return p.name === v.slice(1, -1); })[0] || ids.key[next++];
+  });
+}
+
+// the URL of an operation as a TypeScript template
 function _url(operation, ids) {
-  return '`' + String(operation.path).replace(/\{[^}]+\}/, ids.isText ? '${encodeURIComponent(id)}' : '${id}') + '`';
+  const used = _usedIn(operation, ids);
+  let next = 0;
+  return '`' + String(operation.path).replace(/\{[^}]+\}/g, function () { return _inUrl(used[next++]); }) + '`';
+}
+
+// Contract expressions with the key of a record, or null when it does not have it
+function _keyOf(members, owner, ids) {
+  const found = ids.key.map(function (k) { return members.filter(function (m) { return m.name === k.name; })[0]; });
+  return found.every(function (m) { return m; }) ? found.map(function (m, i) { return owner + '.' + m.name + (m.required ? '' : ' ?? ' + ids.key[i].none); }) : null;
+}
+
+// Contract expression with the URL of a screen: path("courtDetail", club, court.id ?? 0)
+function _pathTo(m, plan, ids, key) {
+  return 'path(' + [contractString(contractRoute(m, plan))].concat(ids.base.map(function (p) { return p.name; }), key).join(', ') + ')';
 }
 
 // --- The list
@@ -307,9 +372,7 @@ function _list(plan, ids, zdl) {
   const operation = method.operation;
   const members = contractMembers(page.row.type, zdl);
   const row = page.row.name;
-  if (!members.some(function (m) { return m.name === 'id'; })) {
-    throw new Error(method.name + ': ' + page.row.type + ' has no id, and the rows of a list need one');
-  }
+  const key = _keyOf(members, row, ids); // an output can be without it: its rows have no link and no delete
   const member = function (name) { return members.filter(function (m) { return m.name === name; })[0]; };
   const title = _titleOf(members, row);
   const names = Array.from(page.row.columns).map(function (f) { return String(f.name); }).concat(page.row.statusField || []);
@@ -324,13 +387,14 @@ function _list(plan, ids, zdl) {
   const query = (isPaged ? ['page'] : []).concat(isPaged && size ? size + ': http.PAGE_SIZE' : [],
     inBody ? [] : criteria.map(function (c) { return c.name + ': ' + c.send; }));
   // the delete of a row; one that the server can refuse is only on the detail, where there is room to say why
-  const remove = plan.actions.filter(function (a) { return a.role === 'delete' && helpers.zdl.methodErrors(a.method).length === 0; })[0];
+  const remove = plan.actions.filter(function (a) { return key && a.role === 'delete' && helpers.zdl.methodErrors(a.method).length === 0; })[0];
   const removes = remove ? _command(remove, plan, ids, zdl) : null;
-  const id = row + '.id ?? ' + ids.none;
+  const keyArgs = function (params) { return params.map(function (p) { return ids.base.indexOf(p) >= 0 ? p.name : key[ids.key.indexOf(p)]; }).join(', '); };
   return {
     method: method.name, title: page.title, row: page.row.type, one: row, pageType: page.row.type + 'Page', criteriaType: method.input, max: _MAX_PAGE,
-    id: id, key: '${' + id + '}', name: title, nameLabel: helpers.naming.humanize(title.field), nameKebab: helpers.naming.kebabCase(title.field),
-    links: !!plan.get, columns: columns, criteria: criteria, hasCriteria: criteria.length > 0, selects: selects,
+    removeArgs: remove ? keyArgs(_usedIn(remove.operation, ids)) : '', url: _url(operation, ids), apiParams: _declare(_usedIn(operation, ids)), apiArgs: _names(_usedIn(operation, ids)),
+    hasKey: !!key, key: key ? key.map(function (k) { return '${' + k + '}'; }).join('/') : '${i}', detailPath: plan.get && key ? _pathTo(plan.get, plan, ids, key) : '', name: title, nameLabel: helpers.naming.humanize(title.field), nameKebab: helpers.naming.kebabCase(title.field),
+    links: !!plan.get && !!key, columns: columns, criteria: criteria, hasCriteria: criteria.length > 0, selects: selects,
     verb: _verb(operation), path: String(operation.path), status: _status(operation), isArray: String((_jsonSchema((operation.responses || {})[_status(operation)]) || {}).type) === 'array',
     isPaged: isPaged, sizeParam: size, inBody: inBody, query: query.length > 0 ? '{ ' + query.join(', ') + ' }' : '', remove: removes,
     types: contractTypeNames([page.row.type, page.row.type + 'Page'].concat(criteria.length > 0 ? method.input : []), removes ? [removes] : []), showsEnums: _uses(texts, 'enumText('),
@@ -358,19 +422,20 @@ function _criterion(item, criteriaType, zdl) {
 function _detail(plan, commands, ids, zdl) {
   const members = contractMembers(String(plan.entity.name), zdl);
   const title = _titleOf(members, plan.instance);
-  const fields = members.filter(function (m) { return contractIsScalar(m) && m.name !== title.field; }).map(function (m) { return _show(m, plan.instance); })
-    .concat(members.filter(function (m) { return !!m.nested !== m.isArray; }).map(function (m) { return Object.assign(_show(m, plan.instance), { text: _textOfMany(m, plan.instance, zdl) }); })
-      .filter(function (f) { return f.text; }));
+  const fields = _facts(String(plan.entity.name), plan.instance, [], zdl).filter(function (f) { return f.name !== title.field; });
   const rows = members.filter(function (m) { return m.nested && m.isArray; }).map(function (m) {
     return { name: m.name, kebab: helpers.naming.kebabCase(m.name), label: helpers.naming.humanize(m.name), text: _textOfAll(m.nested, 'item', zdl) };
   });
-  const links = commands.filter(function (c) { return c.hasId && c.input; }); // open a form from the detail
+  const key = _keyOf(members, plan.instance, ids) || _names(ids.key);
+  const links = plan.commands.filter(function (m) { return m.hasId && m.input; }).map(function (m) { // open a form from the detail
+    return Object.assign({ open: _pathTo(m, plan, ids, [].concat(key)) }, commands.filter(function (c) { return c.method === m.name; })[0]);
+  });
   const buttons = commands.filter(function (c) { return c.hasId && !c.input; }); // pressed on the detail
   const errors = buttons.flatMap(function (c) { return c.errors; });
   const texts = fields.concat(rows).map(function (f) { return f.text; }).concat(errors.map(function (e) { return e.detailText; }));
   const asks = buttons.some(function (c) { return c.confirm; });
   return {
-    method: plan.get.name, label: plan.get.title, url: _url(plan.get.operation, ids), verb: _verb(plan.get.operation), path: String(plan.get.operation.path),
+    method: plan.get.name, label: plan.get.title, url: _url(plan.get.operation, ids), apiParams: _declare(_usedIn(plan.get.operation, ids)), apiArgs: _names(_usedIn(plan.get.operation, ids)), verb: _verb(plan.get.operation), path: String(plan.get.operation.path),
     title: title, fields: fields, rows: rows, isEmpty: fields.length + rows.length === 0, links: links, buttons: buttons, hasButtons: links.length + buttons.length > 0,
     types: contractTypeNames([String(plan.entity.name)], buttons), errorTypes: contractErrorTypes(buttons),
     showsEnums: _uses(texts, 'enumText('),
@@ -409,7 +474,7 @@ function contractRoute(m, plan) {
 function _routes(plan, criteria, ids) {
   const top = plan.list ? '    ' : '  '; // under home, and under the list
   const route = function (m, indent, page) {
-    const path = contractString(plan.path + m.route.replace('{id}', ':id: ' + ids.route));
+    const path = contractString((plan.path + m.route).replace(/\{([^}]+)\}/g, function (v, name) { return ':' + name + ': ' + ids.all.filter(function (p) { return p.name === name; })[0].route; }));
     const query = criteria.map(function (c) { return c.name + ': string = ""'; }).concat('page: uint = 0', 'view: string = "table"').join(' & ');
     return { indent: indent, name: contractRoute(m, plan), path: m.role === 'list' ? path + ' ?' + query : path, page: page };
   };
@@ -432,9 +497,7 @@ function _routes(plan, criteria, ids) {
 /** What the templates write of a service: names, types, commands, list, detail, forms and routes. `plan` comes from uiPlan. */
 function contractPlan(plan, zdl) {
   const entity = String(plan.entity.name);
-  const id = ((_schema(entity, zdl) || {}).properties || {}).id;
-  const isText = !!id && String(id.type) === 'string';
-  const ids = { isText: isText, type: isText ? 'string' : 'number', route: isText ? 'string' : 'uint', none: isText ? '""' : '0' };
+  const ids = _ids(plan, zdl);
   const commands = plan.commands.map(function (m) { return _command(m, plan, ids, zdl); });
   const list = plan.list ? _list(plan, ids, zdl) : null;
   const detail = plan.get ? _detail(plan, commands, ids, zdl) : null;
@@ -446,9 +509,10 @@ function contractPlan(plan, zdl) {
   const unsupported = types.concat(list && list.criteriaType ? list.criteriaType : []).flatMap(function (name) { return contractUnsupported(name, zdl); });
   return {
     name: plan.name, file: plan.file, entity: entity, one: plan.instance, label: plan.label, labelMany: plan.labelMany, path: plan.path, formId: helpers.naming.kebabCase(plan.service.name),
-    listRoute: plan.list ? contractRoute(plan.list, plan) : '', detailRoute: plan.get ? contractRoute(plan.get, plan) : '',
+    listRoute: plan.list ? contractRoute(plan.list, plan) : '', params: _paramsCode(ids), listPath: plan.list ? _pathTo(plan.list, plan, ids, []) : '', listArgs: plan.list ? _pathTo(plan.list, plan, ids, []).slice(5, -1) : '', detailRoute: plan.get ? contractRoute(plan.get, plan) : '',
     title: plan.list ? plan.list.title : helpers.naming.humanize(plan.name),
-    lifecycle: _lifecycle(plan, zdl), ids: ids, commands: commands, creates: commands.filter(function (c) { return c.role === 'create'; }),
+    lifecycle: _lifecycle(plan, zdl), ids: ids, commands: commands,
+    creates: plan.creates.map(function (m) { return Object.assign({ open: _pathTo(m, plan, ids, []) }, commands.filter(function (c) { return c.method === m.name; })[0]); }),
     replies: commands.filter(function (c) { return c.hasErrors; }), list: list, detail: detail, forms: forms, drafts: contractDrafts(forms), formPages: formPages,
     types: types.map(function (name) {
       return { name: name, fields: contractMembers(name, zdl).map(function (m) { return { name: m.name, contract: _contractType(m, zdl), ts: _tsType(m, zdl), read: _read(m) }; }) };
@@ -457,6 +521,18 @@ function contractPlan(plan, zdl) {
     routes: _routes(plan, list ? list.criteria : [], ids), rules: rulesOfPlan(plan, zdl),
     skipped: _onceByName(plan.skipped.concat(unsupported, forms.flatMap(function (f) { return f.skipped; }))),
   };
+}
+
+// The params of the components, as Contract: `base` are the variables of @ui, `all` the key too, `isNew` a screen without a key yet.
+// `declare` ends with a comma when there is something, to go before others
+function _paramsCode(ids) {
+  const code = function (params, value) {
+    const declare = _declare(params);
+    const pass = params.map(function (p) { return p.name + '=' + value(p); }).join(', ');
+    return { declare: declare, pass: pass, declareFirst: declare && declare + ', ', passFirst: pass && pass + ', ', names: params.map(function (p) { return p.name; }) };
+  };
+  const same = function (p) { return p.name; };
+  return { base: code(ids.base, same), all: code(ids.all, same), isNew: code(ids.all, function (p) { return ids.base.indexOf(p) >= 0 ? p.name : p.none; }) };
 }
 
 function _onceByName(items) {
@@ -473,6 +549,16 @@ function _lifecycle(plan, zdl) {
 /** The code of every service. */
 function contractPlans(zdl) {
   return uiPlans(zdl).map(function (plan) { return contractPlan(plan, zdl); });
+}
+
+/**
+ * The same, in the order of their routes: first those with variables in their path. `/my-bookings/:id` has the shape of `/:club/desk`, and
+ * Contract takes the first route of a shape.
+ */
+function contractRoutedPlans(zdl) {
+  const plans = contractPlans(zdl);
+  const hasBase = function (p) { return p.ids.base.length > 0; };
+  return plans.filter(hasBase).concat(plans.filter(function (p) { return !hasBase(p); }));
 }
 
 /** The form of a screen, form or command, with `p`, the code of its service. */

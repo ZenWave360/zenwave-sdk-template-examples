@@ -12,6 +12,9 @@ use { {{#each p.list.selects as |m|}}{{m.name}}Options{{#unless @last}}, {{/unle
 
 component {{p.name}}ListView:
   inject:
+{{~#each p.params.base.names as |name|}}
+    {{name}}: string
+{{~/each}}
     rows: {{p.list.row}}[{{p.list.max}}]
     totalElements: number
     totalPages: number
@@ -41,7 +44,7 @@ component {{p.name}}ListView:
     Page(title={{{contractString p.list.title}}}, titleId="{{p.file}}.list.title"):
       ListHeader(id="{{p.file}}.list", viewName=viewName, showAs=showAs):
 {{~#each p.creates as |c|}}
-        link {{{contractString c.label}}} href=path("{{c.method}}") testId="{{c.id}}" style=[Primary] text-decoration="none"
+        link {{{contractString c.label}}} href={{{c.open}}} testId="{{c.id}}" style=[Primary] text-decoration="none"
 {{~else}}
         text ""
 {{~/each}}
@@ -97,6 +100,9 @@ component {{p.name}}Search:
 
 component {{p.name}}Table{{#if p.list.remove}}(ask: action({{p.list.row}})){{/if}}:
   inject:
+{{~#each p.params.base.names as |name|}}
+    {{name}}: string
+{{~/each}}
     rows: {{p.list.row}}[{{p.list.max}}]
   view:
     table testId="{{p.file}}.list" width="100%" border-spacing=0 style=[Card]:
@@ -112,10 +118,10 @@ component {{p.name}}Table{{#if p.list.remove}}(ask: action({{p.list.row}})){{/if
           th aria-label="Actions" padding=8
 {{~/if}}
       tbody:
-        for {{p.list.one}} in rows key=`{{{p.list.key}}}`:
+        for {{p.list.one}}{{#unless p.list.hasKey}}, i{{/unless}} in rows key=`{{{p.list.key}}}`:
           tr testId=`{{p.file}}.row[{{{p.list.key}}}]`:
             td padding=8:
-              {{#if p.list.links}}link {{{p.list.name.expr}}} href=path("{{p.detailRoute}}", {{{p.list.id}}}){{else}}text {{{p.list.name.expr}}}{{/if}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{p.list.nameKebab}}`
+              {{#if p.list.links}}link {{{p.list.name.expr}}} href={{{p.list.detailPath}}}{{else}}text {{{p.list.name.expr}}}{{/if}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{p.list.nameKebab}}`
 {{~#each p.list.columns as |m|}}
             td padding=8:
               text {{{m.text}}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{m.kebab}}`
@@ -127,12 +133,15 @@ component {{p.name}}Table{{#if p.list.remove}}(ask: action({{p.list.row}})){{/if
 
 component {{p.name}}Cards{{#if p.list.remove}}(ask: action({{p.list.row}})){{/if}}:
   inject:
+{{~#each p.params.base.names as |name|}}
+    {{name}}: string
+{{~/each}}
     rows: {{p.list.row}}[{{p.list.max}}]
   view:
     view testId="{{p.file}}.list" display="grid" grid-template-columns="repeat(auto-fill, minmax(240px, 1fr))" gap=12:
-      for {{p.list.one}} in rows key=`{{{p.list.key}}}`:
+      for {{p.list.one}}{{#unless p.list.hasKey}}, i{{/unless}} in rows key=`{{{p.list.key}}}`:
         column testId=`{{p.file}}.row[{{{p.list.key}}}]` gap=8 style=[Card]:
-          {{#if p.list.links}}link {{{p.list.name.expr}}} href=path("{{p.detailRoute}}", {{{p.list.id}}}){{else}}text {{{p.list.name.expr}}}{{/if}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{p.list.nameKebab}}` font-weight=700
+          {{#if p.list.links}}link {{{p.list.name.expr}}} href={{{p.list.detailPath}}}{{else}}text {{{p.list.name.expr}}}{{/if}} testId=`{{p.file}}.row[{{{p.list.key}}}].{{p.list.nameKebab}}` font-weight=700
 {{~#each p.list.columns as |m|}}
           text `{{m.label}}: ${ {{~{m.text}~}} }` testId=`{{p.file}}.row[{{{p.list.key}}}].{{m.kebab}}` font-size="max(14px, 0.875rem)"
 {{~/each}}

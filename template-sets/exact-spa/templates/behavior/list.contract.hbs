@@ -7,7 +7,7 @@ use { {{p.list.types}} } from "./{{p.file}}-types.contract"
 data {{m.name}}Options: string[] = [{{{m.values}}}]
 {{/if}}
 {{~/each}}
-component {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
+component {{p.name}}ListModel({{{p.params.base.declareFirst}}}{{#each p.list.criteria as |m|}}{{m.name}}: string, {{/each}}page: number, view: string):
   inject:
     revision: number
     changed: action()
@@ -18,7 +18,7 @@ component {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}: string
 {{~#if p.list.remove.confirm}}
   state removing: {{p.list.row}}? = none
 {{~/if}}
-  resource result = {{p.list.method}}({{#if p.list.hasCriteria}}{{p.list.criteriaType}}({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}}), {{/if}}page) with revision as shape {{p.list.pageType}}
+  resource result = {{p.list.method}}({{#if p.list.apiArgs}}{{{p.list.apiArgs}}}, {{/if}}{{#if p.list.hasCriteria}}{{p.list.criteriaType}}({{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}{{#unless @last}}, {{/unless}}{{/each}}), {{/if}}page) with revision as shape {{p.list.pageType}}
 {{~#if p.list.remove}}
   mutation removed as shape {{p.list.remove.reply}} then onRemoved
 {{~/if}}
@@ -28,12 +28,12 @@ component {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}: string
 {{~/each}}
 {{~#if p.list.hasCriteria}}
   action search:
-    replaceWith(path("{{p.listRoute}}", {{#each p.list.criteria as |m|}}{{m.name}}=criteria.{{m.name}}, {{/each}}page=0, view=view))
+    replaceWith(path({{{p.listArgs}}}, {{#each p.list.criteria as |m|}}{{m.name}}=criteria.{{m.name}}, {{/each}}page=0, view=view))
 {{~/if}}
   action goToPage(next: number):
-    replaceWith(path("{{p.listRoute}}", {{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=next, view=view))
+    replaceWith(path({{{p.listArgs}}}, {{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=next, view=view))
   action showAs(next: string):
-    replaceWith(path("{{p.listRoute}}", {{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=next))
+    replaceWith(path({{{p.listArgs}}}, {{#each p.list.criteria as |m|}}{{m.name}}={{m.name}}, {{/each}}page=page, view=next))
   action reload:
     refresh result
 {{~#if p.list.remove}}
@@ -44,12 +44,12 @@ component {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}: string
   action confirmDelete:
     match removing:
       some({{p.list.one}}):
-        send removed = {{p.list.remove.method}}({{{p.list.id}}})
+        send removed = {{p.list.remove.method}}({{{p.list.removeArgs}}})
       none:
         removing = none
 {{~else}}
   action delete({{p.list.one}}: {{p.list.row}}):
-    send removed = {{p.list.remove.method}}({{{p.list.id}}})
+    send removed = {{p.list.remove.method}}({{{p.list.removeArgs}}})
 {{~/if}}
   action onRemoved:
 {{~#if p.list.remove.confirm}}
@@ -58,6 +58,9 @@ component {{p.name}}ListModel({{#each p.list.criteria as |m|}}{{m.name}}: string
     changed()
 {{~/if}}
   slot:
+{{~#each p.params.base.names as |name|}}
+    {{name}}
+{{~/each}}
     rows = result.content
     totalElements = result.totalElements
     totalPages = result.totalPages

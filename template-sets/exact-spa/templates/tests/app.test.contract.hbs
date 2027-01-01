@@ -14,23 +14,23 @@ answer source "{{t.p.detail.method}}" with {{{t.one}}}
 {{~#if t.p.list}}
 
 test "{{t.p.labelMany}}: the list, as a table and as cards":
-  at "{{t.p.path}}"
+  at "{{t.m.list.route}}"
   expect text "{{t.p.file}}.list.total" == "{{t.total}} {{t.p.labelMany}}"
-  expect text "{{t.p.file}}.row[1].{{t.p.list.nameKebab}}" == {{{t.rowTitle}}}
+  expect text "{{t.p.file}}.row[{{t.rowKey}}].{{t.p.list.nameKebab}}" == {{{t.rowTitle}}}
   expect text "{{t.p.file}}.list.page" == "Page 1 of {{t.pages}}"
   expect disabled "{{t.p.file}}.list.previous"
   tap "{{t.p.file}}.list.as-cards"
   clock settle
-  expect text "{{t.p.file}}.row[1].{{t.p.list.nameKebab}}" == {{{t.rowTitle}}}
+  expect text "{{t.p.file}}.row[{{t.rowKey}}].{{t.p.list.nameKebab}}" == {{{t.rowTitle}}}
 
 test "{{t.p.labelMany}}: an empty list says so":
   answer source "{{t.p.list.method}}" with {{{t.empty}}}
-  at "{{t.p.path}}"
+  at "{{t.m.list.route}}"
   expect tree has "{{t.p.file}}.list.empty"
 
 test "{{t.p.labelMany}}: a list that fails says so and tries again":
   fail call "{{t.p.list.method}}" as error "http_500" times 1
-  at "{{t.p.path}}"
+  at "{{t.m.list.route}}"
   expect tree has "{{t.p.file}}.list.error"
   answer source "{{t.p.list.method}}" with {{{t.page}}}
   tap "{{t.p.file}}.list.error.retry"
@@ -41,8 +41,8 @@ test "{{t.p.labelMany}}: a list that fails says so and tries again":
 
 test "{{t.p.labelMany}}: {{#if t.p.list.remove.confirm}}the list asks before it deletes{{else}}the list deletes{{/if}}":
   answer call "{{t.p.list.remove.method}}" with true
-  at "{{t.p.path}}"
-  tap "{{t.p.file}}.row[1].delete"
+  at "{{t.m.list.route}}"
+  tap "{{t.p.file}}.row[{{t.rowKey}}].delete"
 {{~#if t.p.list.remove.confirm}}
   expect sent {{t.p.list.remove.method}} times == 0
   tap "{{t.p.list.remove.id}}"

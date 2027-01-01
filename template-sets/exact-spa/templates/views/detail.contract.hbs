@@ -9,6 +9,9 @@ use { {{p.entity}}{{#if p.detail.errorTypes}}, {{p.detail.errorTypes}}{{/if}} } 
 
 component {{p.name}}DetailView:
   inject:
+{{~#each p.params.base.names as |name|}}
+    {{name}}: string
+{{~/each}}
     {{p.one}}: {{p.entity}}
     loaded: bool
     loading: bool
@@ -37,7 +40,7 @@ component {{p.name}}DetailView:
   view:
     Page(title=(loaded ? {{{p.detail.title.expr}}} : {{{contractString p.detail.label}}}), titleId="{{p.file}}.detail.title"):
 {{~#if p.list}}
-      link "All {{p.labelMany}}" href=path("{{p.listRoute}}") testId="{{p.file}}.detail.back"
+      link "All {{p.labelMany}}" href={{{p.listPath}}} testId="{{p.file}}.detail.back"
 {{~/if}}
       if loadError != "":
         Problem(id="{{p.file}}.detail.error", code=loadError, retry=reload, canRetry=true)
@@ -70,7 +73,7 @@ component {{p.name}}DetailView:
         row gap=8 flex-wrap="wrap":
 {{~#each p.detail.links as |c|}}
           if can{{c.Method}}:
-            link {{{contractString c.label}}} href=path("{{c.method}}", {{p.one}}.id ?? {{{p.ids.none}}}) testId="{{c.id}}" style=[Primary] text-decoration="none"
+            link {{{contractString c.label}}} href={{{c.open}}} testId="{{c.id}}" style=[Primary] text-decoration="none"
 {{~/each}}
 {{~#each p.detail.buttons as |c|}}
           if can{{c.Method}}:

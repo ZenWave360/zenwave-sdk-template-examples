@@ -3,12 +3,12 @@
 // No markup: what it shows is the content of the slot. `can...` follows the @transition of each command.
 use { {{p.detail.types}} } from "./{{p.file}}-types.contract"
 
-component {{p.name}}DetailModel(id: {{p.ids.type}}):
+component {{p.name}}DetailModel({{{p.params.all.declare}}}):
   inject:
     revision: number
     changed: action()
     goTo: action(string)
-  resource {{p.one}} = {{p.detail.method}}(id) with revision as shape {{p.entity}}
+  resource {{p.one}} = {{p.detail.method}}({{{p.detail.apiArgs}}}) with revision as shape {{p.entity}}
 {{~#each p.detail.buttons as |c|}}
 {{~#if c.hasErrors}}
   state {{c.method}}Refused = ""
@@ -28,10 +28,13 @@ component {{p.name}}DetailModel(id: {{p.ids.type}}):
 {{~#if c.hasErrors}}
     {{c.method}}Refused = ""
 {{~/if}}
-    send {{c.method}}Sent = {{c.method}}(id)
+    send {{c.method}}Sent = {{c.method}}({{{c.apiArgs}}})
 {{> templates/partials/done.contract c=c refused=(concat c.method "Refused")}}
 {{~/each}}
   slot:
+{{~#each p.params.base.names as |name|}}
+    {{name}}
+{{~/each}}
     {{p.one}}
     loaded = {{p.one}} is Ok
     loading = pending({{p.one}})

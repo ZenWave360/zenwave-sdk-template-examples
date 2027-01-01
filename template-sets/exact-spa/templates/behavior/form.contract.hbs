@@ -79,7 +79,7 @@ fn draftOf{{f.name}}(v: {{f.p.entity}}) -> {{f.draft}} = {{f.draft}}(
 )
 {{~/if}}
 
-component {{f.name}}FormModel(command: string, id: {{f.p.ids.type}}, initial: {{f.draft}}):
+component {{f.name}}FormModel(command: string, {{{f.p.params.all.declareFirst}}}initial: {{f.draft}}):
   inject:
     changed: action()
     replaceWith: action(string)
@@ -143,7 +143,7 @@ component {{f.name}}FormModel(command: string, id: {{f.p.ids.type}}, initial: {{
       if found.length == 0:
 {{~#each f.commands as |c|}}
         {{#unless @first}}el{{/unless}}if command == "{{c.method}}":
-          send {{c.method}}Sent = {{c.method}}({{#if c.hasId}}id, {{/if}}draft)
+          send {{c.method}}Sent = {{c.method}}({{#if c.apiArgs}}{{{c.apiArgs}}}, {{/if}}draft)
 {{~/each}}
 {{~#each f.commands as |c|}}
 {{> templates/partials/done.contract c=c refused="refused"}}

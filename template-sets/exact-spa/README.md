@@ -75,7 +75,7 @@ From the repo root, with JDK 25:
 
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/exact-spa#spa'   # static check
-./generate.sh target exact-spa [model]                                 # customer, orders-shipments, ui-rules, ui-roles
+./generate.sh target exact-spa [model]                                 # customer, orders-shipments, ui-rules, ui-roles, ui-inputs, ui-natural-ids, ui-services
 ./test-override.sh exact-spa                                           # a function of framework.js can be written again
 ```
 

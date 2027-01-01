@@ -55,7 +55,6 @@ const open = (path) => page.goto(APP + path);
 const shot = (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 const text = (testId, expected) => id(testId).filter({ hasText: expected }).waitFor();
 const url = (path) => page.waitForURL(APP + path);
-const pathOf = (path, service) => path.replace(/\{[^}]+\}/, service.id);
 const sent = (verb, path) => requests.filter((r) => r.call === `${verb} ${path}` || r.call.startsWith(`${verb} ${path}?`));
 const settled = async (find, count) => {
   for (let i = 0; i < 50 && find().length < count; i++) await page.waitForTimeout(100);
@@ -68,7 +67,7 @@ const prefer = (verb, path, value) =>
 const asUsual = () => page.unrouteAll({ behavior: "ignoreErrors" });
 /** The detail in a state where the command can run. */
 const inState = (service, command) =>
-  service.get && command.states[0] !== undefined ? prefer("GET", pathOf(service.get.path, service), `example=${command.states[0]}`) : undefined;
+  service.get && command.states[0] !== undefined ? prefer("GET", service.get.path, `example=${command.states[0]}`) : undefined;
 
 const bodyValue = (f) => (f.kind === "number" ? Number(f.value) : f.value);
 /** What is at the place of a field or a list, which can be inside objects: `["origin", "country"]`. */
@@ -132,7 +131,7 @@ for (const service of model.services) {
       test(`${service.labelMany}, list as ${view}: rows, pages, search${remove ? " and delete" : ""}`, async () => {
         await open(`${list.route}?view=${view}`);
         await text(`${kebab}.list.total`, `${list.total} ${service.labelMany}`);
-        for (const [i, title] of list.titles.entries()) await text(`${kebab}.row[${list.ids[i]}].${list.titleKebab}`, title);
+        for (const [i, title] of list.titles.entries()) await text(`${kebab}.row[${list.keys[i]}].${list.titleKebab}`, title);
         await settled(listCalls, 1);
         await shot(`${kebab}-list-${view}`);
         let calls = 1;
@@ -148,7 +147,7 @@ for (const service of model.services) {
             else await id(`${kebab}.search.${c.kebab}`).fill(c.value);
           }
           await id(`${kebab}.search`).click();
-          await text(`${kebab}.list.page`, "Page 1 of 3");
+          await text(`${kebab}.list.page`, `Page 1 of ${list.paged ? 3 : 1}`);
           await settled(listCalls, ++calls);
           const { call, body } = listCalls().at(-1);
           const query = Object.fromEntries(new URL(API + call.split(" ")[1]).searchParams);
@@ -156,17 +155,17 @@ for (const service of model.services) {
         }
         if (!remove) return;
         const deletes = () => requests.filter((r) => r.call.startsWith("DELETE "));
-        await id(`${kebab}.row[${list.ids[1]}].delete`).click();
+        await id(`${kebab}.row[${list.keys[1]}].delete`).click();
         if (remove.asks) {
           await text(`${remove.id}.confirm`, list.titles[1]);
           await shot(`${kebab}-delete-${view}`);
           await id(`${remove.id}.cancel`).click();
           assert.equal(deletes().length, 0);
-          await id(`${kebab}.row[${list.ids[1]}].delete`).click();
+          await id(`${kebab}.row[${list.keys[1]}].delete`).click();
           await id(remove.id).click();
         }
         await settled(deletes, 1);
-        assert.equal(deletes()[0].call, `DELETE ${remove.path.replace(/\{[^}]+\}/, list.ids[1])}`);
+        assert.equal(deletes()[0].call, `DELETE ${list.removePath}`);
         await settled(listCalls, ++calls); // the list asks again
       });
     }
@@ -194,16 +193,16 @@ for (const service of model.services) {
     });
 
     test(`${service.labelMany}, URLs: home, deep link, back, forward and reload`, async () => {
-      await open("/");
+      await open(service.isOnHome ? "/" : list.route);
       await shot("home");
-      await id(service.homeId).click();
+      if (service.isOnHome) await id(service.homeId).click();
       await text(`${kebab}.list.total`, `${list.total}`);
       if (list.paged) {
         await open(`${list.route}?page=1&view=cards`);
         await text(`${kebab}.list.page`, "Page 2 of 3");
       }
       if (!list.links) return;
-      await id(`${kebab}.row[${list.ids[0]}].${list.titleKebab}`).click();
+      await id(`${kebab}.row[${list.keys[0]}].${list.titleKebab}`).click();
       await text(`${kebab}.detail.title`, get.title);
       assert.equal(new URL(page.url()).pathname, get.route);
       await page.goBack();
@@ -217,7 +216,7 @@ for (const service of model.services) {
   }
 
   if (get) {
-    const getPath = pathOf(get.path, service);
+    const getPath = get.path;
 
     test(`${service.label}, detail: each state and its buttons`, async () => {
       for (const state of get.states) {
@@ -241,7 +240,7 @@ for (const service of model.services) {
 
   for (const command of commands.filter((c) => c.form)) {
     const { form, model: shape } = command;
-    const path = pathOf(command.path, service);
+    const { path } = command;
     const calls = () => sent(command.verb, path);
     const isUpdate = command.role === "update";
 
@@ -249,9 +248,9 @@ for (const service of model.services) {
       test(`${command.method}: validation, then the request`, async () => {
         // from the screen before it, where the form goes back to
         await inState(service, command);
-        await open(command.role === "create" ? (list ? list.route : "/") : get.route);
-        if (command.role !== "create" || list) await id(command.id).click();
-        else await id(`home.${form}`).click();
+        const isLinked = command.role !== "create" || list || service.isOnHome; // else, only by its URL
+        await open(command.role !== "create" ? get.route : list ? list.route : isLinked ? "/" : command.route);
+        if (isLinked) await id(command.role !== "create" || list ? command.id : `home.${form}`).click();
         await text(command.titleId, command.title);
         const typed = shape.fields.filter((f) => f.typed);
         if (typed.length > 0) {
@@ -349,7 +348,7 @@ for (const service of model.services) {
   }
 
   for (const command of commands.filter((c) => !c.form)) {
-    const path = pathOf(command.path, service);
+    const { path } = command;
     const calls = () => sent(command.verb, path);
 
     const press = async () => {
@@ -375,7 +374,7 @@ for (const service of model.services) {
       await settled(calls, 2);
       assert.equal(calls()[1].status, command.status);
       if (command.lands !== "detail") await landed(service, command);
-      else await settled(() => sent("GET", pathOf(get.path, service)), 2); // the detail asks again
+      else await settled(() => sent("GET", get.path), 2); // the detail asks again
     });
 
     for (const error of command.errors) {

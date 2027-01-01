@@ -133,7 +133,7 @@ function _control(member, source, place, zdl) {
     isSelect: isSelect, isCheckbox: member.isBoolean, isField: !isSelect && !member.isBoolean, isDate: member.control === 'date', isTextarea: member.control === 'textarea', isNumber: member.isNumber,
     enumNames: names, optionsName: isSelect ? helpers.naming.asInstanceName(member.type) + 'Values' : '', showsError: isSelect && member.required && !!group,
     required: required, isGrouped: !!group, draftType: member.isBoolean ? 'bool' : 'string', tsType: member.isBoolean ? 'boolean' : 'string',
-    initial: initial, from: source ? _inSource(place.steps, function (v) { return _draftOf(source, v + '.' + source.name); }, initial) : initial, prefilled: !!source,
+    initial: initial, from: source ? contractInside(place.steps, 'v', function (v) { return _draftOf(source, v + '.' + source.name); }, initial) : initial, prefilled: !!source,
     body: member.isNumber ? 'http.numberOf(' + draft + ')' : member.isBoolean && !member.required ? 'http.flag(' + draft + ', ' + (place.hasFrom ? 'draft.from?.' + place.path.join('?.') : 'null') + ')' : draft,
     typed: required && !member.isEnum && !member.isBoolean, // the user has to write it: the others always have a value
   };
@@ -169,7 +169,7 @@ function _formRow(item, member, source, place, zdl) {
       fn: fn, draft: type + 'Draft', record: source.nested || '', type: source.nested || contractValueType(source, zdl), keepsFrom: !isValue && source.nested === member.nested, hasFrom: !isValue,
       fields: isValue ? [{ name: 'value', from: _draftOf(element(source), 'v') }] : found.fields,
     } : null,
-    fromEntity: source ? _inSource(place.steps, function (v) {
+    fromEntity: source ? contractInside(place.steps, 'v', function (v) {
       return v + '.' + source.name + (contractSize(source).max > size.max ? '.slice(0, ' + size.max + ')' : '') + '.map((row, i) => ' + fn + '(row, i))';
     }, '[]') : null,
     setters: found.fields.map(function (f) { return { name: 'set' + One + f.Name, field: f.name, type: f.draftType }; }),
@@ -181,16 +181,6 @@ function _formRow(item, member, source, place, zdl) {
 // tags -> tag, addresses -> address, categories -> category
 function _one(name) {
   return String(name).replace(/ies$/, 'y').replace(/(ss|x|ch|sh)es$/, '$1').replace(/([^s])s$/, '$1');
-}
-
-// Contract expression over the record `v` inside some objects of it, which can be absent
-function _inSource(steps, value, none) {
-  const at = function (i, v) {
-    if (i === steps.length) return value(v);
-    const next = v + '.' + steps[i].name;
-    return steps[i].required ? at(i + 1, next) : '(match ' + next + ' { case some(o' + i + ') => ' + at(i + 1, 'o' + i) + ', case none => ' + none + ' })';
-  };
-  return at(0, 'v');
 }
 
 // Contract expression with the draft value (text, or bool for a checkbox) of a value of the record
