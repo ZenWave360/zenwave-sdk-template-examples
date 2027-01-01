@@ -32,6 +32,10 @@ entity Product {
     tags String[] maxlength(5)
     sizes Integer[]
     seasons Season[]
+    @json parts Part[] maxlength(4) {
+        code String required maxlength(20)
+        quantity Integer min(1)
+    }
 }
 
 input ChangeProductInput {
@@ -47,6 +51,11 @@ input ChangeProductInput {
         fragile Boolean
     }
     tags String[] maxlength(5)
+    /** Another type than in Product, with the same fields. */
+    parts PartInput[] maxlength(4) {
+        code String required maxlength(20)
+        quantity Integer min(1)
+    }
     /** Only the input has it: it starts empty. */
     reason String required maxlength(200)
 }
