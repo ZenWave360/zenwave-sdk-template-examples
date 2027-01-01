@@ -12,15 +12,15 @@
 /** True for the options object the SDK appends to template calls. */
 function _isOptions(value) { return !!value && typeof value === 'object' && value.data !== undefined && value.hash !== undefined && value.name !== undefined; }
 /** The appended options (last argument) or the declared one (calls from other helpers). */
-function _options(args, declared) { const last = args[args.length - 1]; return _isOptions(last) ? last : declared; }
+function backendOptions(args, declared) { const last = args[args.length - 1]; return _isOptions(last) ? last : declared; }
 /** Called from a template with no params left: the first param is the current context. */
-function _onlyOptions(args) { return args.length === 1 && _isOptions(args[0]); }
+function backendOnlyOptions(args) { return args.length === 1 && _isOptions(args[0]); }
 
 /**
  * The object with its keys in java.util.HashMap iteration order (default capacity 16, load factor 0.75).
  * The SDK Java helpers build some maps with `new HashMap<>()` and templates iterate them: same order, same output.
  */
-function _javaHashOrder(object, hashKey) {
+function backendHashOrder(object, hashKey) {
   const keys = Object.keys(object);
   hashKey = hashKey || (key => key);
   let capacity = 16;
@@ -38,7 +38,7 @@ function _javaHashOrder(object, hashKey) {
 function _model(options) { return options.data.root.zdl; }
 
 /** idJavaType option, else the BackendApplicationDefault default: Long for JPA, String otherwise. */
-function _idJavaType(options) {
+function backendIdJavaType(options) {
   const root = options.data.root;
   return root.idJavaType || (root.persistence === 'jpa' ? 'Long' : 'String');
 }
@@ -53,7 +53,7 @@ function _byName(model, name) {
 }
 
 /** `{{helper "artifact.type" method}}` or `{{helper method}}`: returns [artifactType, method, options]. */
-function _artifactArgs(args) {
+function backendArtifactArgs(args) {
   const options = args[args.length - 1];
   const first = args.length > 1 ? args[0] : this;
   if (typeof first === 'string') return [first, args[1], options];
@@ -73,21 +73,21 @@ function _list(value) {
 
 // --- Java types and signatures (wrappers over the java library)
 
-function javaType(field) { if (_onlyOptions(arguments)) field = this; return helpers.java.javaType(field); }
+function javaType(field) { if (backendOnlyOptions(arguments)) field = this; return helpers.java.javaType(field); }
 
-function populateField(field) { if (_onlyOptions(arguments)) field = this; return helpers.java.populateField(field); }
+function populateField(field) { if (backendOnlyOptions(arguments)) field = this; return helpers.java.populateField(field); }
 
-function methodParameterType(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return helpers.java.methodParameterType(method, _model(options)); }
+function methodParameterType(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this; return helpers.java.methodParameterType(method, _model(options)); }
 
-function mapperInputSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return helpers.java.mapperInputSignature(inputType, _model(options)); }
+function mapperInputSignature(inputType, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) inputType = this; return helpers.java.mapperInputSignature(inputType, _model(options)); }
 
-function mapperInputCallSignature(inputType, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) inputType = this; return helpers.java.mapperInputCallSignature(inputType, _model(options)); }
+function mapperInputCallSignature(inputType, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) inputType = this; return helpers.java.mapperInputCallSignature(inputType, _model(options)); }
 
-function naturalIdsRepoMethodSignature(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.java.naturalIdsRepoMethodSignature(entity); }
+function naturalIdsRepoMethodSignature(entity) { if (backendOnlyOptions(arguments)) entity = this; return helpers.java.naturalIdsRepoMethodSignature(entity); }
 
-function naturalIdsRepoMethodCallSignature(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.java.naturalIdsRepoMethodCallSignature(entity); }
+function naturalIdsRepoMethodCallSignature(entity) { if (backendOnlyOptions(arguments)) entity = this; return helpers.java.naturalIdsRepoMethodCallSignature(entity); }
 
-function logMethodCall(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
+function logMethodCall(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this;
   const parameters = methodParametersCallSignature(method, options);
   if (!parameters) return 'log.debug("Request ' + method.name + '");';
   const placeHolders = parameters.split(', ').map(() => '{}').join(' ');
@@ -96,18 +96,18 @@ function logMethodCall(method, options) { options = _options(arguments, options)
 
 // --- Model queries
 
-function naturalIdFields(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.zdl.naturalIdFields(entity); }
+function naturalIdFields(entity) { if (backendOnlyOptions(arguments)) entity = this; return helpers.zdl.naturalIdFields(entity); }
 
-function methodEntity(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return helpers.zdl.methodEntity(method, _model(options)); }
+function methodEntity(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this; return helpers.zdl.methodEntity(method, _model(options)); }
 
-function methodReturnEntity(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this; return _byName(_model(options), method.returnType) || null; }
+function methodReturnEntity(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this; return _byName(_model(options), method.returnType) || null; }
 
-function methodParameterFields(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
+function methodParameterFields(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this;
   const parameter = _byName(_model(options), method.parameter);
   return parameter && parameter.fields ? Object.values(parameter.fields) : [];
 }
 
-function findEntity(entityName, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entityName = this;
+function findEntity(entityName, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entityName = this;
   const entity = _byName(_model(options), entityName);
   if (!entity) return null;
   if (entity.type === 'entities') return entity;
@@ -115,27 +115,27 @@ function findEntity(entityName, options) { options = _options(arguments, options
   return null;
 }
 
-function findEntityAggregate(entityName, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entityName = this;
+function findEntityAggregate(entityName, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entityName = this;
   const aggregate = Object.values(_model(options).aggregates || {}).find(a => a.aggregateRoot === entityName);
   return aggregate ? aggregate.name : null;
 }
 
-function isAggregate(entityName, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entityName = this;
+function isAggregate(entityName, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entityName = this;
   const entity = (_model(options).entities || {})[entityName];
   const options_ = (entity && entity.options) || {};
   return options_.aggregate === true || !!options_.lifecycle || findEntityAggregate(entityName, options) !== null;
 }
 
-function findAggregates(entities, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entities = this;
+function findAggregates(entities, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entities = this;
   return _list(entities).filter(entity => isAggregate(entity.name, options));
 }
 
-function findAggregateInputs(aggregate) { if (_onlyOptions(arguments)) aggregate = this;
+function findAggregateInputs(aggregate) { if (backendOnlyOptions(arguments)) aggregate = this;
   return Array.from(new Set(Object.values(aggregate.commands || {}).map(c => c.parameter).filter(p => p)));
 }
 
 /** Which method-body partial renders a service method, and its model (aggregate commands, entity, crud method). */
-function findAggregateCommandsForMethod(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
+function findAggregateCommandsForMethod(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this;
   const commands = helpers.zdl.findAggregateCommandsForMethod(method, _model(options));
   if (commands.length === 0) return { templateFile: 'aggregates-void-methodBody' };
   if (commands.length === 1) {
@@ -152,17 +152,17 @@ function findAggregateCommandsForMethod(method, options) { options = _options(ar
 
 function _event(model, name) { return (model.events || {})[name]; }
 
-function aggregateEvents(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this;
+function aggregateEvents(aggregate, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) aggregate = this;
   const model = _model(options);
   return Array.from(helpers.zdl.aggregateEvents(aggregate)).map(name => _event(model, name));
 }
 
-function methodEvents(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
+function methodEvents(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this;
   const model = _model(options);
   return helpers.zdl.methodEvents(method).map(name => _event(model, name));
 }
 
-function domainEventsWithAsyncapiAnnotation(model) { if (_onlyOptions(arguments)) model = this;
+function domainEventsWithAsyncapiAnnotation(model) { if (backendOnlyOptions(arguments)) model = this;
   const names = new Set();
   Object.values(model.aggregates || {}).forEach(a =>
     Object.values(a.commands || {}).forEach(c => _list(c.withEvents).forEach(e => _list(e).forEach(n => names.add(n)))));
@@ -179,7 +179,7 @@ function _extraMappingsFromEventFields(event, model, result) {
 }
 
 /** Distinct (event, entity|method) pairs for the events mapper. */
-function listOfPairEventEntity(model, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) model = this;
+function listOfPairEventEntity(model, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) model = this;
   const result = {};
   helpers.zdl.methodsWithEvents(model).forEach(method => {
     const entity = methodEntity(method, options);
@@ -193,7 +193,7 @@ function listOfPairEventEntity(model, options) { options = _options(arguments, o
       }
     });
   });
-  return Object.values(_javaHashOrder(result));
+  return Object.values(backendHashOrder(result));
 }
 
 /** `{{includeEmitEventsImplementation service}}`; without params (`when:`), the option alone. */
@@ -204,27 +204,27 @@ function includeEmitEventsImplementation(service, options) {
   return enabled && Object.values(service.methods || {}).some(m => _list(m.withEvents).length > 0);
 }
 
-function operationNameForEvent(eventName) { if (_onlyOptions(arguments)) eventName = this; return 'on' + helpers.naming.asJavaTypeName(eventName); }
+function operationNameForEvent(eventName) { if (backendOnlyOptions(arguments)) eventName = this; return 'on' + helpers.naming.asJavaTypeName(eventName); }
 
-function eventsProducerInterface(serviceName) { if (_onlyOptions(arguments)) serviceName = this; return serviceName.replace(/(Service|UseCases)/g, '') + 'EventsProducer'; }
+function eventsProducerInterface(serviceName) { if (backendOnlyOptions(arguments)) serviceName = this; return serviceName.replace(/(Service|UseCases)/g, '') + 'EventsProducer'; }
 
-function eventsProducerInstance(serviceName) { if (_onlyOptions(arguments)) serviceName = this; return helpers.naming.asInstanceName(eventsProducerInterface(serviceName)); }
+function eventsProducerInstance(serviceName) { if (backendOnlyOptions(arguments)) serviceName = this; return helpers.naming.asInstanceName(eventsProducerInterface(serviceName)); }
 
 // --- Lifecycle (model only; the LifecycleSupport ones wait for the SDK)
 
-function singleTransitionTo(method) { if (_onlyOptions(arguments)) method = this;
+function singleTransitionTo(method) { if (backendOnlyOptions(arguments)) method = this;
   const to = method.transition && method.transition.to;
   if (Array.isArray(to)) return to.length === 1 ? to[0] : null;
   return to === undefined ? null : to;
 }
 
-function transitionTargets(method) { if (_onlyOptions(arguments)) method = this;
+function transitionTargets(method) { if (backendOnlyOptions(arguments)) method = this;
   const to = method.transition && method.transition.to;
   if (Array.isArray(to)) return to.join(', ');
   return to === undefined || to === null ? '' : String(to);
 }
 
-function transitionNaturalIdExpression(entity) { if (_onlyOptions(arguments)) entity = this;
+function transitionNaturalIdExpression(entity) { if (backendOnlyOptions(arguments)) entity = this;
   if (!entity) return 'null';
   const fields = helpers.zdl.naturalIdFields(entity) || [];
   if (fields.length === 0) return 'null';
@@ -233,12 +233,12 @@ function transitionNaturalIdExpression(entity) { if (_onlyOptions(arguments)) en
 
 // --- Class shape and validation
 
-function addExtends(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;
+function addExtends(entity, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entity = this;
   const superClass = entity && entity.options && entity.options['extends'];
   return superClass ? 'extends ' + superClass + _hash(options, 'suffix', '') : '';
 }
 
-function abstractClass(entity) { if (_onlyOptions(arguments)) entity = this; return entity && entity.options && entity.options['abstract'] ? ' abstract ' : ''; }
+function abstractClass(entity) { if (backendOnlyOptions(arguments)) entity = this; return entity && entity.options && entity.options['abstract'] ? ' abstract ' : ''; }
 
 function _validation(field, name) {
   const v = field.validations && field.validations[name];
@@ -246,7 +246,7 @@ function _validation(field, name) {
 }
 
 /** Bean Validation annotations of a field (JPA: no @Indexed). */
-function fieldValidationAnnotations(field) { if (_onlyOptions(arguments)) field = this;
+function fieldValidationAnnotations(field) { if (backendOnlyOptions(arguments)) field = this;
   const annotations = [];
   const required = _validation(field, 'required'), min = _validation(field, 'min'), max = _validation(field, 'max');
   const minlength = _validation(field, 'minlength'), maxlength = _validation(field, 'maxlength'), pattern = _validation(field, 'pattern');
@@ -265,24 +265,24 @@ function fieldValidationAnnotations(field) { if (_onlyOptions(arguments)) field 
 function _transition(method) { return method && method.transition ? method.transition : {}; }
 function _hasFrom(method) { const from = _transition(method).from; return from !== undefined && from !== null; }
 
-function aggregateRootEntity(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this;
+function aggregateRootEntity(aggregate, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) aggregate = this;
   return aggregate ? _byName(_model(options), aggregate.aggregateRoot) || null : null;
 }
 
-function lifecycleFieldType(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this;
+function lifecycleFieldType(aggregate, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) aggregate = this;
   if (!aggregate || !aggregate.lifecycle) return null;
   const root = aggregateRootEntity(aggregate, options);
   const field = root && root.fields && root.fields[aggregate.lifecycle.field];
   return field ? field.type : null;
 }
 
-function hasLifecycle(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this; return lifecycleFieldType(aggregate, options) !== null; }
+function hasLifecycle(aggregate, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) aggregate = this; return lifecycleFieldType(aggregate, options) !== null; }
 
-function transitionMethodName(method) { if (_onlyOptions(arguments)) method = this; return 'ensureCan' + helpers.naming.asJavaTypeName(method.name); }
+function transitionMethodName(method) { if (backendOnlyOptions(arguments)) method = this; return 'ensureCan' + helpers.naming.asJavaTypeName(method.name); }
 
-function aggregateTransitionsClassName(aggregate) { if (_onlyOptions(arguments)) aggregate = this; return helpers.naming.asJavaTypeName(aggregate.aggregateRoot) + 'AggregateTransitions'; }
+function aggregateTransitionsClassName(aggregate) { if (backendOnlyOptions(arguments)) aggregate = this; return helpers.naming.asJavaTypeName(aggregate.aggregateRoot) + 'AggregateTransitions'; }
 
-function aggregateTransitionMethods(aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) aggregate = this;
+function aggregateTransitionMethods(aggregate, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) aggregate = this;
   if (!aggregate || !hasLifecycle(aggregate, options)) return [];
   return Object.values(aggregate.commands || {}).filter(_hasFrom);
 }
@@ -291,26 +291,26 @@ function _fromStates(method, fieldType) {
   return _list(_transition(method).from).map(state => fieldType + '.' + state).join(', ');
 }
 
-function commandFromStatesSignature(command, aggregate, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) command = this;
+function commandFromStatesSignature(command, aggregate, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) command = this;
   return _list(_transition(command).from).length ? _fromStates(command, lifecycleFieldType(aggregate, options)) : '';
 }
 
 /** Any value: templates call it inside `and`, also for methods without an entity. */
-function hasEntityLifecycle(entity) { if (_onlyOptions(arguments)) entity = this; return !!(entity && typeof entity === 'object' && entity.lifecycle); }
+function hasEntityLifecycle(entity) { if (backendOnlyOptions(arguments)) entity = this; return !!(entity && typeof entity === 'object' && entity.lifecycle); }
 
-function entityLifecycleFieldType(entity) { if (_onlyOptions(arguments)) entity = this;
+function entityLifecycleFieldType(entity) { if (backendOnlyOptions(arguments)) entity = this;
   if (!entity || !entity.lifecycle) return '';
   const field = entity.fields && entity.fields[entity.lifecycle.field];
   return field ? field.type : null;
 }
 
-function entityCommandFromStatesSignature(method, entity) { if (_onlyOptions(arguments)) method = this;
+function entityCommandFromStatesSignature(method, entity) { if (backendOnlyOptions(arguments)) method = this;
   return _list(_transition(method).from).length ? _fromStates(method, entityLifecycleFieldType(entity)) : '';
 }
 
-function entityServiceTransitionsClassName(entity) { if (_onlyOptions(arguments)) entity = this; return helpers.naming.asJavaTypeName(entity.name) + 'Transitions'; }
+function entityServiceTransitionsClassName(entity) { if (backendOnlyOptions(arguments)) entity = this; return helpers.naming.asJavaTypeName(entity.name) + 'Transitions'; }
 
-function entityServiceTransitionMethods(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;
+function entityServiceTransitionMethods(entity, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entity = this;
   if (!hasEntityLifecycle(entity)) return [];
   const byName = {};
   Object.values(_model(options).services || {}).forEach(service =>
@@ -320,7 +320,7 @@ function entityServiceTransitionMethods(entity, options) { options = _options(ar
   return Object.values(byName);
 }
 
-function hasEntityServiceTransitionMethods(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this; return entityServiceTransitionMethods(entity, options).length > 0; }
+function hasEntityServiceTransitionMethods(entity, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entity = this; return entityServiceTransitionMethods(entity, options).length > 0; }
 
 // --- Event planning (port of the SDK ServiceEventPlanner)
 
@@ -332,15 +332,15 @@ function _serviceEvents(service, options) {
   return Object.values(model.events || {}).filter(e => names.has(e.name));
 }
 
-function needsEventsProducer(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
+function needsEventsProducer(service, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) service = this;
   return _serviceEvents(service, options).some(e => e.options && e.options.asyncapi != null);
 }
 
-function needsEventBus(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
+function needsEventBus(service, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) service = this;
   return _serviceEvents(service, options).some(e => !(e.options && e.options.asyncapi != null));
 }
 
-function includeDomainEvents(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
+function includeDomainEvents(service, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) service = this;
   const model = _model(options);
   const aggregateEvents = Object.values(model.aggregates || {}).some(a =>
     Object.values(a.commands || {}).some(c => _list(c.withEvents).length > 0));
@@ -348,7 +348,7 @@ function includeDomainEvents(service, options) { options = _options(arguments, o
 }
 
 /** Per event of a service method: eventName, eventClassName, instanceName, producerMethod, producedByAggregate, isAsyncApi, multipleProducers. */
-function serviceMethodEventPublications(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
+function serviceMethodEventPublications(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this;
   const model = _model(options);
   const eventNames = helpers.zdl.methodEvents(method);
   if (eventNames.length === 0) return [];
@@ -371,7 +371,7 @@ function serviceMethodEventPublications(method, options) { options = _options(ar
 
 // --- Mappers (port of the SDK MapperSupport)
 
-function serviceParameterEntityPairs(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
+function serviceParameterEntityPairs(service, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) service = this;
   const model = _model(options), suffix = options.data.root.inputDTOSuffix || '', result = {}, jarKeys = {};
   Object.values(service.methods || {}).forEach(method => {
     const input = _byName(model, method.parameter), entity = (model.entities || {})[method.entity];
@@ -385,10 +385,10 @@ function serviceParameterEntityPairs(service, options) { options = _options(argu
     }
   });
   // ordered as the jar's HashMap, whose keys read `<Input>null-<Entity>` (inputDTOSuffix null concatenated)
-  return _javaHashOrder(result, key => jarKeys[key] || key);
+  return backendHashOrder(result, key => jarKeys[key] || key);
 }
 
-function serviceEntityReturnTypePairs(service, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) service = this;
+function serviceEntityReturnTypePairs(service, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) service = this;
   const model = _model(options), result = {};
   Object.values(service.methods || {}).forEach(method => {
     const entity = (model.entities || {})[method.entity], output = _byName(model, method.returnType);
@@ -399,11 +399,11 @@ function serviceEntityReturnTypePairs(service, options) { options = _options(arg
       isPaginated: !!(method.options && method.options.paginated),
     };
   });
-  return _javaHashOrder(result);
+  return backendHashOrder(result);
 }
 
 /** Return expression of a method: the entity variable, or the service mapper call that converts it. */
-function wrapWithMapper(entity, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) entity = this;
+function wrapWithMapper(entity, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) entity = this;
   const method = options.hash.method || this.method;  // templates pass method=method: JS cannot read outer scopes
   const returnType = methodReturnEntity(method, options);
   if (!returnType) return '';
@@ -416,13 +416,13 @@ function wrapWithMapper(entity, options) { options = _options(arguments, options
 
 // --- Misc
 
-function idParamsCallSignature(method, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) method = this;
+function idParamsCallSignature(method, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) method = this;
   const entity = method.naturalId ? _byName(_model(options), method.entity) : null;
   return entity ? helpers.zdl.naturalIdFields(entity).map(f => f.name).join(', ') : 'id';
 }
 
 /** @deprecated kept for the templates that still call it. */
-function isCrudMethod(prefix, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) prefix = this;
+function isCrudMethod(prefix, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) prefix = this;
   const entity = options.hash.entity, method = options.hash.method;
   const suffix = String(method.returnTypeIsArray) === 'true' ? entity.classNamePlural : entity.name;
   return method.name === prefix + suffix;  // the SDK also sets method.isCrudMethod; the model is read-only here and no template reads it
@@ -433,13 +433,13 @@ function _hasEntityOption(entity, names) {
   return names.some(n => options[n] !== undefined && options[n] !== null && options[n] !== false);
 }
 
-function skipEntityRepository(entity) { if (_onlyOptions(arguments)) entity = this; return _hasEntityOption(entity, ['persistence']); }
+function skipEntityRepository(entity) { if (backendOnlyOptions(arguments)) entity = this; return _hasEntityOption(entity, ['persistence']); }
 
-function skipEntityId(entity) { if (_onlyOptions(arguments)) entity = this; return _hasEntityOption(entity, ['embedded', 'vo', 'input', 'abstract']); }
+function skipEntityId(entity) { if (backendOnlyOptions(arguments)) entity = this; return _hasEntityOption(entity, ['embedded', 'vo', 'input', 'abstract']); }
 
 // --- JPA (port of the SDK BackendApplicationDefaultJpaHelpers)
 
-function addRelationshipById(relationship, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) relationship = this;
+function addRelationshipById(relationship, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) relationship = this;
   if (!options.data.root.addRelationshipsById) return false;
   const entities = _model(options).entities || {};
   const isAggregate = name => !!(entities[name] && entities[name].options && entities[name].options.aggregate);
@@ -452,5 +452,5 @@ function _ownedRelationships(entity, type) {
   return _values(entity.relationships).filter(r => String(r.type).endsWith(type) && !!r.ownerSide && !!r.otherEntityFieldName);
 }
 
-function findOwnedOneToManyRelationships(entity) { if (_onlyOptions(arguments)) entity = this; return _ownedRelationships(entity, 'OneToMany'); }
+function findOwnedOneToManyRelationships(entity) { if (backendOnlyOptions(arguments)) entity = this; return _ownedRelationships(entity, 'OneToMany'); }
 

@@ -30,38 +30,38 @@ function _javaSourceType(type, root) {
 
 /** Consumer interface the adapter implements, qualified with the api consumerApiPackage. */
 function adapterInterfaceType(options) {
-  const root = _options(arguments, options).data.root;
+  const root = backendOptions(arguments, options).data.root;
   return _qualify(_consumerApiPackage(root), root.consumerServiceInterfaceName);
 }
 
 /** ZDL service type, qualified with the inbound package. */
 function adapterServiceType(serviceType, options) {
-  options = _options(arguments, options);
+  options = backendOptions(arguments, options);
   return String(serviceType).indexOf('.') >= 0 ? serviceType : _qualify(options.data.root.layout.inboundPackage, serviceType);
 }
 
 /** Payload type of a message (`x--javaType` qualified with the api modelPackage). */
 function adapterJavaType(message, options) {
-  options = _options(arguments, options);
+  options = backendOptions(arguments, options);
   return _javaSourceType(message['x--javaType'], options.data.root);
 }
 
 /** Headers type nested in the consumer interface. */
 function adapterHeadersType(message, options) {
-  const root = _options(arguments, options).data.root;
+  const root = backendOptions(arguments, options).data.root;
   const simple = message['x--javaTypeSimpleName'] || 'Object';
   return _qualify(_consumerApiPackage(root), root.consumerServiceInterfaceName + '.' + simple + 'Headers');
 }
 
 /** Mapper target (ZDL input) type, qualified with the inbound DTOs package. */
 function adapterTargetType(targetType, options) {
-  options = _options(arguments, options);
+  options = backendOptions(arguments, options);
   return String(targetType).indexOf('.') >= 0 ? targetType : _qualify(options.data.root.layout.inboundDtosPackage, targetType);
 }
 
 /** Mapper source type: the neutral schema name as a Java type of the api modelPackage. */
 function adapterSourceType(sourceType, options) {
-  options = _options(arguments, options);
+  options = backendOptions(arguments, options);
   return _javaSourceType(sourceType, options.data.root);
 }
 
@@ -71,8 +71,8 @@ function adapterSourceType(sourceType, options) {
  * an object payload with a Java type.
  */
 function adapterCustomReason(operation, options) {
-  options = _options(arguments, options);
-  if (_onlyOptions(arguments)) operation = this;
+  options = backendOptions(arguments, options);
+  if (backendOnlyOptions(arguments)) operation = this;
   const plan = operation.adapterPlan || {};
   if (!plan.generated) return plan.reason || 'not generated';
   const method = plan.zdlMethod || {};

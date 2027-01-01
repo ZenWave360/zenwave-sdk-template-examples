@@ -33,7 +33,7 @@ function uiRoute(method, service, zdl) {
 function uiLabel(method, service, zdl) {
   const role = uiMethodRole(method, service, zdl);
   if (role === 'create' && /^create(?![a-z])/.test(method.name)) {
-    return 'New ' + _entityLabel(service, zdl);
+    return 'New ' + helpers.ui.aggregateLabel(service, zdl);
   }
   return role === 'update' && _isMain(method, role, service, zdl) ? 'Save' : helpers.naming.humanize(helpers.zdl.actionName({ name: method.name }, service, zdl));
 }
@@ -47,22 +47,22 @@ function uiSubmit(method, service, zdl) {
 function uiTitle(method, service, zdl) {
   const role = uiMethodRole(method, service, zdl);
   if (role === 'list') {
-    return _serviceTitle(service, zdl);
+    return helpers.ui.serviceTitle(service, zdl);
   }
   if (role === 'get') {
-    return helpers.naming.capitalize(_entityLabel(service, zdl));
+    return helpers.naming.capitalize(helpers.ui.aggregateLabel(service, zdl));
   }
   if (role === 'update' && _isMain(method, role, service, zdl)) {
-    return 'Edit ' + _entityLabel(service, zdl);
+    return 'Edit ' + helpers.ui.aggregateLabel(service, zdl);
   }
   const label = uiLabel(method, service, zdl);
-  const isOfAggregate = String(method.name).toLowerCase().indexOf(String(_entity(service, zdl).name).toLowerCase()) >= 0;
-  return isOfAggregate && !label.endsWith(' ' + _entityLabel(service, zdl)) ? label + ' ' + _entityLabel(service, zdl) : label;
+  const isOfAggregate = String(method.name).toLowerCase().indexOf(String(helpers.ui.aggregate(service, zdl).name).toLowerCase()) >= 0;
+  return isOfAggregate && !label.endsWith(' ' + helpers.ui.aggregateLabel(service, zdl)) ? label + ' ' + helpers.ui.aggregateLabel(service, zdl) : label;
 }
 
 /** The question before a command without a form, or null for none. */
 function uiConfirm(method, service, zdl) {
-  return uiLabel(method, service, zdl) + ' this ' + _entityLabel(service, zdl) + '?';
+  return uiLabel(method, service, zdl) + ' this ' + helpers.ui.aggregateLabel(service, zdl) + '?';
 }
 
 /** The message after a command. */
@@ -70,7 +70,7 @@ function uiDone(method, service, zdl) {
   const role = uiMethodRole(method, service, zdl);
   const done = role === 'update' && _isMain(method, role, service, zdl) ? 'saved' : role === 'delete' ? 'deleted'
       : role === 'create' && /^create(?![a-z])/.test(method.name) ? 'created' : null;
-  return done ? helpers.naming.capitalize(_entityLabel(service, zdl)) + ' ' + done : helpers.naming.humanize(method.name) + ': done';
+  return done ? helpers.naming.capitalize(helpers.ui.aggregateLabel(service, zdl)) + ' ' + done : helpers.naming.humanize(method.name) + ': done';
 }
 
 /** Where a command goes afterwards: what its @ui says, else the detail page or the list. */
@@ -85,12 +85,12 @@ function uiControlKind(field) {
 
 /** The fields in the table of a list, beside its status: the texts of the aggregate, else all its simple fields. */
 function uiColumns(method, service, zdl) {
-  const entity = _entity(service, zdl);
+  const entity = helpers.ui.aggregate(service, zdl);
   if (String(method.returnType) !== String(entity.name)) {
     throw new Error('@ui of ' + service.name + '.' + method.name + ': it returns ' + method.returnType + '[], and the list page of node-ssr-htmx is of ' + entity.name);
   }
   const simple = Object.values(entity.fields).filter(function (f) {
-    return !f.isArray && !f.isEntity && String(f.name) !== _statusField(service, zdl);
+    return !f.isArray && !f.isEntity && String(f.name) !== helpers.ui.statusField(service, zdl);
   });
   const texts = simple.filter(function (f) { return f.type === 'String'; });
   return texts.length > 0 ? texts : simple;
@@ -135,15 +135,15 @@ function uiMenu(zdl) {
  * pages     the files of its screens: list, form (create and edit the aggregate), details (read only), command (one form each)
  */
 function uiPlan(service, zdl) {
-  const entity = _entity(service, zdl);
-  const name = _serviceName(service);
+  const entity = helpers.ui.aggregate(service, zdl);
+  const name = helpers.ui.serviceName(service);
   _checkSupported(service);
   const methods = Object.values(service.methods).map(function (m) { return _method(m, service, zdl); });
   const ofRole = function (role) { return methods.filter(function (m) { return m.role === role; }); };
   const plan = {
-    service: service, name: name, title: _serviceTitle(service, zdl),
+    service: service, name: name, title: helpers.ui.serviceTitle(service, zdl),
     path: String(service.options.ui), folder: String(entity.kebabCase) + '/adapters/web', file: helpers.naming.kebabCase(name),
-    entity: entity, instance: String(entity.instanceName), label: _entityLabel(service, zdl), statusField: _statusField(service, zdl),
+    entity: entity, instance: String(entity.instanceName), label: helpers.ui.aggregateLabel(service, zdl), statusField: helpers.ui.statusField(service, zdl),
     list: ofRole('list')[0] || null, get: ofRole('get')[0] || null, update: ofRole('update')[0] || null, creates: ofRole('create'),
     actions: methods.filter(function (m) { return m.role === 'action' || m.role === 'delete'; }),
   };
@@ -158,7 +158,7 @@ function _method(method, service, zdl) {
   const role = _screenRole(method, service, zdl);
   const isCommand = ['create', 'update', 'delete', 'action'].indexOf(role) >= 0;
   const hasScreen = role !== 'other';
-  const entityName = String(_entity(service, zdl).name);
+  const entityName = String(helpers.ui.aggregate(service, zdl).name);
   const item = {
     name: String(method.name), method: method, role: role,
     input: method.parameter ? String(method.parameter) : null, isAggregateInput: String(method.parameter) === entityName,
@@ -225,7 +225,7 @@ function _checkSupported(service) {
 // the method whose page is the list, the detail or the edit form of the service, or whose page is `/new`. The edit form is the
 // detail page with its controls: it needs a get, and an update that takes the aggregate. Another update is an action
 function _main(role, service, zdl) {
-  const entityName = String(_entity(service, zdl).name);
+  const entityName = String(helpers.ui.aggregate(service, zdl).name);
   if (role === 'update' && !_main('get', service, zdl)) {
     return undefined;
   }
@@ -249,29 +249,3 @@ function _screenRole(method, service, zdl) {
   return role === 'update' && !isMain ? 'action' : role;
 }
 
-// the entity of the service: the first of `for (...)`, or the root of that aggregate
-function _entity(service, zdl) {
-  const name = service.aggregates[0];
-  const aggregate = (zdl.aggregates || {})[name];
-  return zdl.entities[aggregate ? aggregate.aggregateRoot : name];
-}
-
-// `Customer` of CustomerService, `StaffDesk` of StaffDeskService
-function _serviceName(service) {
-  return String(service.name).replace(/Service$/, '') || String(service.name);
-}
-
-function _serviceTitle(service, zdl) {
-  const entity = _entity(service, zdl);
-  return helpers.naming.humanize(_serviceName(service) === String(entity.className) ? entity.classNamePlural : _serviceName(service));
-}
-
-function _entityLabel(service, zdl) {
-  return helpers.naming.humanize(_entity(service, zdl).className, 'lower');
-}
-
-// changed only by the transitions: a badge, not a control
-function _statusField(service, zdl) {
-  const lifecycle = (_entity(service, zdl).options || {}).lifecycle;
-  return lifecycle && lifecycle.field ? String(lifecycle.field) : null;
-}

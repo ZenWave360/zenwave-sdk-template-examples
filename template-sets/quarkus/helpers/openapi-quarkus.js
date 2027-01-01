@@ -8,7 +8,7 @@ function _pairType(param) { return param.type; }
 function _pairName(param) { return param.name; }
 function _params(operation, options) { return helpers.zdl.httpMethodParameters(operation, _prefix(options), _suffix(options)); }
 
-function jaxrsMethodParameters(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
+function jaxrsMethodParameters(operation, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) operation = this;
   const raw = {};
   (operation.parameters || []).forEach(p => { raw[p.name] = p; });
   return _params(operation, options).map(pair => {
@@ -23,7 +23,7 @@ function jaxrsMethodParameters(operation, options) { options = _options(argument
   }).join(', ');
 }
 
-function returnsResponse(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
+function returnsResponse(serviceOperation) { if (backendOnlyOptions(arguments)) serviceOperation = this;
   return serviceOperation.returnTypeIsOptional === true
     || serviceOperation.isBinaryDownload === true
     || serviceOperation.isBlobResponse === true || serviceOperation.isPrimitiveResponse === true // spec:dsl-kotlin/command-outcomes#co-r13
@@ -31,20 +31,20 @@ function returnsResponse(serviceOperation) { if (_onlyOptions(arguments)) servic
     || serviceOperation.responseSchemaName === undefined || serviceOperation.responseSchemaName === null;
 }
 
-function jaxrsReturnType(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
+function jaxrsReturnType(serviceOperation) { if (backendOnlyOptions(arguments)) serviceOperation = this;
   return returnsResponse(serviceOperation) ? 'Response' : _patchMapType(String(serviceOperation.responseEntityExpression));
 }
 
-function serviceCall(serviceOperation) { if (_onlyOptions(arguments)) serviceOperation = this;
+function serviceCall(serviceOperation) { if (backendOnlyOptions(arguments)) serviceOperation = this;
   const call = serviceOperation.serviceMethodCall;
   return call ? call.replace('pageOf(page, limit, sort)', 'page, limit') : '';
 }
 
-function httpPath(operation) { if (_onlyOptions(arguments)) operation = this; return operation['x--path'] || '/'; }
+function httpPath(operation) { if (backendOnlyOptions(arguments)) operation = this; return operation['x--path'] || '/'; }
 
-function verbAnnotation(httpMethod) { if (_onlyOptions(arguments)) httpMethod = this; return httpMethod && httpMethod.trim() ? '@' + httpMethod.toUpperCase() : ''; }
+function verbAnnotation(httpMethod) { if (backendOnlyOptions(arguments)) httpMethod = this; return httpMethod && httpMethod.trim() ? '@' + httpMethod.toUpperCase() : ''; }
 
-function methodParameters(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
+function methodParameters(operation, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) operation = this;
   return _params(operation, options).map(pair => _patchMapType(_pairType(pair)) + ' ' + _pairName(pair)).join(', ');
 }
 
@@ -92,7 +92,7 @@ function _instantiate(api, varName, type, prefix, suffix) {
   return t + ' ' + varName + ' = null;';
 }
 
-function asMethodParametersInitializer(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
+function asMethodParametersInitializer(operation, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) operation = this;
   const api = options.data.root.openapi;
   return _params(operation, options)
     .map(pair => _instantiate(api, _pairName(pair), _pairType(pair), _prefix(options), _suffix(options)))
@@ -101,24 +101,24 @@ function asMethodParametersInitializer(operation, options) { options = _options(
 
 // --- HTTP tests (QuarkusHttpTestHelpers)
 
-function newPropertyObject(property, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) property = this;
+function newPropertyObject(property, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) property = this;
   if (property.type === 'array') return 'new java.util.ArrayList<>()';
   if (property.type === 'object') return 'new ' + _prefix(options) + property['x--schema-name'] + _suffix(options) + '()';
   return 'null';
 }
 
-function asMethodParameterValues(operation, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) operation = this;
+function asMethodParameterValues(operation, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) operation = this;
   if (operation && typeof operation === 'object') return _params(operation, options).map(_pairName).join(', ');
   return options.fn(operation);  // block form: not used by the Quarkus templates
 }
 
-function asDtoName(schemaName, options) { options = _options(arguments, options); if (_onlyOptions(arguments)) schemaName = this;
+function asDtoName(schemaName, options) { options = backendOptions(arguments, options); if (backendOnlyOptions(arguments)) schemaName = this;
   return schemaName === undefined || schemaName === null ? null : _prefix(options) + schemaName + _suffix(options);
 }
 
-function queryParams(operation) { if (_onlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'query'); }
+function queryParams(operation) { if (backendOnlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'query'); }
 
-function pathParams(operation) { if (_onlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'path'); }
+function pathParams(operation) { if (backendOnlyOptions(arguments)) operation = this; return (operation.parameters || []).filter(p => p['in'] === 'path'); }
 
 // --- requestExample: JSON example of a schema (SDK JsonSchemaToJsonFaker, Jackson pretty printer)
 // The SDK fills it with random faker data (and today's date); this port is deterministic, so snapshots repeat:
@@ -179,7 +179,7 @@ function _jacksonJson(value, indent) {
 }
 
 function requestExample(schema) {
-  if (_onlyOptions(arguments)) schema = this;
+  if (backendOnlyOptions(arguments)) schema = this;
   return _jacksonJson(_exampleObject(null, schema || {}), 0);
 }
 
@@ -190,14 +190,14 @@ function requestExample(schema) {
 
 /** Controller class prefix: the normalized tag of the operations (the generator groups by tag), or "Default". */
 function controllerName(operations) {
-  if (_onlyOptions(arguments)) operations = this.operations;
+  if (backendOnlyOptions(arguments)) operations = this.operations;
   const first = (operations || [])[0] || {};
   return first['x--normalizedTagName'] || 'Default';
 }
 
 /** HTTP tests class prefix: `<Tag>Api`. */
 function httpTestsName(operations) {
-  if (_onlyOptions(arguments)) operations = this.operations;
+  if (backendOnlyOptions(arguments)) operations = this.operations;
   return helpers.naming.asJavaTypeName(controllerName(operations)) + 'Api';
 }
 
@@ -239,8 +239,8 @@ function _serviceMethodCall(method, operation, model) {
 }
 
 function controllerModel(operations, options) {
-  options = _options(arguments, options);
-  if (_onlyOptions(arguments)) operations = this.operations;
+  options = backendOptions(arguments, options);
+  if (backendOnlyOptions(arguments)) operations = this.operations;
   const root = options.data.root, model = root.zdl, prefix = _prefix(options), suffix = _suffix(options);
   const serviceOperations = [], requests = {}, responses = {}, services = [];
   (operations || []).forEach(operation => {
@@ -309,8 +309,8 @@ function controllerModel(operations, options) {
   return {
     serviceName: controllerName(operations),
     serviceOperations: serviceOperations,
-    mapperRequestDtoEntity: _javaHashOrder(requests),
-    mapperResponseDtoEntity: _javaHashOrder(responses),
+    mapperRequestDtoEntity: backendHashOrder(requests),
+    mapperResponseDtoEntity: backendHashOrder(responses),
     entitiesServices: services,
   };
 }
@@ -328,8 +328,8 @@ function _testsPackages(root) {
 
 /** `{{#with (httpTestsModel operations)}}`: serviceName (`<Tag>Api`), operations, operationId (single), packages. */
 function httpTestsModel(operations, options) {
-  options = _options(arguments, options);
-  if (_onlyOptions(arguments)) operations = this.operations;
+  options = backendOptions(arguments, options);
+  if (backendOnlyOptions(arguments)) operations = this.operations;
   const packages = _testsPackages(options.data.root);
   // a JS array: a list view that came in from Java (subexpression result) is not resolved when returned in an object
   const list = Array.from(operations || []);
@@ -344,7 +344,7 @@ function httpTestsModel(operations, options) {
 
 /** Operations of the business flow test, in `businessFlowOperationIds` order (comma separated option). */
 function businessFlowOperations(options) {
-  const root = _options(arguments, options).data.root;
+  const root = backendOptions(arguments, options).data.root;
   const all = root.operations || [];
   // the SDK splits comma separated option values into a list; a list view or its "[a, b]" string may arrive
   const value = root.businessFlowOperationIds;
