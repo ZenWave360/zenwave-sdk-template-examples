@@ -1,25 +1,31 @@
 # springmvc-jte: architecture
 
-The `springmvc` UI with jte views. Same scope (UI layer only, backend from the ZenWave Java generator), same routes (list, form page, create, update, actions with and without input, status badge and buttons by `@transition`, Post/Redirect/Get; `helpers/ui.js` is shared through `include`), form objects, server-side rows, htmx attributes, security chains and limits: see [`../springmvc/ARCHITECTURE.md`](../springmvc/ARCHITECTURE.md#how-it-works). This page covers what differs.
+A server-side UI for the services with `@ui` of a ZDL: one Spring MVC controller per service, typed jte pages and htmx. The set generates only the UI layer; everything from the service down comes from the ZenWave Java generator, in another run. REST stays for integrations, next to the UI.
+
+**To change what it generates, read `helpers/framework.js` first** ([below](#the-helpers)).
 
 ## Stack
 
 | Concern | Choice |
 |---|---|
+| Runtime | Java 25, Spring Boot 4.2, Spring MVC, `HiddenHttpMethodFilter` on (`_method` for PUT, PATCH and DELETE) |
 | Views | jte 3.2.5 (`jte-spring-boot-starter-4`), `.jte` files in `src/main/jte` |
 | Build | `jte-maven-plugin` `precompile` (`process-classes`, into `target/classes`) |
 | Dev | jte development mode in `application-default.yml`: templates recompiled on the next request, no restart |
-| Rest | as `springmvc`: Spring Boot 4.2, Spring MVC, htmx 2 webjar, Tailwind CSS 4 + daisyUI 5, Bean Validation, MapStruct, Spring Security |
+| Interactivity | htmx 2 as webjar (`org.webjars.npm:htmx.org` + `webjars-locator-lite`) |
+| CSS | Tailwind CSS 4 + daisyUI 5, built by `frontend-maven-plugin` into `target/classes/static/css/app.css` |
+| Forms | Form objects with Bean Validation, `@Valid` + `BindingResult`; MapStruct, Lombok |
+| Security | Spring Security: form login and CSRF for the UI; stateless basic auth for `/api/**` |
 
 ## Layout
 
 ```
 src/main/java/<basePackage>/adapters/ui/
   <S>Controller.java      one per @ui service; puts a typed view record in the model
-  <S>Form.java            form object (same as springmvc)
-  <S>FormMapper.java      MapStruct, form <-> service input (same as springmvc)
-  <Input>Form.java        form object of each command input (same as springmvc)
-  <S>Views.java           records ListView, FormView, <Input>View: the @param of each page
+  <S>Form.java            form object of the aggregate, only when a page edits it
+  <Input>Form.java        form object of each command input
+  <S>FormMapper.java      MapStruct, form <-> service input
+  <S>Views.java           one record per page: ListView, FormView, DetailsView, <Command>View
   <S>Rules.java           only with showRules: the rules that no code enforces yet, one line each
   <Module>Nav.java        menu links of this ZDL (UiNav without modules)
 <shared package>/         one for the application, see "Several modules"
@@ -29,15 +35,43 @@ src/main/java/<basePackage>/adapters/ui/
   LayoutModelAdvice.java  adds LayoutModel as "layout" to every UI request
 src/main/jte/
   layout.jte              head, nav (the links of every NavSection bean), flash, logout, hx-boost, CSRF hx-headers
-  <folder>/<a>List.jte        search form + results fragment + pager
-  <folder>/<a>Form.jte        the aggregate form (create, edit or read-only), status badge, action buttons; one fragment per collection
-  <folder>/<input>Form.jte    page of a command input (create, action)
-  components/             input, textarea, select, checkbox, fieldError, errorSummary, pager, csrf
+  <folder>/<a>List.jte      search form, results and pager
+  <folder>/<a>Form.jte      the form of the aggregate, to create and to edit it
+  <folder>/<a>Details.jte   its values to read, when there is no update
+  <folder>/<command>.jte    the form of a command: pauseSubscription.jte
+  components/             input, textarea, select, checkbox, value, fieldError, errorSummary, pager, csrf
 src/main/resources/static/error/404.html
 src/main/frontend/app.css
 ```
 
 `<S>` is the service name without `Service`: two services of one aggregate (`MyBookingsService`, `StaffDeskService` for `Booking`) do not share files. `<folder>` is the plural of the aggregate when the service is named after it (`customers` for `CustomerService`), else the service (`staffDesk`).
+
+## Which screens
+
+What each method is comes from its shape, `zdl.methodRole` of the SDK ([the table](https://github.com/ZenWave360/zenwave-specs/blob/main/flows/template-sets.md#ts-r9)). Routes are under `@ui(path)`:
+
+| Role | Page | Route |
+|---|---|---|
+| list | `<a>List`: a search form when it has a criteria input, and the results alone for `HX-Target: results` | `GET <path>` |
+| create | the form of the aggregate, or the page of its input | `GET <path>/new`, `POST <path>`; a second one, `/new/<action>` for both |
+| get | `<a>Form` with an update, else `<a>Details` (empty `Optional`: 404) | `GET <path>/{id}` |
+| update | the Save button of `<a>Form` | `POST <path>/{id}`, or the annotated verb |
+| action with input | a button that opens its page | `GET` and `POST <path>/{id}/<action>` |
+| action without input, delete | a button with `hx-confirm` | `POST <path>/{id}/<action>`, or `DELETE <path>/{id}` with `@delete("/{id}")` |
+
+- `<action>` is the end of the path of the HTTP annotation, else the method name without the aggregate (`pauseSubscription` is `pause`).
+- A service has one list, one detail and one edit form, that of the first method of the role (for the update, the first that takes the aggregate). Another update is an action, with its own page, and so is an update without a get: there is no page where its form could be. Another list or get has no page.
+- A method that only the system calls, with `@listener` and without `@ui` or an HTTP annotation, has no screen.
+- The `@lifecycle` field is a badge, not a control. An action with `@transition` shows when `view.can<Action>()` says so. **That method is in `<S>Views.java`, which is regenerated**: when the states change in the ZDL, the page does not.
+- **The key** comes from the method, not from the REST path: `{id}` typed as the model id (`Long` with JPA, `String` with MongoDB), or the `@naturalId` fields for `method(@natural id)`, one segment each (`/{year}/{code}`). The views get it as one value (`"2026/ENG-1"`). A service that mixes id and natural id fails the generation.
+
+## How it works
+
+- **Post/Redirect/Get**, with a flash message. Validation errors show the form again (200). An `IllegalStateException` of the service, a transition that the state does not allow, goes back to the detail page with an error message.
+- **A part of a page by `HX-Target`, not by `HX-Request`**: with `hx-boost` every navigation sends `HX-Request`.
+- **A form object, not the entity.** Binding the entity fails on `Set` collections and would expose id, version, audit fields and back-references. A nested type is a group of controls: optional and empty, the service gets `null`; half filled, it is an error. An array of simple values is one control, comma separated. A relationship to another aggregate is its id.
+- **Rows on the server.** The add and remove buttons post the form to `<path>/form/<collection>?add` or `?remove=<i>` (`<path>/form/<command>/<collection>` in the page of a command); the handler binds without validation and returns the fieldset. "Add" is hidden at the `maxlength` of the collection; `minlength` is checked on submit.
+- **Without JavaScript** everything works but the rows, and the confirmations are skipped.
 
 ## Several modules
 
@@ -53,18 +87,18 @@ One application with a ZDL per module (`moduleBasePackage`), generated one after
 
 ## Navigation: `@ui` on a command
 
-Without it, Post/Redirect/Get as in `springmvc`. With it, where the command goes on success and on each error of its result type:
+Without it, Post/Redirect/Get: a command that returns the aggregate goes to its page `GET <path>/{id}`, the others and a delete to the list, with a flash message. With it, where the command goes on success and on each error of its result type:
 
 ```zdl
 @ui(onSuccess: "paymentDetails", onFailure: { VoidFailed: "paymentDetails", PaymentNotFound: "redirect:paymentsList" })
 voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 ```
 
-- Pages by convention: `<instancePlural>List` (the list, needs a list method) and `<instance>Details` (the form page of an id, needs the get method).
+- Pages by convention: `<instancePlural>List` (the list, needs a list method) and `<instance>Details` (the detail page or the edit form of an id, needs the get method).
 - `"redirect:<page>"` redirects with a flash message (`message` or `error`). A bare `"<page>"` forwards: the handler of the page renders it in the same request, with the message in `layout`.
-- Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one. `<instance>Details` on failure needs the method's id.
+- Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one: a create shows its form again with the error, the others go back to the detail page (without one, to the list). `<instance>Details` on failure needs the method's id.
 - `"redirect:/customers/{customerId}"`: a value starting with `/` is an application path, not under the `@ui` base, so a command can land on another service's page ([UN-R6](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md#un-r6)). Each `{param}` is the key of the method (`{id}`, or the `@naturalId` fields), else, on `onSuccess` of a method that returns the aggregate, a field of it (the handler keeps the returned aggregate in a variable). Values go through `segment(...)` (`UriUtils.encodePathSegment`). Only with `redirect:`. Example: `models/ui-redirect-paths`.
-- An unknown page, error or path parameter fails the generation. `springmvc` (Thymeleaf) does the same; `node-ssr-htmx` too, always as a redirect.
+- An unknown page, error or path parameter fails the generation. `node-ssr-htmx` does the same, always as a redirect.
 
 ## Rules not enforced yet
 
@@ -80,72 +114,94 @@ Option `showRules`, off by default. For an application made fast, to be tried: t
 - `<S>Rules.java` has one line for each rule. **Delete the line when you program the rule**: it is gone from the block and from the message, and without lines there is no block.
 - It is written once, as the pages. With the option added later, or with new rules in the ZDL: delete the pages and `<S>Rules.java`, or add the lines by hand.
 - Validations of the fields (`required`, `min`...) are generated, so they are not there.
-- Example: `models/ui-rules`. Only this set has it, not `springmvc`.
+- Example: `models/ui-rules`.
 
 ## How the views are typed
 
-- A page template declares its inputs: `@param LayoutModel layout`, `@param CustomerViews.FormView view`, `@param String fragment = null`. The controller builds the record (`new CustomerViews.FormView(form, id, FormErrors.of(result), List.of(PaymentMethodType.values()))`), so the Java compiler checks what the view gets.
+- A page declares its inputs: `@param LayoutModel layout`, `@param CustomerViews.FormView view`, and `@param String fragment = null` only when it has parts that htmx asks for alone (the results of a list, the collections of a form). The controller builds the record, so the Java compiler checks what the view gets.
 - Templates are compiled: calling `view.form().getNmae()`, passing a wrong type to a component or dropping a required component param fails `mvn process-classes` with the `.jte` file and line.
-- Not checked at compile time: the model-attribute names (`view`, `layout`, `fragment`) that bind to `@param`s, and the view name the controller returns. Both fail at render time (tests cover them).
-- A fragment (`results`, `addresses`, `paymentMethods`) is a `gg.jte.Content` variable of the page, rendered alone when `fragment` names it, else inside the layout.
+- Not checked at compile time: the model-attribute names (`view`, `layout`, `fragment`) and the view name that the controller returns. Both fail when the page is rendered.
 
 ## Generated, runtime, extension points
 
 | Kind | Files | On regeneration |
 |---|---|---|
 | Generated | `<S>Form.java`, `<Input>Form.java`, `<S>Views.java`, `<Module>Nav.java` | overwritten: follow the ZDL |
-| Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `NavSection`, `components/*.jte`, `app.css`, `error/404.html` | overwritten; copied with the package replaced |
-| Extension points | `<S>Controller.java`, `<S>Rules.java`, `<S>FormMapper.java`, `<folder>/<a>List.jte`, `<folder>/<a>Form.jte`, `<folder>/<input>Form.jte`, `layout.jte` | written once (`overwrite: false`) |
+| Runtime | `FormErrors`, `LayoutModel`, `LayoutModelAdvice`, `NavSection`, `components/*.jte`, `app.css`, `error/404.html` | overwritten |
+| Extension points | `<S>Controller.java`, `<S>Rules.java`, `<S>FormMapper.java`, the pages, `layout.jte` | written once (`overwrite: false`) |
 | Not generated | backend, project files and the UI security chain (setup steps), tests | — |
 
-A new ZDL field reaches `<S>Form`; the form view still compiles, and the field shows up only when the developer adds a control to `<a>Form.jte`. A removed or renamed field breaks the template build at the line that uses it.
+A new ZDL field reaches `<S>Form` and its validation; the page shows it when you add its control. A removed or renamed field breaks the build at the line of the page that uses it.
 
 ## Setup steps
 
-Not generated: applied once to a ZenWave Spring project (they are in `archetypes/spring-boot`, profile `jte`):
+Not generated: applied once to a ZenWave Spring project (they are in `archetypes/spring-boot`):
 
 - `pom.xml`: `gg.jte:jte-spring-boot-starter-4` + `gg.jte:jte` (3.2.5), `spring-boot-starter-validation`, `org.webjars.npm:htmx.org`, `webjars-locator-lite`; test `spring-boot-starter-webmvc-test`, `spring-boot-starter-security-test`; `jte-maven-plugin` (`precompile`, `targetDirectory` `${project.build.outputDirectory}`, `contentType` Html, `trimControlStructures`); `frontend-maven-plugin` (`npm ci`, `npm run build:css`).
 - `package.json` + `package-lock.json`; `app.css` scans `src/main/jte`.
 - `application.yml`: `spring.mvc.hiddenmethod.filter.enabled: true`, `gg.jte.usePrecompiledTemplates: true`.
 - `application-default.yml`: `gg.jte.developmentMode: true`, `gg.jte.usePrecompiledTemplates: false`, `gg.jte.classDirectory: target/jte-classes`, `gg.jte.trimControlStructures: true`.
-- `SecurityConfiguration`, `WebExceptionsTranslator`: as `springmvc`.
+- `package.json` needs the Tailwind CLI and daisyUI; `node_modules/` in `.gitignore`.
+- `SecurityConfiguration`: an `@Order(1)` chain for `/api/**` (stateless, basic, CSRF off) and an `@Order(2)` one for the rest (form login, logout, CSRF on; `/login`, `/webjars/**`, `/css/**` and `/error` are open).
+- `WebExceptionsTranslator`: `@ControllerAdvice(basePackages = "...adapters.web")`, else the 404 of a page is ProblemDetail JSON.
 - `@WebMvcTest` UI tests: `@ImportAutoConfiguration({JteAutoConfiguration.class, ServletJteAutoConfiguration.class})`; import the `<Module>Nav` classes too when a test checks the menu.
+
+## The helpers
+
+| File | What it has |
+|---|---|
+| `helpers/framework.js` | **The conventions**: which screens, their files, routes, buttons, texts and where each command goes. Only data |
+| `helpers/forms.js` | the Java form objects, from `ui.formModel` of the SDK |
+| `helpers/java.js` | the Java of the controller, the views and the mapper; packages |
+| `helpers/jte.js` | the jte of a page: URLs, controls, values |
+| `helpers/rules.js` | the option `showRules` |
+
+`uiPlan(service, zdl)` has all about a service, and calls one public function for each decision. To change one, write it again in a file loaded after `framework.js`; [README.md](README.md#change-the-screens) has an example.
+
+| Function | By default |
+|---|---|
+| `uiMethodRole(method, service, zdl)` | `zdl.methodRole` |
+| `uiRoute(method, service, zdl)` | the key and `zdl.actionName` |
+| `uiLabel`, `uiTitle`, `uiConfirm`, `uiDone` `(method, service, zdl)` | button, title of its page, question before it, message after it |
+| `uiNavigation(method, service, zdl)` | `ui.navigation` |
+| `uiControlKind(field)` | `ui.controlKind`: `@widget`, else by type |
+| `uiColumns(method, service, zdl)` | the texts of the aggregate; all the simple fields of an output |
 
 ## Template inventory
 
-Section `backend-springmvc-jte`, `ZdlProjectPlugin`, `include: ../springmvc`.
+Section `backend-springmvc-jte`, `ZdlProjectPlugin`. Java is formatted by the SDK (`formatters: JAVA: palantir`), which also removes the unused imports.
 
-| Template (`templates/`) | From | Slot | Target |
-|---|---|---|---|
-| `java/Form.java`, `java/FormMapper.java` | springmvc (include) | service (`@ui`) | `adapters/ui/<S>Form.java`, `<S>FormMapper.java` (extension) |
-| `java/InputForm.java` | springmvc (include) | input | `adapters/ui/<Input>Form.java` |
-| `jte/java/Views.java` | this set | service (`@ui`) | `adapters/ui/<S>Views.java` |
-| `jte/java/Controller.java` | this set | service (`@ui`) | `adapters/ui/<S>Controller.java` (extension) |
-| `jte/java/Rules.java` | this set | service (`@ui`), `showRules` | `adapters/ui/<S>Rules.java` (extension) |
-| `jte/java/Nav.java` | this set | allServices | `adapters/ui/<Module>Nav.java` |
-| `jte/views/list.jte`, `jte/views/form.jte` | this set | service (`@ui`) | `jte/<folder>/<a>List.jte`, `<a>Form.jte` (extension) |
-| `jte/views/input-form.jte` | this set | input | `jte/<folder>/<input>Form.jte` (extension) |
-| `jte/views/layout.jte` | this set | allServices | `jte/layout.jte` (extension) |
-| `runtime/java/ui/*` | this set | allServices | the shared package |
-| `runtime/src/**` | this set | allServices / single | same path |
+| Template (`templates/`) | `forEach` | Target |
+|---|---|---|
+| `views/list`, `form`, `details`, `command` | `uiPages "<kind>" zdl` | `jte/<page.file>.jte` (extension) |
+| `java/Controller`, `java/FormMapper` | `uiPlans zdl` | `adapters/ui/<S>Controller.java`, `<S>FormMapper.java` (extension) |
+| `java/Views` | `uiPlans zdl` | `adapters/ui/<S>Views.java` |
+| `java/Form` | `javaForms zdl` | `adapters/ui/<S>Form.java`, `<Input>Form.java` |
+| `java/Rules` | `rulesPlans showRules zdl` | `adapters/ui/<S>Rules.java` (extension) |
+| `java/Nav`, `views/layout` | once | `adapters/ui/<Module>Nav.java`, `jte/layout.jte` (extension) |
+| `runtime/**` | once | the shared package, `jte/components/`, static files |
 
-Partials: from springmvc `form-property`, `form-groups`, `java-*`, `collection-size`, `control-kind` (control table); here `jte/partials/controls` (the controls of a form or a row, nested groups included), `control` (one component call per field), `fieldset` (one `Content` per collection), `rows-handler`.
+Partials: `head` (imports and parameters of a page), `fragments` (the part that htmx asks for, else the page), `controls`, `rows`, `values`, `table`, `actions` (the buttons), `pending-rules`; for Java `handler`, `move`, `rows-handler`, `form-fields`, `form-group`.
+
+## Decisions
+
+- **The detail page has no form.** A form with everything disabled reads badly, and its controls do not need to exist. With a form to create the aggregate and no update there are both pages, and the controller opens each where it goes.
+- **One page per command, not per input**: two commands can take the same input, also in two services.
+- **Rows on the server** instead of cloned in the browser: the indexes are always right, without JavaScript of our own.
+- **The full page again with 200** on a validation error; no 422 and `responseHandling`.
+- **No htmx-spring-boot**: one `@RequestHeader` reads `HX-Target`.
+- **jte and not Thymeleaf.** There was a Thymeleaf set until 2027-01-01 (it is in the git history). Build times were the same, and jte fails the build where a template calls what does not exist; Thymeleaf fails when a test or a person opens that page.
+
+## Limits
+
+- The backend generates the body of the CRUD methods, and throws or leaves a TODO in the others: the pages work when you write them.
+- `@inline` inputs and `@patch` methods, whose service takes other parameters, do not compile. Neither does a `Blob` field in a form.
+- A collection inside a nested type, and a type that contains itself, fail the generation.
+- The search form has the simple fields of the criteria. In the sample backends the search ignores the criteria until you write the query.
+- A get must load what its page shows: with `open-in-view: false` a lazy collection fails (`@eager`, or a fetch in the query).
+- Owned rows are replaced on update: their identity is not kept (as the REST adapter does).
+- When the session expires during an htmx request, the login page takes the place of the target.
 
 ## Verification
 
-`./generate.sh target springmvc-jte [model]` (repo root) copies `archetypes/spring-boot`, generates from `models/<model>` and compiles. Earlier verification against the hand-written reference app (removed; it is in the git history) on 2026-12-10: same steps as springmvc, `mvn verify` green, generated UI layer equal to the reference byte for byte.
-
-## Feedback loop: Thymeleaf vs jte
-
-Measured on the reference app (removed) with `measure-feedback.sh 2`, same machine (Windows 11, JDK 25, Maven offline), same app, seconds per run:
-
-| Step | Thymeleaf (`springmvc`) | jte |
-|---|---|---|
-| Cold `mvn clean process-classes` (incl. npm CSS build) | 117, 76 | 97, 87 |
-| Warm `process-classes`, nothing changed | 47, 46 | 51, 46 |
-| Template text edited, `process-classes` | 54, 41 | 50, 47 |
-| Template calls a missing getter: time to the first error | 85, 82 (`mvn test`, render in `CustomerControllerTest`) | 46, 50 (`process-classes`) |
-
-- Build times are dominated by the rest of this project (OpenAPI, AsyncAPI/Avro generation, compile of ~100 classes), not by the view engine: jte precompile adds a few seconds; the differences in the first three rows are noise.
-- The difference is **when an error shows**. jte fails the build: `customers/customerForm.jte:101 ... cannot find symbol: method getNmae() location: variable form of type CustomerForm`. Thymeleaf compiles anything; the same typo shows only when a test or a browser renders that page (`NotReadablePropertyException: Invalid property 'nmae'`, template line 30), and only on the pages a test renders.
-- No browser timing: in development mode a `.jte` edit is recompiled on the next request without restart (by design of jte dev mode); with Thymeleaf the same needs template caching off. Not measured here.
+From the repo root: `./generate.sh target springmvc-jte [model]` copies `archetypes/spring-boot`, generates from `models/<model>` and compiles Java and jte; `./test-override.sh springmvc-jte subscriptions` checks that a function of `framework.js` can be written again.

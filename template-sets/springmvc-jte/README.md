@@ -1,14 +1,14 @@
 # springmvc-jte
 
-ZenWave SDK template set that generates a server-side UI (Spring MVC, jte, htmx, Tailwind/daisyUI) for ZDL services annotated with `@ui`, on top of a ZenWave Spring backend. Same UI as [`springmvc`](../springmvc) (Thymeleaf), with statically typed, compiled templates. Architecture, setup steps and template inventory: [ARCHITECTURE.md](ARCHITECTURE.md).
+ZenWave SDK template set that generates a server-side UI (Spring MVC, jte, htmx, Tailwind/daisyUI) for ZDL services annotated with `@ui`, on top of a ZenWave Spring backend. The pages are typed and compiled. Architecture, setup steps and template inventory: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
-template-sets/springmvc-jte/   zenwave-templates.yml, templates/, README.md, ARCHITECTURE.md
+template-sets/springmvc-jte/   zenwave-templates.yml, helpers/, templates/, README.md, ARCHITECTURE.md
 ```
 
 ## Requirements
 
-ZenWave SDK 2.11 or later ([alias `zw`](../../README.md#requirements)), jbang, Java 25 (a JDK: jte development mode compiles templates at runtime), Maven, Docker for the integration tests. The set includes `../springmvc`: keep both folders together.
+ZenWave SDK 2.14 or later ([alias `zw`](../../README.md#requirements)), jbang, Java 25 (a JDK: jte development mode compiles templates at runtime), Maven, Docker for the integration tests.
 
 ## Use it
 
@@ -26,11 +26,29 @@ jbang zw -p ZdlProjectPlugin \
 mvn verify
 ```
 
-Controller, mapper and views are written once: edit them freely, regeneration keeps them. `<S>Form.java`, `<Input>Form.java`, `<S>Views.java`, `<Module>Nav.java` and the runtime files follow the model and are regenerated. Non-CRUD methods and their routes: [`springmvc` ARCHITECTURE](../springmvc/ARCHITECTURE.md#how-it-works).
+Controller, mapper and pages are written once: edit them freely, regeneration keeps them. `<S>Form.java`, `<Input>Form.java`, `<S>Views.java`, `<Module>Nav.java` and the runtime files follow the model and are regenerated. What each method becomes, and its route: [Which screens](ARCHITECTURE.md#which-screens).
 
 To let someone try the application before its rules are programmed, add `showRules=true` (or `showRules true` in the `config` of the ZDL): the pages say which rules of the model are not enforced yet ([Rules not enforced yet](ARCHITECTURE.md#rules-not-enforced-yet)).
 
 An application of several modules, one ZDL each: run it once per ZDL, in any order ([Several modules](ARCHITECTURE.md#several-modules)).
+
+## Change the screens
+
+`helpers/framework.js` says which screens a service has, and how they are called. In your copy of the set, leave it as it is and add a file after it, with the functions that you want different:
+
+```yaml
+# zenwave-templates.yml
+helpers: [ zdl, naming, ui, helpers/framework.js, ..., helpers/rules.js, helpers/mine.js ]
+```
+
+```js
+// helpers/mine.js
+function uiLabel(method, service, zdl) {
+  return method.name === 'pauseSubscription' ? 'Put on hold' : helpers.naming.humanize(helpers.zdl.actionName(method, service, zdl));
+}
+```
+
+The button, the title of its page and its confirmation change. The new function cannot call the old one: what it needs is in the libraries of the SDK. The functions are in [The helpers](ARCHITECTURE.md#the-helpers).
 
 ## Work on the templates
 
@@ -39,4 +57,5 @@ From the repo root:
 ```bash
 jbang zw -p TemplateSetCheck 'templates=template-sets/springmvc-jte#backend-springmvc-jte'   # static check
 ./generate.sh target springmvc-jte [model]                                  # generate on the archetype and compile
+./test-override.sh springmvc-jte subscriptions                              # a function of framework.js can be written again
 ```

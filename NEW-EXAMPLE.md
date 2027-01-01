@@ -58,7 +58,7 @@ They are for every set; the first two sections of [TEMPLATE-SETS.md](https://git
 1. **Helpers calculate, templates draw.** A template has no `assign` to work something out, and no state that changes inside a loop: `@first` and `@last` already exist.
 2. **A partial gets its data as parameters**, and does not read names that its caller left around.
 3. **`helpers/framework.js` is the first file to read and the one to customise**, in every set with a UI. It says which screens the set makes of a service with `@ui`, and how they are called ([TS-R14](https://github.com/ZenWave360/zenwave-specs/blob/main/flows/template-sets.md#ts-r14)). Nothing that can be customised starts with `_`.
-4. **A file does not use the `_` functions of another.** All the files share one scope, so nothing stops you: if it is needed outside, it is public, or it goes to the SDK.
+4. **A file does not use the `_` functions of another.** All the files share one scope, so nothing stops you: if it is needed outside, it is public, or it goes to the SDK. `node check-helpers.mjs <set>` checks it.
 5. **Look at the libraries of the SDK before writing a helper** (`zdl`, `naming`, `ui`, `java`). If something general is missing, it is added there.
 6. **A set does not include another only for its helpers.** `include` is to share templates.
 
