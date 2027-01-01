@@ -163,7 +163,7 @@ function _formRow(item, member, source, place, zdl) {
   const row = {
     name: name, path: place.path, One: One,
     type: type, draft: type + 'Draft', from: isValue ? '' : type, isValue: isValue, min: min, max: size.max, kebab: _kebab(place.path),
-    label: helpers.naming.humanize(place.path.join(' ')), oneLabel: helpers.naming.humanize(One, 'lower'), fields: found.fields, entries: found.entries, skipped: found.skipped,
+    label: helpers.naming.humanize(place.path.join(' ')), oneLabel: helpers.naming.humanize(One.replace(/(.)Input$/, '$1'), 'lower'), fields: found.fields, entries: found.entries, skipped: found.skipped,
     initialKeys: Array.from({ length: min }, function (_, i) { return i; }), readOnly: isValue ? '' : _readOnlyNames(contractMembers(type, zdl)), prefilled: !!source,
     prefill: source ? {
       fn: fn, draft: type + 'Draft', record: source.nested || '', type: source.nested || contractValueType(source, zdl), keepsFrom: !isValue && source.nested === member.nested, hasFrom: !isValue,
