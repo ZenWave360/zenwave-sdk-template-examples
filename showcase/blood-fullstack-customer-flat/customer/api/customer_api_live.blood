@@ -1,0 +1,48 @@
+/// Extension point: from HTTP to the commands. Generated once; regeneration keeps your changes.
+/// The DTO checks the constraints of the contract; the command checks again the ones of the domain.
+namespace app.customer.api
+
+pub layer CustomerApi.Live: CustomerApi needs { app.customer.CommandNeeds } {
+    fn create_customer(body: CustomerDto) -> CustomerDto fails { app.customer.CustomerError, http.Answered } {
+        try {
+            body.validate()?
+            CustomerDto.of(app.customer.create_customer(body.to_customer())?)
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+    }
+
+    fn get_customer(id: i64) -> CustomerDto fails { app.customer.CustomerError, http.Answered } {
+        let .Some(found) = app.customer.get_customer(id)? else { fail app.customer.CustomerError.NotFound }
+        CustomerDto.of(found)
+    }
+
+    fn update_customer(id: i64, body: CustomerDto) -> CustomerDto fails { app.customer.CustomerError, http.Answered } {
+        try {
+            body.validate()?
+            app.runtime.web.required("version", body.version)?
+            let .Some(saved) = app.customer.update_customer(id, body.to_customer())? else { fail app.customer.CustomerError.NotFound }
+            CustomerDto.of(saved)
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+    }
+
+    fn delete_customer(id: i64) fails { app.customer.CustomerError, http.Answered } {
+        app.customer.delete_customer(id)?
+    }
+
+    fn search_customers(query: SearchCustomersQuery, body: CustomerSearchCriteriaDto) -> CustomerPaginatedDto fails { app.customer.CustomerError, http.Answered } {
+        try {
+            body.validate()?
+            let page = app.runtime.web.page_request(query.page, query.limit)?
+            let sort = customer_sort(query.sort)?
+            CustomerPaginatedDto.of(app.customer.search_customers(body.to_criteria(), page, sort)?)
+        } catch {
+            app.runtime.InvalidField { field, detail } => fail app.runtime.web.invalid(field, detail)
+            e => fail e
+        }
+    }
+}

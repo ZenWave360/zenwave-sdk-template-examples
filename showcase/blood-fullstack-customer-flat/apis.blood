@@ -1,0 +1,16 @@
+/// The APIs of the contract and the pages, served together. Each one already has its whole path, so all are mounted at the root.
+namespace app
+
+@derive(http.Api)
+pub service Apis {
+    @http.mount(path: "/")
+    fn customer(mut r: http.At<app.customer.api.CustomerApi.Http.Routes>) -> http.Response
+
+    @http.mount(path: "/")
+    fn customer_web(mut r: http.At<app.customer.web.CustomerWeb.Http.Routes>) -> http.Response
+}
+
+pub layer Apis.Mounted: Apis needs { app.customer.api.CustomerApi, app.customer.web.CustomerWeb } {
+    fn customer(mut r: http.At<app.customer.api.CustomerApi.Http.Routes>) -> http.Response { app.customer.api.CustomerApi.Http.handle(mut r) }
+    fn customer_web(mut r: http.At<app.customer.web.CustomerWeb.Http.Routes>) -> http.Response { app.customer.web.CustomerWeb.Http.handle(mut r) }
+}

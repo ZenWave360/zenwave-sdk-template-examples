@@ -1,0 +1,29 @@
+/// Extension point: the search query of the PostgreSQL adapter. Generated once; regeneration keeps your changes.
+namespace app.customer
+
+priv fn search_customers_query(
+    criteria: CustomerSearchCriteria,
+    page: app.runtime.PageRequest,
+    sort: Vec<CustomerSort>,
+) -> app.runtime.Page<Customer> needs { sql.Db } fails { sql.Error } {
+    let filter = sql.where_all([
+        sql.opt(app.runtime.contains_pattern(criteria.name), |p| sql"name ILIKE $p ESCAPE '!'"),
+        sql.opt(app.runtime.contains_pattern(criteria.email), |p| sql"email ILIKE $p ESCAPE '!'"),
+    ])
+    let order: Vec<sql.Query> = []
+    for s in sort {
+        let column = match s.field {
+            .Id => "id"
+            .Name => "name"
+            .Email => "email"
+        }
+        order.push(if s.direction is .Desc { sql.desc(sql.ident(column)) } else { sql.asc(sql.ident(column)) })
+    }
+    order.push(sql.asc(sql.ident("id")))
+    let order_by = sql.order_by(order)
+    let limit = page.size
+    let offset = page.offset()
+    let total = sql"SELECT count(*) FROM customer $filter".scalar<i64>()?
+    let content = sql"SELECT id, version, name, email FROM customer $filter $order_by LIMIT $limit OFFSET $offset".query_as<Customer>()?
+    app.runtime.Page { content, number: page.number, size: page.size, total_elements: total }
+}
