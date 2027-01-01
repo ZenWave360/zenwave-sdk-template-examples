@@ -64,6 +64,34 @@ function takesAggregate(method, service) {
 }
 
 /**
+ * The conditions of the search, one for each criterion with something stored: a text is looked for in the column of its name, or in
+ * the `member` of a JSON array; another value `isEqual` to the column of its name and type. `cast` is its type in SQL, if it needs one.
+ */
+function searchConditions(entity, zdl) {
+  const criteria = searchCriteria(entity, zdl);
+  return Object.values(criteria ? zdl.inputs[criteria].fields : {}).map(function (criterion) {
+    const name = String(criterion.name);
+    const column = entity.fields[name];
+    const isText = criterion.type === 'String' || criterion.type === 'TextBlob';
+    if (column && !column.isArray && !isNested(column)) {
+      const isSame = isText ? tsPrimitive(column.type) === 'string' && column.type !== 'LocalDate' && column.type !== 'BigDecimal' : String(column.type) === String(criterion.type);
+      return isSame ? { name: name, column: _column(name), isEqual: !isText, cast: { LocalDate: '::date', BigDecimal: '::numeric' }[criterion.type] || '' } : null;
+    }
+    const json = isText && !column ? Object.values(entity.fields).filter(function (f) { return f.isArray && isNested(f) && zdl.entities[f.type].fields[name]; })[0] : null;
+    return json ? { name: name, column: _column(json.name), member: name } : null;
+  }).filter(Boolean);
+}
+
+/** True when the search has a text, that matches by a part of it. */
+function hasTextCriteria(entity, zdl) {
+  return searchConditions(entity, zdl).some(function (c) { return !c.isEqual; });
+}
+
+function _column(name) {
+  return helpers.naming.snakeCase(name);
+}
+
+/**
  * What the bodies of a service use: `write` the write model of the aggregate, `update` its version and the changes of what it
  * owns, `guard` the check of the states, `lifecycle` the values of its states, `criteria` and `paginated`, and its `inputs`.
  */

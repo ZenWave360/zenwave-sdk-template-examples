@@ -7,7 +7,7 @@ CREATE TABLE "{{entity.tableName}}" (
     "id" BIGSERIAL NOT NULL,
     "version" INTEGER NOT NULL DEFAULT 0,
 {{~#each entity.fields as |field|}}
-    "{{snakeCase field.name}}" {{#if (isNested field)}}JSONB{{else if field.isEnum}}INTEGER{{else if (eq field.type "String")}}{{#if (and field.validations.maxlength (isFalsy field.isArray))}}VARCHAR({{field.validations.maxlength.value}}){{else}}TEXT{{/if}}{{else if (eq field.type "Integer")}}INTEGER{{else if (eq field.type "Long")}}BIGINT{{else if (eq field.type "Boolean")}}BOOLEAN{{else if (eq field.type "BigDecimal")}}DECIMAL(65,30){{else if (eq field.type "LocalDate")}}DATE{{/if}}{{#if (isNested field)}}{{else if field.isArray}}[]{{else if field.validations.required}} NOT NULL{{/if}},
+    "{{snakeCase field.name}}" {{#if (isNested field)}}JSONB{{else if field.isEnum}}INTEGER{{else if (eq field.type "String")}}{{#if (and field.validations.maxlength (isFalsy field.isArray))}}VARCHAR({{field.validations.maxlength.value}}){{else}}TEXT{{/if}}{{else if (eq field.type "Integer")}}INTEGER{{else if (eq field.type "Long")}}BIGINT{{else if (eq field.type "Boolean")}}BOOLEAN{{else if (eq field.type "BigDecimal")}}DECIMAL(65,30){{else if (eq field.type "LocalDate")}}DATE{{else if (eq field.type "TextBlob")}}TEXT{{else if (eq (tsPrimitive field.type) "number")}}DOUBLE PRECISION{{/if}}{{#if (isNested field)}}{{else if field.isArray}}[]{{else if field.validations.required}} NOT NULL{{/if}},
 {{~/each}}
 {{~#each entity.relationships as |rel|}}{{#unless rel.ownerSide}}
     "{{snakeCase rel.fieldName}}_id" BIGINT NOT NULL,

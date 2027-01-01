@@ -73,7 +73,7 @@ function formHasSearch(forms) {
 function formText(field, source) {
   const value = source + '.' + field.name;
   if (field.isArray) {
-    return value + (field.isEnum ? '.map(' + _enum(field) + 'Name)' : '') + ".join(', ')";
+    return value + ".join(', ')";
   }
   const hasNull = _isNullable(field);
   if (field.isEnum) {
@@ -143,6 +143,9 @@ function _formField(item, type, instance, isAggregate, zdl) {
   if (!item.field.isEnum && _FORM_TYPES.indexOf(String(item.field.type)) < 0) {
     throw new Error('form of ' + type.type + ': nodejs-rest-api has no ' + item.field.type + ' (' + item.name + ')');
   }
+  if (item.field.isEnum && item.field.isArray) {
+    throw new Error('form of ' + type.type + ': nodejs-rest-api does not store an array of enums (' + item.name + ')');
+  }
   const isRequired = !_isNullable(item.field); // also in an optional object, when something of it was filled in
   return Object.assign(field, {
     state: 'string', empty: "''", read: 'text(form.' + item.name + ')', show: formText(item.field, instance),
@@ -164,7 +167,7 @@ function _convert(field, value, isRequired, path, zdl) {
   const parse = function (name, other) { return name + '(issues, ' + path + ', ' + value + ', ' + isRequired + ')' + (isRequired ? ' ?? ' + other : ''); };
   if (field.isEnum) {
     const first = Object.values(zdl.enums[field.type].values)[0].name;
-    return 'parseEnum(issues, ' + path + ', ' + value + ', ' + _enum(field) + "FromName, '" + enumNames(field.type, zdl) + "', " + isRequired + ')' + (isRequired ? ' ?? ' + field.type + '.' + first : '');
+    return 'parseEnum(issues, ' + path + ', ' + value + ', ' + _enum(field) + "FromName, '" + enumNames(field.type, zdl) + "', " + isRequired + ') ?? ' + (isRequired ? field.type + '.' + first : 'null');
   }
   if (field.type === 'Boolean') return value + " === 'true'";
   if (field.type === 'LocalDate') return parse('parseDate', "''");
