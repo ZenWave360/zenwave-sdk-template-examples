@@ -1,4 +1,4 @@
-// Model queries shared by the backend templates and the UI sets that include this one.
+// Model queries of the backend templates, also for a UI set that includes this one.
 // Sandboxed JS: model maps and lists are read-only views (see TEMPLATE-SETS.md, "JS helpers").
 
 function _list(value) {

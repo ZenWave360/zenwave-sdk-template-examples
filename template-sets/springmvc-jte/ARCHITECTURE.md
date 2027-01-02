@@ -98,7 +98,7 @@ voidPayment(id, VoidPaymentInput) Payment | VoidFailed | PaymentNotFound
 - `"redirect:<page>"` redirects with a flash message (`message` or `error`). A bare `"<page>"` forwards: the handler of the page renders it in the same request, with the message in `layout`.
 - Each `onFailure` key is an error of the method; it gets its own `catch`, before the default one: a create shows its form again with the error, the others go back to the detail page (without one, to the list). `<instance>Details` on failure needs the method's id.
 - `"redirect:/customers/{customerId}"`: a value starting with `/` is an application path, not under the `@ui` base, so a command can land on another service's page ([UN-R6](https://github.com/ZenWave360/zenwave-specs/blob/main/roadmap/ui-navigation.md#un-r6)). Each `{param}` is the key of the method (`{id}`, or the `@naturalId` fields), else, on `onSuccess` of a method that returns the aggregate, a field of it (the handler keeps the returned aggregate in a variable). Values go through `segment(...)` (`UriUtils.encodePathSegment`). Only with `redirect:`. Example: `models/ui-redirect-paths`.
-- An unknown page, error or path parameter fails the generation. `node-ssr-htmx` does the same, always as a redirect.
+- An unknown page, error or path parameter fails the generation.
 
 ## Rules not enforced yet
 

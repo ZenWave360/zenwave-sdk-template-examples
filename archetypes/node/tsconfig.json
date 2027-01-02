@@ -12,9 +12,7 @@
     "noUncheckedIndexedAccess": true,
     "forceConsistentCasingInFileNames": true,
     "esModuleInterop": true,
-    "types": ["node"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "preact"
+    "types": ["node"]
   },
   "include": ["src"]
 }
