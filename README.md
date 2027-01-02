@@ -12,6 +12,10 @@ Examples of generating other stacks from the same ZenWave models (ZDL, OpenAPI, 
 
 Parked: [springmvc-compose](template-sets/springmvc-compose/) (Kotlin Compose HTML, library not published). Planned: possibly .NET.
 
+## Branches
+
+Work is on `main`. One more branch is kept, and is not going to be merged: `experiment/2026-12-31-exact-contract-spa-customer-behavior-apart-from-views`. It is the customer app written by hand in Contract before [exact-spa](template-sets/exact-spa/) existed, with the decisions taken and how to build Exact on Windows, all in `reference/exact-spa-customer/`. The template set does what that app did.
+
 ## Layout
 
 ```
